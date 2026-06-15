@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "skills": {
+    "animation-designer": {
+      "source": "C:\\Users\\jotir\\AppData\\Local\\Temp\\skill-src\\ai-dev-standards",
+      "sourceType": "local",
+      "computedHash": "8d67411378f8609415a2ea727013490c8432bfd941ae3f4a343b8bf4d874ec81"
+    },
+    "awwwards-animations": {
+      "source": "C:\\Users\\jotir\\AppData\\Local\\Temp\\skill-src\\awwwards-animations-skill",
+      "sourceType": "local",
+      "computedHash": "10574282bd24f42072059efa58cfce6ff3a80347505eb191af55544426fe4c3a"
+    },
+    "frontend-design": {
+      "source": "anthropics/skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "93f53fd1c0352d3d7ec17b8f73d7351bf76f4821e55d123c9d2abc2c53ba48e4"
+    },
+    "gsap-framer-scroll-animation": {
+      "source": "C:\\Users\\jotir\\AppData\\Local\\Temp\\skill-src\\awesome-copilot",
+      "sourceType": "local",
+      "computedHash": "e6a4caf23b818ffc5185d51339e941ca783944b6693da877fc1206693b2dff66"
+    },
+    "motion-advanced": {
+      "source": "C:\\Users\\jotir\\AppData\\Local\\Temp\\skill-src\\everything-claude-code",
+      "sourceType": "local",
+      "computedHash": "244358d3c6f6de43727879e75bd7c9832bdac1fc1ce8b21dbd338dd9aaef257e"
+    }
+  }
+}

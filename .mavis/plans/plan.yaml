@@ -1,0 +1,408 @@
+version: 1
+plan:
+  name: 'build editorial Spotify-style RN music app on existing Expo SDK 56 skeleton'
+  max_concurrency: 3
+  max_consecutive_failures: 2
+  max_cycles: 8
+  verifier_config:
+    default_verifiers: [verifier]
+    audit_sample_rate: 0.0
+tasks:
+  - id: foundation
+    title: 'foundation: tokens, fonts, types, env, splash gate'
+    assigned_to: coder
+    verified_by: verifier
+    timeout_ms: 1800000
+    prompt: |
+      You are working in the worktree at D:\Projects\witkin (.worktrees\feature-music-app is the same checkout, branch feature/music-app).
+
+      This is a React Native (Expo SDK 56) project skeleton with expo-router, expo-image, expo-font already installed. Existing files include: src/app/index.tsx, src/app/_layout.tsx, src/app/explore.tsx, src/components/*, src/constants/theme.ts, src/global.css. App name is "witkin". DO NOT touch the master checkout — only edit under D:\Projects\witkin (the worktree on feature/music-app).
+
+      Your job is to lay the design-system foundation everything else depends on. NO screen code, NO feature logic. Just the bedrock.
+
+      === DELIVERABLES ===
+
+      1) src/design/tokens.ts — single source of truth. Export as named const objects (NOT default exports):
+         - colors: primary, primaryActive, ink, body, bodyStrong, muted, mutedSoft, hairline, hairlineSoft, hairlineStrong, canvas, canvasSoft, canvasDeep, surfaceCard, surfaceStrong, surfaceDark, surfaceDarkElevated, onPrimary, onDark, onDarkSoft, gradientMint, gradientPeach, gradientLavender, gradientSky, gradientRose, semanticError, semanticSuccess.
+         - typography: displayLg (32/36/-0.32), displayMd (26/30/-0.26), displaySm (22/26/0), titleMd (Inter_500Medium 18/26), titleSm (Inter_500Medium 16/23), bodyMd (Inter_400Regular 15/22/+0.15), bodySm (Inter_400Regular 14/21/+0.14), caption (Inter_400Regular 13/19), captionUpper (Inter_600SemiBold 11/16/+0.88, textTransform uppercase), button (Inter_500Medium 14/14), navLink (Inter_500Medium 14/20). Display uses EBGaramond_300Light. Every value matches the design spec in the user's task and in DESIGN.md.
+         - spacing: xxs 4, xs 8, sm 12, base 16, md 20, lg 24, xl 32, xxl 48, section 64.
+         - rounded: xs 4, sm 6, md 8, lg 12, xl 16, xxl 24, pill 9999, full 9999.
+         - shadows: a `card` token with {shadowColor:'#000', shadowOffset:{width:0,height:2}, shadowOpacity:0.04, shadowRadius:8, elevation:2}.
+         - Export a `Theme` type that unions all token shapes. Also export a const `theme = { colors, typography, spacing, rounded, shadows }`.
+
+      2) src/design/types.ts — shared TypeScript types used everywhere:
+         - Song { id: string; videoId: string; title: string; artist: string; channelTitle: string; thumbnailUrl: string; durationSeconds: number; }
+         - Playlist { id: string; name: string; description?: string; songIds: string[]; createdAt: number; }
+         - SearchResult (omit createdAt on Playlist, add channelTitle). Re-export Song and Playlist.
+
+      3) src/design/fonts.ts — font loading helper:
+         - Export `fontNames` const with EBGaramond_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold.
+         - Export `useLoadedFonts()` hook that calls useFonts from expo-font with the @expo-google-fonts/eb-garamond (300Light) + @expo-google-fonts/inter (400Regular, 500Medium, 600SemiBold) packages. Returns boolean.
+         - Export a `Text` wrapper component (default export and named export) that uses the loaded font names and accepts a `variant` prop mapping to typography tokens. Variants: displayLg|displayMd|displaySm|titleMd|titleSm|bodyMd|bodySm|caption|captionUpper|button|navLink. NO 'any' types. If a font isn't loaded yet, fall back gracefully (do not crash). Use Pressable for the wrapper if needed, default is just RN Text with style.
+
+      4) src/design/index.ts — barrel re-export from tokens, types, fonts.
+
+      5) .env.example — copy of the env contract. Add the line `YOUTUBE_API_KEY=your_key_here`. Do NOT read or modify the real .env file.
+
+      6) Update src/app/_layout.tsx:
+         - Import and call useLoadedFonts; while !fontsLoaded render <SplashScreenView /> with canvas background.
+         - Once fonts loaded, call SplashScreen.hideAsync() inside useEffect (import SplashScreen from expo-splash-screen).
+         - Wrap children in GestureHandlerRootView (react-native-gesture-handler) and SafeAreaProvider (react-native-safe-area-context). Stack from expo-router/stack should be the child.
+         - Keep the existing app structure (Stack with screen "index" and "explore" still wired) but make sure the new providers wrap everything. Do not delete the explore screen — leave it as a placeholder for now.
+
+      7) Update package.json dependencies (read it first):
+         - Add: zustand ^4.5.0, expo-linear-gradient ~14.0.0 (or whatever matches SDK 56 — check expo install command output), react-native-youtube-iframe ^2.4.0, @expo-google-fonts/eb-garamond ^0.2.3, @expo-google-fonts/inter ^0.3.0, @expo/vector-icons ^14.0.0. Use exact ranges compatible with SDK 56; if unsure, use looser caret but pin the major. Do NOT actually run npm install — just edit package.json. The user will install.
+
+      8) Create src/design/README.md — short doc: where tokens live, how to add a new token, why no hardcoded hex outside tokens.ts.
+
+      === CONSTRAINTS ===
+      - No 'any'. Use `unknown` + narrowing or proper generics.
+      - Every StyleSheet value must reference a token. Tokens.ts is the single source of truth.
+      - File headers: minimal. No emoji in code. Real text, no lorem.
+      - TypeScript strict (tsconfig already has strict: true). No `// @ts-ignore`.
+      - DO NOT install packages. Just edit package.json. Mention that the user runs `npm install`.
+      - DO NOT touch master checkout. Only edit files under D:\Projects\witkin (worktree).
+      - When done, write a short deliverable.md at the repo root listing: files created, files modified, the exact dependency versions added to package.json, and one-line notes for downstream tasks (e.g., "components should import { theme, Text } from '@/design'").
+
+      Report the commit hash and the deliverable.md path.
+    verify_prompt: |
+      Re-derive — do not just re-read the diff:
+      1. cd D:\Projects\witkin (.worktrees\feature-music-app worktree) and run `npx tsc --noEmit -p tsconfig.json`. PASS only if 0 errors. Report any type error verbatim.
+      2. Read src/design/tokens.ts and confirm: (a) all 26 color keys present with the EXACT hex values from the design spec, (b) typography displayLg/Md/Sm use fontFamily 'EBGaramond_300Light' with the exact fontSize/lineHeight/letterSpacing from the spec, (c) all 9 spacing tokens and 8 rounded tokens present.
+      3. Read src/design/types.ts and confirm Song has the 7 fields listed.
+      4. Read src/design/fonts.ts: confirm useFonts is called with EB Garamond 300 Light + Inter 400/500/600 from @expo-google-fonts. Confirm `Text` component maps variant → typography token.
+      5. Read src/app/_layout.tsx: confirm GestureHandlerRootView + SafeAreaProvider wrap the Stack; confirm useLoadedFonts blocks render until fonts load and SplashScreen.hideAsync is called.
+      6. Read package.json: confirm 7 new deps added with the names listed in the prompt.
+      7. Grep the entire src/ tree for any of these hardcoded hex values OUTSIDE tokens.ts: #292524, #0c0a09, #f5f5f5, #ffffff, #e7e5e4. Any hit in src/components or src/screens (none should exist yet) is a fail; hits in tokens.ts are the only allowed location. (We allow tokens.ts + design/README.md as the only sources.)
+      8. Grep for `: any` and `<any>` in src/design — must be 0 hits.
+
+      FAIL with the exact line if any check fails. PASS only when all 8 checks pass.
+
+  - id: ui-components
+    title: 'ui components library: Button, BadgePill, SongRow, SongCard, PlaylistCard, GradientOrb, SkeletonRow, ProgressBar'
+    assigned_to: coder
+    depends_on: [foundation]
+    verified_by: verifier
+    timeout_ms: 1800000
+    prompt: |
+      Working in D:\Projects\witkin (worktree, branch feature/music-app). Foundation is done — you can import { theme, Text } from '@/design' and the types.
+
+      Build the UI component library. All under src/components/ui/. NO screen code. NO business logic — components are presentational, take props, render. The screens task will compose them.
+
+      === FILES ===
+
+      1) Button.tsx — variants: 'primary' | 'outline' | 'icon'
+         - primary: bg=colors.primary, text=onPrimary, font=button (Inter 500 14), padding 10/20, height 40, rounded pill, Text inside.
+         - outline: bg transparent, 1px border colors.hairlineStrong, text=ink, same shape.
+         - icon: 40x40 touchable, bg=colors.surfaceStrong, rounded full, children = icon node.
+         - All variants: Pressable, accessibilityLabel prop required, 44px minimum tap target, active opacity 0.7, hitSlop. Use Inter_500Medium from Text component.
+
+      2) BadgePill.tsx — bg surfaceStrong, text ink, font captionUpper, padding 4/10, rounded pill. Single Text child via `label` prop.
+
+      3) SongRow.tsx — horizontal row used in lists.
+         - Props: song: Song, onPress: () => void, onMorePress?: () => void, isPlaying?: boolean, isCurrent?: boolean.
+         - Layout: 48px thumbnail (rounded.sm) | title titleSm (ink) + artist caption (muted) | duration caption (muted) | optional `more` icon button.
+         - If isCurrent && isPlaying: show a tiny equalizer glyph (3 vertical bars animated with Reanimated useSharedValue) on the left, replacing the thumbnail's right edge OR overlay corner. Use 3 thin bars at varying heights, color=ink. Bars pulse at 600ms interval. Use react-native-reanimated (already in deps).
+         - accessibilityLabel: "Play {title} by {artist}".
+         - Wrap in Pressable, 44px min tap target.
+
+      4) SongCard.tsx — vertical card for horizontal scroll rows.
+         - Props: song: Song, onPress: () => void.
+         - Layout: square thumbnail (width 156, height 156, rounded.lg) + title titleSm + artist caption.
+         - Background surfaceCard, no border, no shadow.
+         - Pressable wrapper with active opacity 0.7.
+
+      5) PlaylistCard.tsx — 2-up grid card.
+         - Props: playlist: Playlist, onPress: () => void.
+         - Background surfaceCard, rounded.xl, 1px hairline border, card shadow, padding spacing.base.
+         - Layout: 4-song collage grid (2x2 thumbnails using the first 4 songs — but you don't have songs yet, so render 4 colored squares filled with gradient orbs (gradient orbs you can reference: gradientMint, gradientPeach, gradientLavender, gradientSky in rotation) and a centered playlist name displaySm on top of the collage). Title below: name titleMd, description caption muted.
+         - Pressable wrapper, accessibilityLabel "Open playlist {name}".
+
+      6) GradientOrb.tsx — atmospheric decoration.
+         - Props: variant: 'mint' | 'peach' | 'lavender' | 'sky' | 'rose', size: number, intensity?: number (default 0.6), style?: ViewStyle.
+         - Render with expo-linear-gradient: two overlapping radial-looking layers — a primary circle (size x size) using the variant color at opacity intensity, with a LinearGradient from the variant color (center) to transparent (edge) to fake a soft radial bloom. Use two stacked orbs offset for atmospheric depth.
+         - pointerEvents='none', no border, no shadow.
+
+      7) SkeletonRow.tsx — animated placeholder row.
+         - Renders a row matching SongRow's footprint: 48x48 thumbnail rounded.sm + 2 text bars (title 60% width, artist 40% width) + trailing 32x32 square.
+         - Animated opacity pulse 0.4 ↔ 0.8 over 1200ms using Reanimated withRepeat.
+         - All bars: bg surfaceStrong, rounded.xs, height matches the real text height.
+
+      8) ProgressBar.tsx — seekable progress.
+         - Props: position: number, duration: number, onSeek: (position: number) => void, isDark?: boolean.
+         - Layout: full-width 2px track, color surfaceDarkElevated when isDark else hairline, with a filled portion from 0 to position/duration, color onDark when isDark else ink, and a 12px circle thumb at the right edge of the filled portion.
+         - Use PanResponder or react-native-gesture-handler Gesture for dragging. 44px effective tap target via hitSlop.
+         - If duration is 0, render the empty track with no thumb.
+
+      === CONSTRAINTS ===
+      - All hex values from tokens.ts only. No inline hex.
+      - No 'any'. Use proper types. Type every prop with an interface.
+      - Every component must memoize appropriately: React.memo with custom comparator only when the prop list includes callbacks.
+      - Use the design-system `Text` component from '@/design' for all text. No raw <Text> for display/body/caption.
+      - All icon-only buttons get accessibilityLabel.
+      - 44px minimum tap target on all touchables.
+      - Write a short `index.ts` in src/components/ui/ re-exporting all of the above.
+
+      When done, write deliverable.md at the repo root with: list of files created, the public prop types of each component (one-liner), any tokens imported.
+    verify_prompt: |
+      Re-derive:
+      1. cd D:\Projects\witkin (worktree). Run `npx tsc --noEmit`. PASS only if 0 errors. Report verbatim.
+      2. Read all 9 files in src/components/ui/. Confirm:
+         - Button.tsx has 3 variants with the EXACT bg/text/border values from the spec.
+         - SongRow.tsx imports from '@/design' and renders thumbnail+title+artist+duration. Check for equalizer animation (useSharedValue + useAnimatedStyle).
+         - SongCard.tsx thumbnail is 156x156 rounded.lg.
+         - PlaylistCard.tsx has card shadow (theme.shadows.card), 1px hairline border, rounded.xl, 2x2 collage, centered name.
+         - GradientOrb.tsx uses expo-linear-gradient with the 5 color tokens.
+         - SkeletonRow.tsx uses Reanimated withRepeat for opacity pulse.
+         - ProgressBar.tsx has a PanResponder or Gesture handler for seeking.
+      3. Grep src/components/ui/ for hardcoded hex outside tokens.ts. FAIL on any hit.
+      4. Grep src/components/ui/ for `: any` or `<any>`. FAIL on any hit.
+      5. Confirm every file uses the design Text component for text (search for `<Text` — should be import from '@/design').
+
+      PASS only if all 5 pass.
+
+  - id: state-api-player
+    title: 'state stores + YouTube API hooks + YouTube player integration'
+    assigned_to: coder
+    depends_on: [foundation]
+    verified_by: verifier
+    timeout_ms: 1800000
+    prompt: |
+      Working in D:\Projects\witkin (worktree, feature/music-app). Tokens + types are in src/design/.
+
+      Build state + API + player. NO screen code, NO UI components.
+
+      === FILES ===
+
+      1) src/store/playerStore.ts — zustand store.
+         - State: { currentSong: Song | null, queue: Song[], isPlaying: boolean, position: number, duration: number, isReady: boolean }
+         - Actions: playSong(song: Song, queue?: Song[]), togglePlay(), next(), previous(), seek(positionMs: number), setPosition(p: number), setDuration(d: number), setReady(b: boolean), clear().
+         - next() advances queue and wraps. previous(): if position > 3000ms restart current; else go to previous and wrap.
+         - Persist queue + currentSong to AsyncStorage so the app restores last state on launch. (Use @react-native-async-storage/async-storage — if not in deps, add to package.json.)
+         - Export `usePlayerStore` (the hook) and `playerActions` (stable action object — wrap actions in a separate store or use zustand's shallow selector pattern to keep callbacks stable).
+
+      2) src/store/libraryStore.ts — zustand store.
+         - State: { likedSongIds: string[], playlists: Playlist[] }
+         - Actions: toggleLike(songId: string), isLiked(songId: string) => boolean, createPlaylist(name: string) => string, addSongToPlaylist(playlistId: string, songId: string), removeSongFromPlaylist(...), deletePlaylist(id: string), renamePlaylist(id, name).
+         - Persist both arrays to AsyncStorage.
+         - Export `useLibraryStore`.
+
+      3) src/hooks/useDebounce.ts — generic debounce hook.
+         - useDebounce<T>(value: T, delayMs: number): T. Cancel on unmount.
+
+      4) src/hooks/useYouTubeSearch.ts — search hook.
+         - Signature: useYouTubeSearch(query: string): { results: Song[]; isLoading: boolean; error: string | null }
+         - Debounce internally (300ms — DO NOT rely on the caller). Use the global `useDebounce` hook on the query before triggering fetch.
+         - Fetch: GET https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=20&q={q}&key={KEY}
+         - Read API key via `process.env.EXPO_PUBLIC_YOUTUBE_API_KEY` (Expo public env vars MUST be prefixed EXPO_PUBLIC_ in client code). Document this in deliverable.md.
+         - After getting search results, batch-fetch durations: GET https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id={csv}&key={KEY}
+         - Parse ISO 8601 duration (PT3M45S, PT1H2M3S) → total seconds. Write a parseISO8601Duration helper.
+         - Map to Song[]: { id: videoId, videoId, title: snippet.title, artist: snippet.channelTitle, channelTitle: snippet.channelTitle, thumbnailUrl: snippet.thumbnails.medium?.url ?? snippet.thumbnails.default?.url, durationSeconds }.
+         - On error: set error message, clear results. On empty query: return [].
+         - AbortController: cancel in-flight requests when query changes (cleanup).
+
+      5) src/hooks/useYouTubePlayer.ts — wraps react-native-youtube-iframe.
+         - Signature: useYouTubePlayer(videoId: string | null, isPlaying: boolean): { onReady, onChangeState, onProgress, playerRef }
+         - Internally: useRef for the YoutubeIframe ref. When videoId changes, call playerRef.current.loadVideoById(videoId). When isPlaying changes, call playerRef.current.playVideo() or pauseVideo().
+         - Expose callbacks: onReady (sets duration via store, calls playerActions.setReady(true)), onChangeState (ENDED → next(), PAUSED/PLAYING → store.togglePlay), onProgress (currentTime → store.setPosition).
+         - The actual <YoutubeIframe> rendering lives in NowPlayingScreen, but this hook returns the ref + handlers.
+         - Note: react-native-youtube-iframe may need react-native-webview as a peer dep. Add react-native-webview ^13.10.0 to package.json if missing.
+
+      6) src/lib/format.ts — utility: formatDuration(seconds: number): string → "3:45" or "1:02:03". formatCount, formatRelativeTime if useful.
+
+      7) src/lib/env.ts — typed env reader.
+         - export const env = { YOUTUBE_API_KEY: process.env.EXPO_PUBLIC_YOUTUBE_API_KEY ?? '' }
+         - export function requireEnv(key: keyof typeof env): string — throws if empty. Used by hooks to fail fast.
+
+      === CONSTRAINTS ===
+      - No 'any'. Use proper types.
+      - AsyncStorage keys: '@witkin/player', '@witkin/library'.
+      - Document in deliverable.md: the user must set EXPO_PUBLIC_YOUTUBE_API_KEY in .env (rename from YOUTUBE_API_KEY for client access — note this clearly).
+      - All API URLs and parsing logic must work with the EXACT shape the YouTube API returns. Use the snippet + contentDetails fields directly.
+
+      When done, write deliverable.md: files created, public API of each hook, the env var name, any package.json deps added.
+    verify_prompt: |
+      Re-derive:
+      1. cd D:\Projects\witkin (worktree). Run `npx tsc --noEmit`. PASS only if 0 errors.
+      2. Read src/store/playerStore.ts: confirm state shape matches spec, next/previous wraparound logic, AsyncStorage persistence, actions are stable (no recreated functions on every render — use zustand's set/get pattern).
+      3. Read src/store/libraryStore.ts: confirm toggleLike, createPlaylist returns id, all CRUD.
+      4. Read src/hooks/useDebounce.ts: confirm generic T, cleanup on unmount.
+      5. Read src/hooks/useYouTubeSearch.ts: confirm 300ms debounce, AbortController, batched duration fetch, ISO 8601 parser, env var name EXPO_PUBLIC_YOUTUBE_API_KEY, returns { results, isLoading, error }.
+      6. Read src/hooks/useYouTubePlayer.ts: confirm wraps YoutubeIframe ref, onReady/onChangeState/onProgress handlers, dispatches to playerStore correctly.
+      7. Read src/lib/format.ts: confirm formatDuration handles 0, <60s, 60-3600s, >=3600s.
+      8. Grep src/store and src/hooks for `: any` or `<any>`. FAIL on any hit.
+      9. Grep for hardcoded API URL paths — confirm exactly the spec URLs are used (search?part=snippet&type=video&videoCategoryId=10, videos?part=contentDetails).
+
+      PASS only if all 9 pass.
+
+  - id: screens-navigation
+    title: 'screens: Home, Search, Library + Now Playing modal + MiniPlayer + navigation'
+    assigned_to: coder
+    depends_on: [ui-components, state-api-player]
+    verified_by: verifier
+    timeout_ms: 1800000
+    prompt: |
+      Working in D:\Projects\witkin (worktree, feature/music-app). All foundation, components, state, and hooks are done.
+
+      Build the screens, the Now Playing modal, the persistent MiniPlayer, and wire navigation.
+
+      === STRUCTURE (use expo-router file-based routes) ===
+
+      Delete src/app/explore.tsx and src/app/index.tsx — they will be replaced.
+
+      src/app/_layout.tsx — ALREADY EXISTS from foundation. It has Stack. ADD a custom modal Stack screen for Now Playing:
+        - Use expo-router/stack with Stack.Screen options={{ presentation: 'modal' }} for the now-playing route.
+        - In the Stack, register these screens:
+          - "(tabs)" — bottom tab navigator
+          - "now-playing" — modal (presentation: 'modal', animation: 'slide_from_bottom', headerShown: false)
+
+      src/app/(tabs)/_layout.tsx — bottom tabs.
+        - Three tabs: index (Home), search (Search), library (Library). Use @react-navigation/bottom-tabs.
+        - Tab bar: background surfaceCard, top border hairline, height 64, padding bottom 8.
+        - Active tab icon: ink, inactive: mutedSoft. Use Feather icons from @expo/vector-icons: home, search, book-open. Tab labels hidden (icon-only) but accessible.
+        - Each tab screen wrapped in a SafeAreaView with edges top + horizontal.
+
+      src/app/(tabs)/index.tsx — Home Screen.
+        - Top: captionUpper label "GOOD MORNING" (use real greeting logic: morning/afternoon/evening based on Date) + displayMd headline "Welcome back".
+        - Atmospheric gradient orb behind hero area: GradientOrb variant='mint' or 'peach' (pick peach for warmth), 360x360, top-right, intensity 0.5, absolute positioned. pointerEvents='none'.
+        - Horizontal scroll row "Recently Played" — 6 SongCard items from a MOCK_RECENT array (hardcoded Song[] in a local data file: src/data/mock.ts with 6 recent + 6 featured + 12 recommended songs — use real public domain song names + placeholder Picsum thumbnail URLs https://picsum.photos/seed/{id}/300/300).
+        - Section "Featured": one large card (full-width, height 220, padding xl, rounded.xl, bg surfaceCard, 1px hairline border, card shadow) with a GradientOrb variant='lavender' (or 'sky') in the background, featured song title displaySm + artist bodyMd.
+        - Section "Recommended": vertical list of SongRow from MOCK_RECOMMENDED (use FlatList with keyExtractor, getItemLayout, item height 72).
+        - All section headings: displaySm (or titleMd for sub-sections), padding bottom xs.
+        - Tapping a song: call playerActions.playSong(song, recommendedQueue) — for now just log; the next task wires navigation.
+
+      src/app/(tabs)/search.tsx — Search Screen.
+        - TextInput at top: bg surfaceCard, rounded.md, 1px hairlineStrong border, height 44, padding 12/16, font bodyMd (use design Text variant), placeholder "Search songs" in mutedSoft, value bound to local state, onChangeText updates it. Search icon (Feather search) on the left inside the input.
+        - Debounced query via the YouTube hook. Show SkeletonRow x3 while isLoading and no results yet.
+        - Results: FlatList of SongRow (use SongRow from components, pass isPlaying/isCurrent props from playerStore).
+        - Empty state (no query, no results, not loading): centered displaySm "Nothing yet." + bodyMd "Search for songs, artists, or videos above.".
+        - Error state: displaySm "Something went wrong." + bodyMd with the error message + retry button (outline variant).
+        - Tapping a result: playSong(song, results) and navigate to now-playing.
+
+      src/app/(tabs)/library.tsx — Library Screen.
+        - Top: tab pill toggle "Liked Songs | Playlists" in surfaceStrong (segmented control). Local state. Active pill: bg surfaceCard with shadow + ink text; inactive: transparent mutedSoft text.
+        - "Liked Songs" panel: FlatList of SongRow for every song in libraryStore.likedSongIds (mock by joining with MOCK_RECENT so it has actual Song data). Empty state if 0: displaySm "No liked songs yet" + bodyMd "Tap the heart on any song to save it.".
+        - "Playlists" panel: 2-up grid of PlaylistCard from libraryStore.playlists. Pre-seed 2 mock playlists (e.g. "Evening Quiet", "Morning Pages") in mock data.
+        - FAB bottom-right: primary pill Button "+ New Playlist" with icon + label. Tapping: opens a Modal (RN built-in Modal component, transparent, slide animation) with a TextInput (playlist name) + primary "Create" + outline "Cancel" buttons.
+        - Safe area bottom inset respected (FAB at spacing.lg from bottom edge).
+
+      src/app/now-playing.tsx — Now Playing full-screen modal.
+        - Background canvasDeep. Full screen. Status bar light.
+        - Top: drag handle bar (centered, 4px wide, 40px long, rounded full, bg surfaceDarkElevated, mt spacing.sm). Swipe-down gesture (react-native-gesture-handler PanGesture) dismisses: use router.back() on threshold.
+        - Atmospheric GradientOrb variant='rose' or 'lavender' centered behind album art, 80% screen width, intensity 0.4, absolute, pointerEvents='none'.
+        - Album art: large square, width 0.72 * screenWidth, rounded.xl, centered. Render an <Image> from currentSong.thumbnailUrl. If no current song, show a placeholder surfaceDarkElevated block.
+        - Song title: displayMd, onDark, centered, max 2 lines.
+        - Artist: bodyMd, onDarkSoft, centered.
+        - Heart icon button (Feather heart): onDarkSoft when not liked, gradientRose fill (a tiny LinearGradient overlay over a small bg circle) when liked. Tap: libraryStore.toggleLike. accessibilityLabel="Like song".
+        - ProgressBar (isDark=true), with formatDuration labels at sides (caption, onDarkSoft).
+        - Controls row: Shuffle | Previous | Play/Pause (64px circle, bg onDark, icon canvasDeep 28px Feather play/pause) | Next | Repeat. Feather icons, onDark color, 44px tap targets.
+        - Hidden <YoutubeIframe videoId={currentSong.videoId} play={isPlaying} ref={playerRef} onReady={...} onChangeState={...} onProgress={...} /> at the bottom, height 0, opacity 0 (we use it as the audio engine).
+        - If no current song, render a graceful empty state inside the dark surface: displaySm "Nothing playing" + bodyMd "Pick a song to begin."
+
+      src/components/player/MiniPlayer.tsx — persistent bar above tab bar.
+        - Position: absolute, bottom 64 (tab bar height), left 0, right 0, height 64.
+        - Background surfaceCard, top border 1px hairline, padding xs/base.
+        - Layout: 44px thumbnail rounded.sm (left) | title titleSm (ink, 1 line) + artist caption (muted, 1 line) | right: icon button Play/Pause (Feather) + icon button Next (Feather skip-forward). All onDark variant of icon button.
+        - Tap anywhere on the bar: router.push('/now-playing').
+        - Hide entirely if no current song.
+        - Live progress: read position from playerStore, show a 2px ProgressBar at the very top of the bar (above the thumbnail row), with the same component.
+        - Render the MiniPlayer in src/app/_layout.tsx INSIDE the Stack but as a sibling so it persists across tabs and Now Playing (hide on now-playing via pathname check).
+
+      === CONSTRAINTS ===
+      - All hex from tokens.
+      - No 'any'. Use the design types (Song, Playlist).
+      - Real UI strings, no lorem. Real placeholder thumbnails (picsum.photos).
+      - 44px tap targets everywhere. accessibilityLabel on every icon button.
+      - Mock data lives in src/data/mock.ts — typed as Song[] and Playlist[].
+      - All FlatLists: keyExtractor, getItemLayout, initialNumToRender=10, windowSize=7, removeClippedSubviews=true.
+      - Memoize SongRow consumer (it's already React.memo, just import it).
+      - The MiniPlayer must render via the layout so it survives tab switches and the Now Playing modal hides it.
+      - StatusBar from expo-status-bar — light content on now-playing, dark on the rest.
+
+      When done, write deliverable.md listing: routes created, screens implemented, navigation pattern, any limitations (e.g., "tapping song plays but does not auto-route to now-playing — user taps mini player").
+    verify_prompt: |
+      Re-derive:
+      1. cd D:\Projects\witkin (worktree). Run `npx tsc --noEmit`. PASS only if 0 errors.
+      2. Confirm route structure by reading src/app/_layout.tsx and src/app/(tabs)/_layout.tsx. PASS only if Stack has (tabs) and now-playing, and tabs has index/search/library.
+      3. Read Home screen: confirm greeting + displayMd headline, GradientOrb, Recently Played horizontal scroll (FlatList horizontal), Featured card, Recommended list.
+      4. Read Search screen: confirm TextInput with hairlineStrong border, debounce (the hook internally debounces), SkeletonRow loader, empty state, error state.
+      5. Read Library screen: confirm segmented pill toggle, Liked Songs list, Playlists grid (2-up), FAB with Modal create-playlist form.
+      6. Read Now Playing: confirm canvasDeep background, GradientOrb, 72%-width album art, displayMd title onDark, heart with gradientRose active state, ProgressBar isDark, controls row, hidden YoutubeIframe, swipe-down dismiss (useRouter().back() on threshold).
+      7. Read MiniPlayer: confirm absolute positioned above tab bar, tap navigates to /now-playing, hides if no current song.
+      8. Grep the new files for `: any` or `<any>` or hardcoded hex outside tokens. FAIL on any hit.
+      9. Confirm accessibilityLabel on every icon-only button. Search for `accessibilityLabel={` in the new files — must be on Play/Pause, Next, Previous, Shuffle, Repeat, Heart, More, FAB.
+
+      PASS only if all 9 pass.
+
+  - id: final-wiring
+    title: 'final wiring: package.json install, README, .env.example, smoke run, commit'
+    assigned_to: coder
+    depends_on: [screens-navigation]
+    verified_by: verifier
+    timeout_ms: 1800000
+    prompt: |
+      Working in D:\Projects\witkin (worktree, feature/music-app). The app is feature-complete from the previous task.
+
+      Final wiring, install, verify, commit.
+
+      === STEPS ===
+
+      1) Run `npm install` in the worktree. Report install output (last 20 lines).
+
+      2) Run `npx tsc --noEmit`. Fix any type errors that surface after the install (e.g. types from newly-installed packages). DO NOT change token values or remove strict checks to make errors go away.
+
+      3) Run `npx expo-doctor` if available, OR `npx expo install --check`. Report findings.
+
+      4) Verify the YouTube API key flow:
+         - Confirm .env.example has the right key name (whichever was decided — likely EXPO_PUBLIC_YOUTUBE_API_KEY).
+         - Confirm src/lib/env.ts and src/hooks/useYouTubeSearch.ts use the SAME key name.
+         - Add a section to README explaining that the user must put their key in .env (not .env.example) and that for Expo SDK 56 the client-side key MUST be prefixed EXPO_PUBLIC_.
+
+      5) Write the README.md (replace existing or rewrite from scratch):
+         - Title, one-line product description ("An editorial Spotify-style music app built with React Native + Expo.").
+         - Screenshots: skip (no real images), use a Features list.
+         - Features list (real, not aspirational): Offline-liked-songs persistence, YouTube-backed search, swipe-down Now Playing, gradient orb atmosphere, etc.
+         - Tech Stack: Expo SDK 56, expo-router, zustand, react-native-youtube-iframe, expo-linear-gradient, react-native-reanimated, react-native-gesture-handler, @expo-google-fonts/eb-garamond + inter, @expo/vector-icons, AsyncStorage.
+         - Design system: link to DESIGN.md, note "All design tokens live in src/design/tokens.ts — do not hardcode hex elsewhere."
+         - Setup:
+             * Prerequisites: Node 18+, npm or pnpm, Expo CLI (npx expo), iOS Simulator (Xcode) or Android Emulator, a YouTube Data API v3 key.
+             * `git clone … && cd witkin && npm install`
+             * `cp .env.example .env` and put your key in.
+             * `npx expo start` to run.
+             * i: press i, a: press a, w: web (limited).
+         - Project structure (one-liner per folder).
+         - Scripts: start, android, ios, web, lint, reset-project.
+         - Limitations: Web build has limited YouTube iframe support; the YouTube iframe component does not play audio on web. The app targets iOS and Android primarily. Skeleton / placeholder thumbnails use picsum.photos.
+         - License (the project already has LICENSE — reference it).
+
+      6) Update app.json:
+         - name, slug already set. Add a `description` field (short).
+         - Set splash screen `backgroundColor` to the canvas color #f5f5f5 in the splash plugin config (not the default blue).
+         - iOS userInterfaceStyle: keep "automatic" but mention in README.
+
+      7) Smoke run attempt:
+         - DO NOT actually launch simulators. Just confirm: `npx expo config --type prebuild` exits 0, and the bundle command for the entry resolves: `node -e "console.log(require.resolve('./.expo/types/router.d.ts'))"` (or similar) to ensure the expo-router types are generated.
+
+      8) Git commit:
+         - Stage all changes.
+         - Commit with a multi-paragraph message: summary line, then "Implements: tokens, ui components, state, API hooks, screens, Now Playing modal, MiniPlayer, navigation, README." Then bullet list of the main areas.
+         - Report the commit hash.
+         - DO NOT push. DO NOT merge to master. Stay on feature/music-app.
+
+      9) Final deliverable.md update: list every file in the repo (use `git ls-files` — exclude node_modules and .expo), confirm no hardcoded hex outside tokens.ts (final grep), confirm zero `any` types in src/.
+
+      When done, write the final deliverable.md with: commit hash, install summary, typecheck result, doctor result, README path, and any caveats.
+    verify_prompt: |
+      Re-derive:
+      1. cd D:\Projects\witkin (worktree). Run `npx tsc --noEmit`. PASS only if 0 errors.
+      2. Read README.md — confirm: setup steps are real and runnable, env var name matches what src/lib/env.ts uses, project structure described, limitations honestly stated.
+      3. Read .env.example — confirm the key name matches.
+      4. Grep ALL of src/ (excluding src/design/tokens.ts) for any 6-digit hex color literal. FAIL if any hit found outside tokens.ts.
+      5. Grep ALL of src/ for `: any` or `<any>` or `as any`. FAIL on any hit.
+      6. Run `git log -1 --format=%H` — confirm there is at least one commit on feature/music-app with the app code.
+      7. Run `git diff --stat master..feature/music-app` — confirm substantial code (>30 files changed or >1500 insertions).
+      8. Read app.json — confirm splash backgroundColor is #f5f5f5 (canvas), not the default blue.
+      9. Read package.json — confirm all 7 foundation deps + AsyncStorage + react-native-webview are present, and that scripts.start is `expo start`.
+      10. Try `node -e "require('./package.json')"` to confirm package.json parses.
+
+      PASS only if all 10 checks pass. FAIL with the exact failing check and line if any fail.
