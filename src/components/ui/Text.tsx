@@ -14,7 +14,10 @@ export interface TextProps extends RNTextProps {
 }
 
 export function Text({ variant = 'bodyMd', color = 'ink', style, ...rest }: TextProps) {
-  return <RNText style={[typography[variant], { color: colors[color] }, style]} {...rest} />;
+  const { ellipsizeMode: userEllipsizeMode, ...textProps } = rest;
+  const ellipsizeMode = textProps.numberOfLines != null ? userEllipsizeMode ?? 'tail' : userEllipsizeMode;
+
+  return <RNText style={[typography[variant], { color: colors[color] }, style]} {...textProps} ellipsizeMode={ellipsizeMode} />;
 }
 
 export default Text;

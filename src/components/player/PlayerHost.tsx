@@ -21,7 +21,7 @@ export function PlayerHost() {
   if (!videoId) return null;
 
   return (
-    <View style={styles.host} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={styles.host} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <YoutubePlayer
         ref={playerRef}
         height={1}
@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     opacity: 0,
+    pointerEvents: 'none',
   },
 });
 

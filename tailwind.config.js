@@ -8,47 +8,47 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Space Grotesk', 'system-ui', '-apple-system', 'sans-serif'],
       },
       colors: {
-        border: 'rgba(255,255,255,0.10)',
-        input: 'rgba(255,255,255,0.10)',
-        ring: '#7c3aed',
-        background: '#09090b',
-        foreground: '#fafafa',
+        border: 'rgba(0,0,0,0.10)',
+        input: 'rgba(0,0,0,0.10)',
+        ring: '#131313',
+        background: '#ffffff',
+        foreground: '#0a0a0a',
         primary: {
-          DEFAULT: '#7c3aed',
-          foreground: '#fafafa',
+          DEFAULT: '#131313',
+          foreground: '#ffffff',
         },
         secondary: {
-          DEFAULT: '#27272a',
-          foreground: '#d4d4d8',
+          DEFAULT: '#f5f3f1',
+          foreground: '#131313',
         },
         destructive: {
           DEFAULT: '#ef4444',
           foreground: '#fafafa',
         },
         muted: {
-          DEFAULT: '#18181b',
-          foreground: '#71717a',
+          DEFAULT: '#f5f3f1',
+          foreground: '#515151',
         },
         accent: {
-          DEFAULT: '#7c3aed',
-          foreground: '#fafafa',
+          DEFAULT: '#131313',
+          foreground: '#ffffff',
         },
         popover: {
-          DEFAULT: '#18181b',
-          foreground: '#fafafa',
+          DEFAULT: '#131313',
+          foreground: '#f5f3f1',
         },
         card: {
-          DEFAULT: '#18181b',
-          foreground: '#fafafa',
+          DEFAULT: '#f5f3f1',
+          foreground: '#0a0a0a',
         },
       },
       borderRadius: {
-        lg: '0.75rem',
-        md: 'calc(0.75rem - 2px)',
-        sm: 'calc(0.75rem - 4px)',
+        lg: '0.9375rem',
+        md: 'calc(0.9375rem - 2px)',
+        sm: 'calc(0.9375rem - 4px)',
       },
     },
   },

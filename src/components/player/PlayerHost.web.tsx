@@ -86,6 +86,19 @@ export function PlayerHost() {
   const readyRef = useRef(false);
   const lastVideoIdRef = useRef<string | undefined>(undefined);
 
+  // Always-fresh mirrors of the desired track / play intent. The YT player is
+  // created asynchronously (the IFrame API must download first); by the time it
+  // fires `onReady` the user may have already picked a different song. Reading
+  // these refs at ready-time lets us reconcile to the LATEST track instead of
+  // the one captured when the player was constructed — without this, the store
+  // shows song B while the iframe keeps playing song A (the "wrong song" bug).
+  const videoIdRef = useRef(videoId);
+  const playRef = useRef(play);
+  useEffect(() => {
+    videoIdRef.current = videoId;
+    playRef.current = play;
+  }, [videoId, play]);
+
   // --- Expose the imperative API the hook polls (getCurrentTime/seekTo/…) ----
   // The native lib returns Promises for getters; we wrap YT's sync calls to match.
   // Guard every getter with `readyRef.current`: YT's Player object exists as soon
@@ -144,7 +157,19 @@ export function PlayerHost() {
           onReady: (event: { target: YTPlayer }) => {
             readyRef.current = true;
             event.target.setVolume(volume);
-            if (play) event.target.playVideo();
+            // Reconcile against the latest desired track: it may have changed
+            // while the IFrame API was still loading. The track-swap effect
+            // bails while `readyRef` is false, so this is where a late change
+            // gets applied — keeping audio in sync with the store.
+            const desired = videoIdRef.current;
+            const wantPlay = playRef.current;
+            if (desired && desired !== lastVideoIdRef.current) {
+              lastVideoIdRef.current = desired;
+              if (wantPlay) event.target.loadVideoById(desired);
+              else event.target.cueVideoById(desired);
+            } else if (wantPlay) {
+              event.target.playVideo();
+            }
             onReady();
           },
           onStateChange: (event: { data: number }) => {

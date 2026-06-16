@@ -6,14 +6,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { ChevronLeft, Play, Sparkles, Trash2, X } from 'lucide-react-native';
+import { ChevronLeft, Play, Settings2, Sparkles, Trash2, X } from 'lucide-react-native';
 
-import { Button, IconButton } from '@/components/ui/Button';
+import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { interleaveSmartShuffle } from '@/lib/recommendations';
 import { useLibraryStore } from '@/store/libraryStore';
 import { usePlayerStore } from '@/store/playerStore';
@@ -52,18 +52,30 @@ export function PlaylistScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 160 }}>
       <View style={{ paddingHorizontal: spacing.base }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconButton label="Back" onPress={() => router.back()} style={{ marginLeft: -8 }}>
             <ChevronLeft size={26} color={colors.ink} />
           </IconButton>
-          <IconButton
-            label="Delete playlist"
-            onPress={() => {
-              deletePlaylist(playlist.id);
-              router.navigate('/library');
-            }}>
-            <Trash2 size={20} color={colors.body} />
-          </IconButton>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <HeaderActionButton
+              label="Open settings"
+              size={40}
+              onPress={() => router.navigate('/studio')}
+              style={{ backgroundColor: 'rgba(255,255,255,0.45)' }}>
+              <Settings2 size={20} color={colors.body} />
+            </HeaderActionButton>
+            <HeaderActionButton
+              label="Delete playlist"
+              size={40}
+              onPress={() => {
+                deletePlaylist(playlist.id);
+                router.navigate('/library');
+              }}
+              style={{ backgroundColor: 'rgba(255,255,255,0.45)' }}>
+              <Trash2 size={18} color={colors.body} />
+            </HeaderActionButton>
+          </View>
         </View>
 
         {editing ? (
@@ -111,7 +123,7 @@ export function PlaylistScreen() {
       {playlist.songs.length === 0 ? (
         <EmptyState
           title="This playlist is empty"
-          message="Add songs from search, your library, or any song's ⋯ menu."
+          message="Add songs from search, your library, or any song's ⋮ menu."
           actionLabel="Find songs"
           onAction={() => router.navigate('/search')}
         />
@@ -141,7 +153,7 @@ const inputStyle = {
   borderColor: colors.hairline,
   paddingHorizontal: spacing.sm,
   paddingVertical: spacing.sm,
-  fontFamily: 'Inter_400Regular',
+  fontFamily: fonts.interRegular,
   fontSize: 15,
 } as const;
 

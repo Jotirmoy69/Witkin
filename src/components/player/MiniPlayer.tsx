@@ -1,18 +1,21 @@
 /**
- * MiniPlayer — the persistent now-playing bar. Floats above the tab bar on
- * mobile; spans the bottom on wide screens. Tap the track to open Now Playing.
+ * MiniPlayer — the persistent now-playing bar (Figma "Home Page" mini-player).
+ * A charcoal pill floating above the bottom tab bar on mobile (full-width dark
+ * bar on wide screens). A cream-body vinyl disk, the track title/artist, then the
+ * Figma control trio: repeat · play/pause · overflow (⋮). Tap the track to open
+ * Now Playing; the ⋮ opens the song context menu.
  */
 
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Pause, Play, SkipForward, ListMusic } from 'lucide-react-native';
+import { EllipsisVertical, Pause, Play, Repeat, Repeat1 } from 'lucide-react-native';
 
 import { Artwork } from '@/components/ui/Artwork';
-import { GlassSurface } from '@/components/ui/GlassSurface';
 import { IconButton } from '@/components/ui/Button';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 
 export interface MiniPlayerProps {
@@ -23,54 +26,74 @@ export interface MiniPlayerProps {
 export function MiniPlayer({ wide }: MiniPlayerProps) {
   const song = usePlayerStore((s) => s.currentSong());
   const isPlaying = usePlayerStore((s) => s.isPlaying);
-  const position = usePlayerStore((s) => s.position);
-  const duration = usePlayerStore((s) => s.duration);
+  const repeat = usePlayerStore((s) => s.repeat);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
-  const next = usePlayerStore((s) => s.next);
-  const seekTo = usePlayerStore((s) => s.seekTo);
+  const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
+
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (!song) return null;
-  const progress = duration > 0 ? position / duration : 0;
 
   return (
-    <GlassSurface
-      radius={wide ? 0 : rounded.lg}
-      tint="strong"
-      style={{
-        marginHorizontal: wide ? 0 : spacing.base,
-        marginBottom: wide ? 0 : spacing.xs,
-        borderWidth: wide ? 0 : 1,
-        borderTopWidth: 1,
-      }}>
-      <ProgressBar progress={progress} onSeek={(f) => seekTo(f * duration)} height={3} color={colors.accent} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs }}>
+    <>
+      <View
+        style={{
+          marginHorizontal: wide ? 0 : spacing.base,
+          marginBottom: wide ? 0 : spacing.xs,
+          borderRadius: wide ? 0 : rounded.mini,
+          backgroundColor: colors.canvasDeep,
+          borderWidth: wide ? 0 : 0.5,
+          borderColor: colors.miniStroke,
+          overflow: 'hidden',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          paddingHorizontal: spacing.sm,
+          paddingVertical: spacing.xs,
+          ...(wide ? {} : shadows.float),
+        }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Open now playing"
           onPress={() => router.navigate('/now-playing')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
-          <Artwork uri={song.thumbnail} size={48} radius={8} />
-          <View style={{ flex: 1 }}>
-            <Text variant="titleSm" numberOfLines={1}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 }}>
+          <Artwork uri={song.thumbnail} size={sizes.miniThumb - 8} tone="light" />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text variant="titleSm" color="onDark" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
               {song.title}
             </Text>
-            <Text variant="bodySm" color="body" numberOfLines={1}>
+            <Text
+              variant="caption"
+              color="onDarkSoft"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={{ flexShrink: 1 }}>
               {song.artist}
             </Text>
           </View>
         </Pressable>
 
-        <IconButton label="Queue" onPress={() => router.navigate('/queue')}>
-          <ListMusic size={20} color={colors.body} />
+        <IconButton label={`Repeat ${repeat}`} onPress={cycleRepeat}>
+          {repeat === 'one' ? (
+            <Repeat1 size={20} color={colors.onDark} />
+          ) : (
+            <Repeat size={20} color={repeat === 'all' ? colors.onDark : colors.onDarkSoft} />
+          )}
         </IconButton>
         <IconButton label={isPlaying ? 'Pause' : 'Play'} onPress={togglePlay}>
-          {isPlaying ? <Pause size={24} color={colors.ink} fill={colors.ink} /> : <Play size={24} color={colors.ink} fill={colors.ink} />}
+          {isPlaying ? (
+            <Pause size={22} color={colors.onDark} fill={colors.onDark} />
+          ) : (
+            <Play size={22} color={colors.onDark} fill={colors.onDark} />
+          )}
         </IconButton>
-        <IconButton label="Next" onPress={next}>
-          <SkipForward size={22} color={colors.ink} fill={colors.ink} />
+        <IconButton label="More options" onPress={() => setMenuOpen(true)}>
+          <EllipsisVertical size={20} color={colors.onDarkSoft} />
         </IconButton>
       </View>
-    </GlassSurface>
+
+      <SongMenu song={menuOpen ? song : null} visible={menuOpen} onClose={() => setMenuOpen(false)} />
+    </>
   );
 }
 

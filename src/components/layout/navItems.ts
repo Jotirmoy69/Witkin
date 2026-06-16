@@ -3,7 +3,7 @@
  * the mobile bottom tab bar, so the two stay in sync.
  */
 
-import { House, Layers, Library, Search } from 'lucide-react-native';
+import { House, Library, Search, User } from 'lucide-react-native';
 
 export interface NavItem {
   /** route path for expo-router navigation */
@@ -16,7 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Home', icon: House },
   { href: '/search', label: 'Search', icon: Search },
   { href: '/library', label: 'Your Library', icon: Library },
-  { href: '/studio', label: 'Studio', icon: Layers },
+  { href: '/studio', label: 'Studio', icon: User },
 ];
 
 /** Normalise a pathname to the matching nav href. */

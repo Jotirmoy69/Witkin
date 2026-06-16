@@ -1,44 +1,72 @@
 /**
- * Artwork — album/song/playlist cover image with graceful fallback. expo-image
- * gives caching + fast decode on native and web alike.
+ * Artwork — the Witkin "vinyl" record disk, a pixel-faithful reproduction of the
+ * Figma `Music Disk` component (assets/Music Disk.svg). Every song, album, and
+ * playlist renders as this stylized record instead of a cover image.
+ *
+ * Geometry is transcribed from the 106×106 Figma SVG (dark body, off-white centre
+ * label, spindle hole, and four "comet" groove arcs) and scaled to any `size`.
+ *
+ *  - tone="dark"  (default) → dark body + cream label/grooves. For LIGHT surfaces
+ *    (song rows, cards, Home/Library/Now-Playing disks).
+ *  - tone="light"           → cream body + dark label/grooves. For DARK surfaces
+ *    (the charcoal mini-player).
+ *
+ * The `uri` prop is kept for API compatibility with every call site but is no
+ * longer used to fetch an image. `radius` is accepted and ignored (a disk is
+ * always round).
  */
 
-import { Image } from 'expo-image';
 import { View } from 'react-native';
-import { Disc3 } from 'lucide-react-native';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { colors } from '@/design/tokens';
+
+export type ArtworkTone = 'dark' | 'light';
 
 export interface ArtworkProps {
   uri?: string;
   size: number;
+  /** Accepted for API compatibility; a vinyl disk is always circular. */
   radius?: number;
+  /** Surface the disk sits on. 'dark' = dark vinyl (default); 'light' = cream vinyl. */
+  tone?: ArtworkTone;
 }
 
-export function Artwork({ uri, size, radius = 12 }: ArtworkProps) {
-  if (!uri) {
-    return (
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: radius,
-          backgroundColor: colors.surfaceStrong,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        <Disc3 size={size * 0.4} color={colors.mutedSoft} />
-      </View>
-    );
-  }
+/** Four "comet" groove arcs, transcribed verbatim from the 106×106 Figma SVG. */
+const COMET_PATHS = [
+  'M37.5909 91.3052C42.8725 93.4818 47.8531 94.6021 53.5699 94.6021C38.8777 94.0607 25.0017 81.0671 25.0017 81.0671C25.0017 81.0671 11.942 68.615 11.3978 51.2903C11.3978 56.978 11.8436 62.6101 14.0313 67.865C16.219 73.1198 19.4256 77.8945 23.468 81.9163C27.5103 85.9382 32.3093 89.1285 37.5909 91.3052Z',
+  'M72.8902 17.4421C68.0714 14.3741 63.364 12.3989 57.7356 11.3977C72.1059 14.5038 83.4919 29.7266 83.4919 29.7266C83.4919 29.7266 94.1691 44.2734 91.6708 61.4257C92.6669 55.8258 93.2143 50.2027 91.9807 44.646C90.747 39.0892 88.4262 33.8268 85.1507 29.1591C81.8751 24.4915 77.709 20.51 72.8902 17.4421Z',
+  'M38.646 79.8954C42.0719 81.3274 45.3026 82.0644 49.0107 82.0644C39.4806 81.7083 30.48 73.1599 30.48 73.1599C30.48 73.1599 22.0088 64.9677 21.6559 53.5698C21.6559 57.3118 21.945 61.0171 23.3641 64.4742C24.7832 67.9314 26.8631 71.0726 29.4852 73.7186C32.1072 76.3645 35.2201 78.4634 38.646 79.8954Z',
+  'M68.3847 27.8861C65.2625 25.8762 62.2108 24.5848 58.56 23.9354C67.8804 25.9551 75.2448 35.9476 75.2448 35.9476C75.2448 35.9476 82.1504 45.4968 80.5018 56.7803C81.1572 53.0961 81.5214 49.3974 80.7297 45.7452C79.938 42.093 78.4403 38.6361 76.3222 35.5718C74.204 32.5075 71.5068 29.8959 68.3847 27.8861Z',
+] as const;
+
+export function Artwork({ size, tone = 'dark', uri: _uri, radius: _radius }: ArtworkProps) {
+  const body = tone === 'dark' ? colors.vinylBody : colors.vinylLabel;
+  const label = tone === 'dark' ? colors.vinylLabel : colors.vinylBody;
+  const comet = tone === 'dark' ? colors.vinylLabel : colors.vinylBody;
+  const hole = tone === 'dark' ? colors.vinylBody : '#d9d9d9';
+
   return (
-    <Image
-      source={{ uri }}
-      style={{ width: size, height: size, borderRadius: radius, backgroundColor: colors.surfaceStrong }}
-      contentFit="cover"
-      transition={200}
-    />
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size} viewBox="0 0 106 106" fill="none">
+        {/* Disk body */}
+        <Circle cx={53} cy={53} r={53} fill={body} />
+        {/* Centre label */}
+        <Circle cx={52.4301} cy={53.5699} r={19.3763} fill={label} />
+        {/* Comet grooves */}
+        <G>
+          {COMET_PATHS.map((d) => (
+            <Path key={d} d={d} fill={comet} />
+          ))}
+        </G>
+        {/* Spindle hole */}
+        <Circle cx={52.4301} cy={53.5698} r={3.41935} fill={hole} />
+      </Svg>
+    </View>
   );
 }
+
+/** Named alias — some call sites refer to the disk explicitly. */
+export const Vinyl = Artwork;
 
 export default Artwork;

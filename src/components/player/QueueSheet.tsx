@@ -24,9 +24,11 @@ export function QueueSheet() {
   const [tab, setTab] = useState<Tab>('queue');
 
   const queue = usePlayerStore((s) => s.queue);
+  const autoplayQueue = usePlayerStore((s) => s.autoplayQueue);
   const currentIndex = usePlayerStore((s) => s.currentIndex);
   const recentlyPlayed = usePlayerStore((s) => s.recentlyPlayed);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
+  const removeFromAutoplayQueue = usePlayerStore((s) => s.removeFromAutoplayQueue);
   const clearQueue = usePlayerStore((s) => s.clearQueue);
   const saveQueueSnapshot = usePlayerStore((s) => s.saveQueueSnapshot);
   const restoreQueueSnapshot = usePlayerStore((s) => s.restoreQueueSnapshot);
@@ -36,7 +38,7 @@ export function QueueSheet() {
   const upNext = currentIndex >= 0 ? queue.slice(currentIndex + 1) : queue;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.canvasDeep, paddingTop: insets.top + spacing.xs }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + spacing.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.base }}>
         <IconButton label="Close" onPress={() => router.back()}>
           <ChevronDown size={26} color={colors.ink} />
@@ -81,6 +83,26 @@ export function QueueSheet() {
                 }
               />
             ))}
+
+            {autoplayQueue.length > 0 ? (
+              <>
+                <Text variant="captionUpper" color="muted" style={{ paddingHorizontal: spacing.base, paddingTop: spacing.base }}>
+                  Autoplay ({autoplayQueue.length})
+                </Text>
+                {autoplayQueue.map((song) => (
+                  <SongRow
+                    key={song.id}
+                    song={song}
+                    context={autoplayQueue}
+                    trailing={
+                      <IconButton label="Remove from autoplay" size={28} onPress={() => removeFromAutoplayQueue(song.id)}>
+                        <X size={18} color={colors.muted} />
+                      </IconButton>
+                    }
+                  />
+                ))}
+              </>
+            ) : null}
 
             <View style={{ flexDirection: 'row', gap: spacing.sm, padding: spacing.base }}>
               <Button label="Save" variant="secondary" onPress={saveQueueSnapshot} />

@@ -47,12 +47,12 @@ function img(uri: string): string {
 }
 
 export const searchSuggestions = [
-  'lofi sunrise',
-  'late night drive',
-  'acoustic session',
-  'focus piano',
-  'summer pop',
-  'indie discovery',
+  'cry for me',
+  'weekend',
+  'after hours',
+  'save your tears',
+  'timeless',
+  'die for you',
 ];
 
 export const albums: Album[] = [

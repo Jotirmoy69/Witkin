@@ -13,12 +13,19 @@
 
 import { create } from 'zustand';
 
+import { useStudioStore } from '@/store/studioStore';
 import type { RepeatMode, Song } from '@/types';
 
 const MAX_RECENTS = 12;
 
 interface PlayerState {
   queue: Song[];
+  /**
+   * Autoplay reserve (Spotify "Autoplay"). Recommendations land here, NOT in
+   * `queue`. Playback order is currentSong → upcoming `queue` (userQueue) →
+   * `autoplayQueue`: when `queue` is exhausted its head is promoted into `queue`.
+   */
+  autoplayQueue: Song[];
   currentIndex: number;
   isPlaying: boolean;
   /** Current playback position in seconds. */
@@ -65,6 +72,10 @@ interface PlayerState {
   addToQueue: (song: Song, playNext?: boolean) => void;
   /** Append recommended songs to the tail (autoplay). De-duped; never touches currentIndex/position. */
   appendToQueue: (songs: Song[]) => void;
+  /** Append recommendations to the autoplay reserve. De-duped vs queue ∪ autoplayQueue ∪ recents. */
+  appendToAutoplayQueue: (songs: Song[]) => void;
+  /** Remove a song from the autoplay reserve. */
+  removeFromAutoplayQueue: (songId: string) => void;
   removeFromQueue: (songId: string) => void;
   clearQueue: () => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
@@ -121,8 +132,20 @@ function computeNextIndex(
   return linearNext;
 }
 
+/**
+ * True when linear playback has reached the end of `queue` with nothing more to
+ * play from it. `repeat` ('all' loops, 'one' repeats) and `shuffle` (keeps
+ * picking) never exhaust — only off-repeat linear playback at the last index.
+ */
+function isExhausted(index: number, length: number, shuffle: boolean, repeat: RepeatMode): boolean {
+  if (repeat !== 'off') return false;
+  if (shuffle) return false;
+  return index >= length - 1;
+}
+
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   queue: [],
+  autoplayQueue: [],
   currentIndex: -1,
   isPlaying: false,
   position: 0,
@@ -151,6 +174,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const index = Math.max(0, nextQueue.findIndex((s) => s.id === song.id));
     set((state) => ({
       queue: nextQueue,
+      autoplayQueue: [],
       currentIndex: index,
       isPlaying: true,
       position: 0,
@@ -167,6 +191,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const song = queue[index];
     set((state) => ({
       queue,
+      autoplayQueue: [],
       currentIndex: index,
       isPlaying: true,
       position: 0,
@@ -184,21 +209,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   setIsPlaying: (value) => set({ isPlaying: value }),
 
-  next: () => {
-    const { currentIndex, queue, shuffle, repeat } = get();
-    if (queue.length === 0) return;
-    const nextIndex = computeNextIndex(currentIndex, queue.length, shuffle, repeat, false);
-    if (nextIndex < 0) return;
-    const song = queue[nextIndex];
-    set((state) => ({
-      currentIndex: nextIndex,
-      isPlaying: true,
-      position: 0,
-      duration: song.durationSeconds ?? 0,
-      isBuffering: true,
-      recentlyPlayed: pushRecent(state.recentlyPlayed, song),
-    }));
-  },
+  next: () => advance(get, set, false),
 
   previous: () => {
     const { currentIndex, queue, position } = get();
@@ -248,6 +259,29 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     });
   },
 
+  appendToAutoplayQueue: (songs) => {
+    if (songs.length === 0) return;
+    set((state) => {
+      // Exclude anything already played, in the main queue, or already reserved (req 8).
+      const existing = new Set<string>([
+        ...state.queue.map((s) => s.id),
+        ...state.autoplayQueue.map((s) => s.id),
+        ...state.recentlyPlayed.map((s) => s.id),
+      ]);
+      const deduped: Song[] = [];
+      for (const s of songs) {
+        if (existing.has(s.id)) continue;
+        existing.add(s.id);
+        deduped.push(s);
+      }
+      if (deduped.length === 0) return state;
+      return { autoplayQueue: [...state.autoplayQueue, ...deduped] };
+    });
+  },
+
+  removeFromAutoplayQueue: (songId) =>
+    set((state) => ({ autoplayQueue: state.autoplayQueue.filter((s) => s.id !== songId) })),
+
   removeFromQueue: (songId) => {
     const { queue, currentIndex } = get();
     const index = queue.findIndex((song) => song.id === songId);
@@ -276,6 +310,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   clearQueue: () =>
     set((state) => ({
       queue: [],
+      autoplayQueue: [],
       currentIndex: -1,
       isPlaying: false,
       position: 0,
@@ -329,6 +364,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const index = Math.min(savedIndex, savedQueue.length - 1);
     set((state) => ({
       queue: savedQueue,
+      autoplayQueue: [],
       currentIndex: index,
       isPlaying: true,
       position: savedPosition,
@@ -364,27 +400,73 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   setVolume: (value) => set({ volume: Math.min(100, Math.max(0, Math.round(value))) }),
 
-  handleTrackEnd: () => {
-    const { currentIndex, queue, shuffle, repeat } = get();
-    if (queue.length === 0) return;
-    const nextIndex = computeNextIndex(currentIndex, queue.length, shuffle, repeat, true);
-    if (nextIndex < 0) {
-      set({ isPlaying: false, position: 0 });
-      return;
-    }
-    if (nextIndex === currentIndex) {
-      // repeat-one (or single-track shuffle): restart in place.
-      set((state) => ({ position: 0, isPlaying: true, seekToken: state.seekToken + 1, seekTarget: 0 }));
-      return;
-    }
-    const song = queue[nextIndex];
+  handleTrackEnd: () => advance(get, set, true),
+}));
+
+/* -------------------------------------------------------------------------- */
+/* Advance — shared by manual next() and auto handleTrackEnd()                 */
+/* -------------------------------------------------------------------------- */
+
+type Get = () => PlayerState;
+type Set = (partial: Partial<PlayerState> | ((state: PlayerState) => Partial<PlayerState>)) => void;
+
+/**
+ * Move to the next track. Within `queue`, honours shuffle/repeat via
+ * `computeNextIndex`. When `queue` is exhausted and Autoplay is enabled, promote
+ * the head of `autoplayQueue` into `queue` so playback never stops (req 5/7).
+ *
+ * `isAutoAdvance` distinguishes a track ending (true: repeat-one restarts, and
+ * a dead-end stops playback) from a manual skip (false: dead-end is a no-op).
+ */
+function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
+  const { currentIndex, queue, autoplayQueue, shuffle, repeat } = get();
+  if (queue.length === 0) return;
+
+  const goTo = (index: number, source: Song[]) => {
+    const song = source[index];
     set((state) => ({
-      currentIndex: nextIndex,
+      currentIndex: index,
       isPlaying: true,
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
       recentlyPlayed: pushRecent(state.recentlyPlayed, song),
     }));
-  },
-}));
+  };
+
+  if (isExhausted(currentIndex, queue.length, shuffle, repeat)) {
+    const autoplayOn = useStudioStore.getState().settings.autoplay;
+    if (autoplayOn && autoplayQueue.length > 0) {
+      // Promote the head of the reserve into the main queue and play it.
+      const [head, ...rest] = autoplayQueue;
+      const nextQueue = [...queue, head];
+      set((state) => ({
+        queue: nextQueue,
+        autoplayQueue: rest,
+        currentIndex: nextQueue.length - 1,
+        isPlaying: true,
+        position: 0,
+        duration: head.durationSeconds ?? 0,
+        isBuffering: true,
+        recentlyPlayed: pushRecent(state.recentlyPlayed, head),
+      }));
+      return;
+    }
+    if (isAutoAdvance) set({ isPlaying: false, position: 0 });
+    return;
+  }
+
+  const nextIndex = computeNextIndex(currentIndex, queue.length, shuffle, repeat, isAutoAdvance);
+  if (nextIndex < 0) {
+    if (isAutoAdvance) set({ isPlaying: false, position: 0 });
+    return;
+  }
+  if (nextIndex === currentIndex) {
+    // repeat-one or single-track shuffle: restart in place (auto-advance only).
+    if (isAutoAdvance) {
+      set((state) => ({ position: 0, isPlaying: true, seekToken: state.seekToken + 1, seekTarget: 0 }));
+    }
+    return;
+  }
+  goTo(nextIndex, queue);
+}

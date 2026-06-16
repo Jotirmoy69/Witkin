@@ -2,9 +2,9 @@
  * useAutoplay — the bridge that keeps the queue alive (Spotify "Autoplay").
  *
  * Mounted ONCE in (tabs)/_layout alongside PlayerHost. It watches the queue
- * position; when the current track is within 2 of the tail and autoContinue is
- * enabled, it asks the recommendation store to append a Song-Radio batch around
- * the current track. The store handles debounce, in-flight de-dup, caching, and
+ * position; when fewer than 3 tracks remain (userQueue + autoplayQueue) and
+ * autoplay is enabled, it asks the recommendation store to append a Song-Radio
+ * batch into the autoplayQueue around the current track. The store handles debounce, in-flight de-dup, caching, and
  * the queueEpoch staleness guard — this hook just supplies the trigger.
  *
  * It deliberately watches currentIndex/queue.length (not position) so it never
@@ -17,18 +17,21 @@ import { useEffect } from 'react';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
 
-const TAIL_THRESHOLD = 2;
+/** Refill when fewer than this many tracks remain to play (req 2: "less than 3"). */
+const MIN_REMAINING = 3;
 
 export function useAutoplay(): void {
   const currentIndex = usePlayerStore((s) => s.currentIndex);
   const queueLength = usePlayerStore((s) => s.queue.length);
+  const autoplayQueueLength = usePlayerStore((s) => s.autoplayQueue.length);
   const ensureAutoplay = useRecommendationStore((s) => s.ensureAutoplay);
 
   useEffect(() => {
     if (currentIndex < 0 || queueLength === 0) return;
-    const remaining = queueLength - 1 - currentIndex;
-    if (remaining > TAIL_THRESHOLD) return;
+    // Remaining = upcoming userQueue tracks + everything in the autoplay reserve.
+    const remaining = queueLength - 1 - currentIndex + autoplayQueueLength;
+    if (remaining >= MIN_REMAINING) return;
     const seed = usePlayerStore.getState().currentSong();
     if (seed) ensureAutoplay(seed);
-  }, [currentIndex, queueLength, ensureAutoplay]);
+  }, [currentIndex, queueLength, autoplayQueueLength, ensureAutoplay]);
 }

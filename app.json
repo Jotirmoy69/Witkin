@@ -2,23 +2,24 @@
   "expo": {
     "name": "witkin",
     "slug": "witkin",
-    "version": "1.0.0",
+    "owner": "jotirmoy",
+    "version": "1.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/music-disk-icon.png",
     "scheme": "witkin",
     "userInterfaceStyle": "light",
     "backgroundColor": "#f5f5f5",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/music-disk-icon.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#EBE7E4",
+        "foregroundImage": "./assets/images/music-disk-icon.png",
+        "monochromeImage": "./assets/images/music-disk-icon.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.witkin"
     },
     "web": {
       "output": "static",
@@ -43,6 +44,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "5ad375b0-6207-4556-a1bd-374d24798350"
+      }
     }
   }
 }

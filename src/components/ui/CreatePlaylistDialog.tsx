@@ -8,7 +8,7 @@ import { TextInput } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useLibraryStore } from '@/store/libraryStore';
 
 export interface CreatePlaylistDialogProps {
@@ -44,7 +44,7 @@ export function CreatePlaylistDialog({ visible, onClose }: CreatePlaylistDialogP
           borderColor: colors.hairline,
           paddingHorizontal: spacing.sm,
           paddingVertical: spacing.sm,
-          fontFamily: 'Inter_400Regular',
+          fontFamily: fonts.interRegular,
           fontSize: 15,
         }}
       />

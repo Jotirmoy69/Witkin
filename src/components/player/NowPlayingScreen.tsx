@@ -1,35 +1,34 @@
 /**
- * NowPlayingScreen — the full-screen player modal. Large artwork, seekable
- * progress with time labels, transport (PlayerControls), an animated like
- * heart, and a volume slider. Swipe down to dismiss (gesture-handler +
- * Reanimated).
+ * NowPlayingScreen — the full-screen player (Figma "Player"). A large vinyl disk,
+ * the left-aligned track title + artist, a seekable progress bar with time labels
+ * and a percentage bubble on the thumb, and the transport trio repeat · play ·
+ * next. The top-right ⋮ opens the song menu. Swipe down to dismiss.
  */
 
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
+  cancelAnimation,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, Heart, ListMusic, Radio, Volume2 } from 'lucide-react-native';
+import { ChevronLeft, EllipsisVertical, Pause, Play, Repeat, Repeat1, SkipForward } from 'lucide-react-native';
 
 import { Artwork } from '@/components/ui/Artwork';
-import { IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { PlayerControls } from '@/components/player/PlayerControls';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { Slider } from '@/components/ui/Slider';
+import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
 import { colors, rounded, spacing } from '@/design/tokens';
-import { useSongActions } from '@/hooks/useSongActions';
-import { useLibraryStore } from '@/store/libraryStore';
 import { usePlayerStore } from '@/store/playerStore';
 
 export function NowPlayingScreen() {
@@ -37,25 +36,27 @@ export function NowPlayingScreen() {
   const song = usePlayerStore((s) => s.currentSong());
   const position = usePlayerStore((s) => s.position);
   const duration = usePlayerStore((s) => s.duration);
-  const volume = usePlayerStore((s) => s.volume);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
+  const repeat = usePlayerStore((s) => s.repeat);
   const seekTo = usePlayerStore((s) => s.seekTo);
-  const setVolume = usePlayerStore((s) => s.setVolume);
+  const togglePlay = usePlayerStore((s) => s.togglePlay);
+  const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
+  const next = usePlayerStore((s) => s.next);
 
-  const isLiked = useLibraryStore((s) => (song ? s.isLiked(song.id) : false));
-  const { like, startRadio } = useSongActions();
-
-  const translateY = useSharedValue(0);
-  const heartScale = useSharedValue(1);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const rotation = useSharedValue(0);
 
   useEffect(() => {
-    heartScale.value = withSpring(isLiked ? 1.25 : 1, { damping: 6 });
-    const t = setTimeout(() => {
-      heartScale.value = withSpring(1);
-    }, 160);
-    return () => clearTimeout(t);
-  }, [isLiked, heartScale]);
+    if (isPlaying) {
+      rotation.value = withRepeat(withTiming(1, { duration: 12000, easing: Easing.linear }), -1, false);
+    } else {
+      cancelAnimation(rotation);
+    }
+    return () => cancelAnimation(rotation);
+  }, [isPlaying, rotation]);
 
+  const translateY = useSharedValue(0);
   const pan = Gesture.Pan()
     .activeOffsetY(12)
     .onUpdate((e) => {
@@ -68,81 +69,108 @@ export function NowPlayingScreen() {
         translateY.value = withSpring(0);
       }
     });
-
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
-  const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: heartScale.value }] }));
+  const diskStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value * 360}deg` }] }));
 
   if (!song) {
     return <EmptyState title="Nothing playing" message="Pick a song to start listening." actionLabel="Browse" onAction={() => router.back()} />;
   }
 
   const progress = duration > 0 ? position / duration : 0;
+  const percent = `${Math.round(progress * 100)}%`;
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[{ flex: 1, backgroundColor: colors.canvasDeep, paddingTop: insets.top + spacing.xs }, sheetStyle]}>
-        {/* Top bar */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.base }}>
-          <IconButton label="Close" onPress={() => router.back()}>
-            <ChevronDown size={26} color={colors.ink} />
-          </IconButton>
-          <Text variant="captionUpper" color="body">
-            Now Playing
+      <Animated.View style={[{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + spacing.xs }, sheetStyle]}>
+        {/* Top bar — back on the left, ⋮ on the right */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, height: 48 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
+            <ChevronLeft size={26} color={colors.ink} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="More options" hitSlop={10} onPress={() => setMenuOpen(true)}>
+            <EllipsisVertical size={24} color={colors.ink} />
+          </Pressable>
+        </View>
+
+        {/* Artwork — large vinyl, vertically centred in the upper area */}
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View style={diskStyle}>
+            <Artwork uri={song.thumbnail} size={270} />
+          </Animated.View>
+        </View>
+
+        {/* Title + artist (left-aligned) */}
+        <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
+          <Text variant="displayLg" numberOfLines={1}>
+            {song.title}
           </Text>
-          <IconButton label="Open queue" onPress={() => router.navigate('/queue')}>
-            <ListMusic size={22} color={colors.ink} />
-          </IconButton>
+          <Text variant="titleMd" color="muted" numberOfLines={1} style={{ fontSize: 18, marginTop: 2 }}>
+            {song.artist}
+          </Text>
         </View>
 
-        <View style={{ flex: 1, paddingHorizontal: spacing.lg, justifyContent: 'center', gap: spacing.xl }}>
-          {/* Artwork */}
-          <View style={{ alignItems: 'center' }}>
-            <Artwork uri={song.thumbnail} size={300} radius={rounded.xl} />
-          </View>
-
-          {/* Title + like */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="displaySm" numberOfLines={1}>
-                {song.title}
-              </Text>
-              <Text variant="titleSm" color="body" numberOfLines={1}>
-                {song.artist}
-              </Text>
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike' : 'Like'} onPress={() => like(song)} hitSlop={10}>
-              <Animated.View style={heartStyle}>
-                <Heart size={28} color={isLiked ? colors.accent : colors.ink} fill={isLiked ? colors.accent : 'transparent'} />
-              </Animated.View>
-            </Pressable>
-          </View>
-
-          {/* Progress */}
-          <View style={{ gap: 6 }}>
-            <ProgressBar progress={progress} onSeek={(f) => seekTo(f * duration)} showThumb color={colors.ink} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text variant="caption" color="muted">
-                {formatDuration(position)}
-              </Text>
-              <Text variant="caption" color="muted">
-                {isBuffering ? 'Buffering…' : formatDuration(duration)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Transport */}
-          <PlayerControls />
-
-          {/* Volume + radio */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base }}>
-            <View style={{ flex: 1 }}>
-              <Slider value={volume} onChange={setVolume} icon={<Volume2 size={18} color={colors.body} />} />
-            </View>
-            <IconButton label="Start radio" onPress={() => startRadio(song)}>
-              <Radio size={20} color={colors.body} />
-            </IconButton>
+        {/* Progress */}
+        <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
+          <ProgressBar
+            progress={progress}
+            onSeek={(f) => seekTo(f * duration)}
+            showThumb
+            thumbLabel={percent}
+            height={4}
+            color={colors.ink}
+          />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+            <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+              {formatDuration(position)}
+            </Text>
+            <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+              {isBuffering ? 'Buffering…' : formatDuration(duration)}
+            </Text>
           </View>
         </View>
+
+        {/* Transport — repeat · play · next */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: spacing.xl,
+            paddingBottom: insets.bottom + spacing.xl,
+          }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Repeat ${repeat}`} hitSlop={10} onPress={cycleRepeat}>
+            {repeat === 'one' ? (
+              <Repeat1 size={26} color={colors.ink} />
+            ) : (
+              <Repeat size={26} color={repeat === 'all' ? colors.ink : colors.body} />
+            )}
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+            onPress={togglePlay}
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: rounded.full,
+              backgroundColor: colors.ink,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            {isPlaying ? (
+              <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
+            ) : (
+              <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 3 }} />
+            )}
+          </Pressable>
+
+          <Pressable accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={next}>
+            <SkipForward size={28} color={colors.ink} fill={colors.ink} />
+          </Pressable>
+        </View>
+
+        <SongMenu song={menuOpen ? song : null} visible={menuOpen} onClose={() => setMenuOpen(false)} />
       </Animated.View>
     </GestureDetector>
   );

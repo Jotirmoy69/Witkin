@@ -167,13 +167,15 @@ function seedArtistBoost(song: Song, seedArtist: string): number {
 
 /**
  * Score a single candidate. Weighted sum of artist affinity, keyword overlap,
- * seed-artist proximity, and duration sanity, minus a recency penalty.
- * Range roughly 0..1.
+ * seed-artist proximity, popularity, and duration sanity, minus a recency
+ * penalty. `popularity` is a 0..1 signal derived from search-rank position
+ * (YouTube returns results roughly by relevance/popularity). Range roughly 0..1.
  */
 export function scoreCandidate(
   song: Song,
   profile: TasteProfile,
   seedArtist: string,
+  popularity = 0,
 ): number {
   const affinity = profile.artistAffinity[normalizeArtist(song.artist)] ?? 0;
   const overlap = keywordOverlap(song.title, profile);
@@ -185,6 +187,7 @@ export function scoreCandidate(
     0.4 * affinity +
     0.25 * overlap +
     0.15 * boost +
+    0.15 * popularity +
     0.1 * duration -
     0.2 * recencyPenalty
   );
@@ -199,6 +202,8 @@ export interface RankOptions {
   seedArtist: string;
   /** inject a discovery pick into every Nth slot (Smart-Shuffle cadence). */
   explorationEvery?: number;
+  /** songId -> 0..1 popularity (search-rank proxy); absent ids score 0. */
+  popularityById?: Record<string, number>;
 }
 
 /**
@@ -214,7 +219,7 @@ export function rankAndDiversify(
   profile: TasteProfile,
   opts: RankOptions,
 ): ScoredSong[] {
-  const { count, seedArtist, explorationEvery = 3 } = opts;
+  const { count, seedArtist, explorationEvery = 3, popularityById } = opts;
 
   // de-dupe by id, drop hard-filtered durations and already-heard tracks
   const seen = new Set(profile.excludeIds);
@@ -224,7 +229,8 @@ export function rankAndDiversify(
     seen.add(song.id);
     const d = song.durationSeconds;
     if (d !== null && (d < MIN_DURATION || d > MAX_DURATION)) continue;
-    pool.push({ song, score: scoreCandidate(song, profile, seedArtist), discovery: false });
+    const popularity = popularityById?.[song.id] ?? 0;
+    pool.push({ song, score: scoreCandidate(song, profile, seedArtist, popularity), discovery: false });
   }
 
   pool.sort((a, b) => b.score - a.score);

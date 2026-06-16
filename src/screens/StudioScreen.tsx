@@ -14,7 +14,7 @@ import { Chip } from '@/components/ui/Chip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SettingRow } from '@/components/ui/SettingRow';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { stats } from '@/data/musicLibrary';
 import type { Device } from '@/data/musicLibrary';
 import { useStudioStore, type AudioQuality, type EqualizerPreset } from '@/store/studioStore';
@@ -64,6 +64,7 @@ export function StudioScreen() {
 
   const [username, setUsername] = useState(profile.username);
   const [bio, setBio] = useState(profile.bio);
+  const [youtubeApiKey, setYoutubeApiKey] = useState(profile.youtubeApiKey);
 
   return (
     <Screen>
@@ -75,7 +76,7 @@ export function StudioScreen() {
       <Section title="Profile">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base, paddingVertical: spacing.sm }}>
           <View style={{ width: 56, height: 56, borderRadius: rounded.full, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Text variant="titleMd">{profile.avatarSeed}</Text>
+            <Text variant="titleMd" color="onDark">{profile.avatarSeed}</Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text variant="titleMd">{profile.username}</Text>
@@ -86,8 +87,21 @@ export function StudioScreen() {
         </View>
         <Field label="Username" value={username} onChangeText={setUsername} />
         <Field label="Bio" value={bio} onChangeText={setBio} multiline />
+        <Field
+          label="YouTube API key"
+          value={youtubeApiKey}
+          onChangeText={setYoutubeApiKey}
+          placeholder="AIza..."
+          secureTextEntry
+          helperText="Stored on this device only. Needed for YouTube search."
+        />
         <SettingRow label="Public profile" description="Let others see your activity" value={profile.publicProfile} onValueChange={(v) => updateProfile({ publicProfile: v })} />
-        <Button label="Save profile" variant="secondary" onPress={() => updateProfile({ username, bio })} style={{ marginVertical: spacing.sm }} />
+        <Button
+          label="Save profile"
+          variant="secondary"
+          onPress={() => updateProfile({ username, bio, youtubeApiKey })}
+          style={{ marginVertical: spacing.sm }}
+        />
       </Section>
 
       {/* Playback */}
@@ -123,7 +137,7 @@ export function StudioScreen() {
         <SettingRow label="Crossfade" value={settings.crossfade} onValueChange={() => toggleSetting('crossfade')} />
         <SettingRow label="Gapless playback" value={settings.gapless} onValueChange={() => toggleSetting('gapless')} />
         <SettingRow label="Smart fade" value={settings.smartFade} onValueChange={() => toggleSetting('smartFade')} />
-        <SettingRow label="Autoplay similar content" description="Keep playing recommendations when the queue ends" value={settings.autoContinue} onValueChange={() => toggleSetting('autoContinue')} />
+        <SettingRow label="Autoplay" description="Keep playing recommendations when the queue ends" value={settings.autoplay} onValueChange={() => toggleSetting('autoplay')} />
         <SettingRow label="Normalize volume" value={settings.normalizeVolume} onValueChange={() => toggleSetting('normalizeVolume')} />
         <SettingRow label="Mono audio" value={settings.monoAudio} onValueChange={() => toggleSetting('monoAudio')} />
         <SettingRow label="Spatial audio" value={settings.spatialAudio} onValueChange={() => toggleSetting('spatialAudio')} />
@@ -168,7 +182,23 @@ export function StudioScreen() {
   );
 }
 
-function Field({ label, value, onChangeText, multiline }: { label: string; value: string; onChangeText: (v: string) => void; multiline?: boolean }) {
+function Field({
+  label,
+  value,
+  onChangeText,
+  multiline,
+  secureTextEntry,
+  placeholder,
+  helperText,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  multiline?: boolean;
+  secureTextEntry?: boolean;
+  placeholder?: string;
+  helperText?: string;
+}) {
   return (
     <View style={{ paddingVertical: spacing.sm, gap: 6 }}>
       <Text variant="captionUpper" color="muted">
@@ -178,7 +208,11 @@ function Field({ label, value, onChangeText, multiline }: { label: string; value
         value={value}
         onChangeText={onChangeText}
         multiline={multiline}
+        secureTextEntry={secureTextEntry}
+        placeholder={placeholder}
         placeholderTextColor={colors.muted}
+        autoCapitalize="none"
+        autoCorrect={false}
         style={{
           color: colors.ink,
           backgroundColor: colors.canvas,
@@ -187,11 +221,16 @@ function Field({ label, value, onChangeText, multiline }: { label: string; value
           borderColor: colors.hairline,
           paddingHorizontal: spacing.sm,
           paddingVertical: spacing.sm,
-          fontFamily: 'Inter_400Regular',
+          fontFamily: fonts.interRegular,
           fontSize: 15,
           minHeight: multiline ? 64 : undefined,
         }}
       />
+      {helperText ? (
+        <Text variant="caption" color="body">
+          {helperText}
+        </Text>
+      ) : null}
     </View>
   );
 }

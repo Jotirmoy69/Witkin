@@ -22,8 +22,9 @@ export function NavRail() {
   return (
     <View
       style={{
+        flex: 1,
         width: sizes.navRailWidth,
-        backgroundColor: colors.canvasDeep,
+        backgroundColor: colors.canvas,
         borderRightWidth: 1,
         borderRightColor: colors.hairline,
         paddingTop: spacing.lg,

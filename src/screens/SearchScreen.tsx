@@ -1,41 +1,57 @@
 /**
- * SearchScreen — debounced YouTube music search (via the untouched
- * useYouTubeSearch hook), trending suggestions, recent history, and typed
- * empty/error states.
+ * SearchScreen — Figma "Search" + "Search Results". A big title, a rounded pill
+ * search field, and below it either:
+ *   - idle:    "Recent" + recently-played tracks as vinyl rows
+ *   - results: "Search Results" + the YouTube matches as vinyl rows
+ *   - loading/empty/error: skeletons / typed states
+ *
+ * Search itself runs through the untouched useYouTubeSearch hook.
  */
 
+import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { FlatList, ScrollView, TextInput, View } from 'react-native';
-import { Radio, Search as SearchIcon, TriangleAlert, X } from 'lucide-react-native';
+import { Search as SearchIcon, SlidersHorizontal, TriangleAlert, X } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
-import { Chip } from '@/components/ui/Chip';
+import { HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { IconButton } from '@/components/ui/Button';
-import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SkeletonRow } from '@/components/ui/Skeleton';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, spacing } from '@/design/tokens';
-import { searchSuggestions } from '@/data/musicLibrary';
+import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useYouTubeSearch } from '@/hooks/useYouTubeSearch';
+import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
+import { recentlyPlayed as seedRecent } from '@/data/catalog';
+
+function Heading({ children }: { children: string }) {
+  return (
+    <Text variant="displaySm" style={{ paddingHorizontal: spacing.base, marginBottom: spacing.sm }}>
+      {children}
+    </Text>
+  );
+}
 
 export function SearchScreen() {
   const { query, setQuery, status, results, errorKind, errorMessage } = useYouTubeSearch();
-  const history = useStudioStore((s) => s.searchHistory);
   const pushHistory = useStudioStore((s) => s.pushSearchHistory);
-  const clearHistory = useStudioStore((s) => s.clearSearchHistory);
+  const recents = usePlayerStore((s) => s.recentlyPlayed);
+  const recentRow = recents.length > 0 ? recents : seedRecent;
 
-  // Record a search term once results land.
   useEffect(() => {
     if (status === 'success' && query.trim()) pushHistory(query.trim());
   }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Screen scroll={false} padded={false}>
-      <View style={{ paddingHorizontal: spacing.base, gap: spacing.base }}>
-        <Text variant="displayLg">Search</Text>
+      <View style={{ paddingHorizontal: spacing.base, gap: spacing.base, marginBottom: spacing.lg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text variant="displayLg">Search</Text>
+          <HeaderActionButton label="Open settings" onPress={() => router.navigate('/studio')}>
+            <SlidersHorizontal size={22} color={colors.body} />
+          </HeaderActionButton>
+        </View>
 
         <View
           style={{
@@ -43,79 +59,66 @@ export function SearchScreen() {
             alignItems: 'center',
             gap: spacing.sm,
             backgroundColor: colors.surfaceCard,
-            borderRadius: rounded.md,
-            borderWidth: 1,
-            borderColor: colors.hairline,
-            paddingHorizontal: spacing.sm,
+            borderRadius: rounded.pill,
+            borderWidth: 0.5,
+            borderColor: colors.hairlineStrong,
+            paddingHorizontal: spacing.base,
+            shadowColor: '#000',
+            shadowOpacity: 0.05,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 2,
           }}>
           <SearchIcon size={20} color={colors.body} />
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Songs, artists, moods…"
+            accessibilityLabel="Search for music"
+            placeholder="Search"
             placeholderTextColor={colors.muted}
             returnKeyType="search"
-            style={{ flex: 1, color: colors.ink, paddingVertical: spacing.sm, fontFamily: 'Inter_400Regular', fontSize: 15 }}
+            style={{ flex: 1, color: colors.ink, paddingVertical: spacing.sm, fontFamily: fonts.interRegular, fontSize: 15 }}
           />
           {query.length > 0 ? (
-            <IconButton label="Clear" size={28} onPress={() => setQuery('')}>
+            <IconButton label="Clear search" size={28} onPress={() => setQuery('')}>
               <X size={18} color={colors.body} />
             </IconButton>
           ) : null}
         </View>
       </View>
 
-      {/* Idle: trending + history */}
       {status === 'idle' ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.base, gap: spacing.lg }}>
-          <View>
-            <SectionHeader title="Trending" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-              {searchSuggestions.map((term) => (
-                <Chip key={term} label={term} icon={<Radio size={14} color={colors.body} />} onPress={() => setQuery(term)} />
-              ))}
-            </View>
-          </View>
-
-          {history.length > 0 ? (
-            <View>
-              <SectionHeader title="Recent searches" actionLabel="Clear" onAction={clearHistory} />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                {history.map((term) => (
-                  <Chip key={term} label={term} onPress={() => setQuery(term)} />
-                ))}
-              </View>
-            </View>
-          ) : null}
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 160 }}>
+          <Heading>Recent</Heading>
+          {recentRow.map((s) => (
+            <SongRow key={s.id} song={s} context={recentRow} />
+          ))}
         </ScrollView>
       ) : null}
 
-      {/* Loading */}
       {status === 'loading' ? (
-        <View style={{ padding: spacing.base, gap: spacing.xs }}>
-          {Array.from({ length: 6 }).map((_, i) => (
+        <View style={{ paddingHorizontal: spacing.base, gap: spacing.xs }}>
+          {Array.from({ length: 8 }).map((_, i) => (
             <SkeletonRow key={i} />
           ))}
         </View>
       ) : null}
 
-      {/* Results */}
       {status === 'success' ? (
         <FlatList
           data={results}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingVertical: spacing.xs, paddingBottom: 160 }}
+          contentContainerStyle={{ paddingBottom: 160 }}
+          ListHeaderComponent={<Heading>Search Results</Heading>}
           renderItem={({ item }) => <SongRow song={item} context={results} />}
         />
       ) : null}
 
-      {/* Empty */}
       {status === 'empty' ? (
         <EmptyState icon={<SearchIcon size={40} color={colors.muted} />} title="No results" message={`Nothing matched "${query}". Try a different search.`} />
       ) : null}
 
-      {/* Error */}
       {status === 'error' ? (
         <EmptyState
           icon={<TriangleAlert size={40} color={colors.semanticError} />}

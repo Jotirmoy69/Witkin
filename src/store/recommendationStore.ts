@@ -45,7 +45,7 @@ interface RecommendationState {
 
   /** Build a "radio" queue of recommendations around a seed song. */
   songRadio: (seed: Song, count?: number) => Promise<Song[]>;
-  /** If the queue tail is running low and autoContinue is on, append recs. */
+  /** If the queue tail is running low and autoplay is on, append recs to autoplayQueue. */
   ensureAutoplay: (seed: Song) => void;
   /** Build the Home "Made For You" shelves (cached). */
   buildShelves: () => Promise<void>;
@@ -109,11 +109,25 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
           searchVideos(q).catch(() => [] as Song[]),
         ),
       );
+
+      // Popularity proxy: a candidate's position within its result batch.
+      // YouTube returns roughly by relevance/popularity, so earlier = higher.
+      // Keep the best (max) rank across batches a song appears in.
+      const popularityById: Record<string, number> = {};
+      for (const batch of batches) {
+        const n = batch.length || 1;
+        batch.forEach((song, i) => {
+          const p = 1 - i / n;
+          if (p > (popularityById[song.id] ?? 0)) popularityById[song.id] = p;
+        });
+      }
+
       const candidates = ([] as Song[]).concat(...batches);
 
       const ranked = rankAndDiversify(candidates, profile, {
         count,
         seedArtist: seed.artist,
+        popularityById,
       }).map((r) => r.song);
 
       get().cache.set(cacheKey, { songs: ranked, ts: Date.now() });
@@ -126,7 +140,7 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
   ensureAutoplay: (seed) => {
     const { settings } = useStudioStore.getState();
     const player = usePlayerStore.getState();
-    if (!settings.autoContinue) return;
+    if (!settings.autoplay) return;
     if (player.repeat === 'all') return; // looping queue never starves
     if (seed.id === lastAutoplaySeed) return;
 
@@ -137,7 +151,7 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
       const recs = await get().songRadio(seed, AUTOPLAY_COUNT);
       // Drop the result if the queue was replaced while we were fetching.
       if (usePlayerStore.getState().queueEpoch !== epoch) return;
-      if (recs.length > 0) usePlayerStore.getState().appendToQueue(recs);
+      if (recs.length > 0) usePlayerStore.getState().appendToAutoplayQueue(recs);
     }, AUTOPLAY_DEBOUNCE);
   },
 

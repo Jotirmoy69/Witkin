@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { PLAYER_STATES, YoutubeIframeRef } from 'react-native-youtube-iframe';
 
+import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
 
 export interface UseYouTubePlayer {
@@ -46,6 +47,8 @@ export function useYouTubePlayer(): UseYouTubePlayer {
     if (!isPlaying || !currentSong) return;
 
     const interval = setInterval(() => {
+      // Accrue lifetime listening time (persisted) — one wall-clock second per tick.
+      useListeningStore.getState().addSeconds(1);
       const ref = playerRef.current;
       if (!ref) return;
       ref

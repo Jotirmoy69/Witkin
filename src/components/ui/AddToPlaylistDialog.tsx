@@ -9,7 +9,7 @@ import { Check, Plus } from 'lucide-react-native';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useLibraryStore } from '@/store/libraryStore';
 import type { Song } from '@/types';
 
@@ -86,7 +86,7 @@ export function AddToPlaylistDialog({ visible, song, onClose }: AddToPlaylistDia
               borderColor: colors.hairline,
               paddingHorizontal: spacing.sm,
               paddingVertical: spacing.sm,
-              fontFamily: 'Inter_400Regular',
+              fontFamily: fonts.interRegular,
             }}
           />
           <Button label="Create & add" onPress={handleCreate} fullWidth />

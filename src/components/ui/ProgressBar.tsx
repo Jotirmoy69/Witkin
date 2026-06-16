@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 
+import { Text } from '@/components/ui/Text';
 import { colors, rounded } from '@/design/tokens';
 
 export interface ProgressBarProps {
@@ -17,9 +18,13 @@ export interface ProgressBarProps {
   height?: number;
   showThumb?: boolean;
   color?: string;
+  /** track (unfilled) colour — override on dark surfaces. */
+  trackColor?: string;
+  /** When set, the thumb becomes a small pill showing this label (e.g. "67%"). */
+  thumbLabel?: string;
 }
 
-export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, color = colors.ink }: ProgressBarProps) {
+export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, color = colors.ink, trackColor = colors.hairlineStrong, thumbLabel }: ProgressBarProps) {
   const [width, setWidth] = useState(0);
   const [dragFraction, setDragFraction] = useState<number | null>(null);
 
@@ -48,10 +53,30 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
       {...(onSeek ? responder.panHandlers : {})}
       hitSlop={{ top: 12, bottom: 12 }}
       style={{ justifyContent: 'center', height: Math.max(height, showThumb ? 16 : height) }}>
-      <View style={{ height, borderRadius: rounded.pill, backgroundColor: colors.hairlineStrong, overflow: 'hidden' }}>
+      <View style={{ height, borderRadius: rounded.pill, backgroundColor: trackColor, overflow: 'hidden' }}>
         <View style={{ width: `${shown * 100}%`, height: '100%', backgroundColor: color, borderRadius: rounded.pill }} />
       </View>
-      {showThumb ? (
+      {showThumb && thumbLabel ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: `${shown * 100}%`,
+            marginLeft: -18,
+            minWidth: 36,
+            paddingHorizontal: 6,
+            paddingVertical: 2,
+            borderRadius: rounded.pill,
+            backgroundColor: colors.surfaceCard,
+            borderWidth: 0.5,
+            borderColor: colors.hairlineStrong,
+            alignItems: 'center',
+            boxShadow: '0px 1px 3px rgba(0,0,0,0.2)',
+          }}>
+          <Text variant="caption" color="muted" style={{ fontSize: 9, lineHeight: 12 }}>
+            {thumbLabel}
+          </Text>
+        </View>
+      ) : showThumb ? (
         <View
           style={{
             position: 'absolute',

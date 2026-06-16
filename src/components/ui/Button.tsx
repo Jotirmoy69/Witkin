@@ -6,7 +6,7 @@
 import { ActivityIndicator, Pressable, View, type PressableProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, sizes } from '@/design/tokens';
+import { colors, rounded, shadows, sizes } from '@/design/tokens';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'outline';
 
@@ -94,6 +94,42 @@ export function IconButton({ children, size = sizes.iconButton, active, label, s
           justifyContent: 'center',
           backgroundColor: active ? colors.accentFaint : 'transparent',
           opacity: state.pressed ? 0.7 : 1,
+        },
+        typeof style === 'function' ? style(state) : style,
+      ]}
+      {...rest}>
+      {children}
+    </Pressable>
+  );
+}
+
+export interface HeaderActionButtonProps extends Omit<PressableProps, 'children'> {
+  children: React.ReactNode;
+  label: string;
+  size?: number;
+}
+
+/**
+ * HeaderActionButton — the round floating control used for top-right screen
+ * actions (gear, trash, etc.). It matches the soft grey pills in the reference
+ * UI instead of the generic transparent icon button.
+ */
+export function HeaderActionButton({ children, label, size = 46, style, ...rest }: HeaderActionButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={10}
+      style={(state) => [
+        {
+          width: size,
+          height: size,
+          borderRadius: rounded.full,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.surfaceStrong,
+          ...shadows.card,
+          opacity: state.pressed ? 0.82 : 1,
         },
         typeof style === 'function' ? style(state) : style,
       ]}
