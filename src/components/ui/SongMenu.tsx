@@ -5,7 +5,7 @@
  * exactly as the Figma. Wires every action through useSongActions.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { EllipsisVertical, Heart, ListPlus, Music2, Play, Radio, SkipForward } from 'lucide-react-native';
 
@@ -33,10 +33,18 @@ interface Row {
 
 export function SongMenu({ song, visible, onClose }: SongMenuProps) {
   const { play, playNext, queue, like, startRadio } = useSongActions();
-  const isLiked = useLibraryStore((s) => (song ? s.isLiked(song.id) : false));
   const [addOpen, setAddOpen] = useState(false);
+  const [activeSong, setActiveSong] = useState<Song | null>(null);
 
-  if (!song) return null;
+  useEffect(() => {
+    if (visible && song) {
+      setActiveSong(song);
+    }
+  }, [visible, song]);
+
+  const menuSong = activeSong ?? song;
+  const isLiked = useLibraryStore((s) => (menuSong ? s.isLiked(menuSong.id) : false));
+  if (!menuSong) return null;
 
   const run = (fn: () => void) => () => {
     fn();
@@ -44,17 +52,17 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
   };
 
   const rows: Row[] = [
-    { key: 'play', label: 'Play Now', icon: <Play size={20} color={colors.onDark} fill={colors.onDark} />, onPress: run(() => play(song)) },
-    { key: 'next', label: 'Play Next', icon: <SkipForward size={20} color={colors.onDark} fill={colors.onDark} />, onPress: run(() => playNext(song)) },
-    { key: 'queue', label: 'Add to Queue', icon: <Music2 size={20} color={colors.onDark} />, onPress: run(() => queue(song)) },
+    { key: 'play', label: 'Play Now', icon: <Play size={20} color={colors.onDark} fill={colors.onDark} />, onPress: run(() => play(menuSong)) },
+    { key: 'next', label: 'Play Next', icon: <SkipForward size={20} color={colors.onDark} fill={colors.onDark} />, onPress: run(() => playNext(menuSong)) },
+    { key: 'queue', label: 'Add to Queue', icon: <Music2 size={20} color={colors.onDark} />, onPress: run(() => queue(menuSong)) },
     {
       key: 'like',
       label: isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs',
       icon: <Heart size={20} color={colors.onDark} fill={isLiked ? colors.onDark : 'transparent'} />,
-      onPress: run(() => like(song)),
+      onPress: run(() => like(menuSong)),
     },
     { key: 'playlist', label: 'Add to Playlist', icon: <ListPlus size={20} color={colors.onDark} />, onPress: () => setAddOpen(true) },
-    { key: 'radio', label: 'Start Song Radio', icon: <Radio size={20} color={colors.onDark} />, onPress: run(() => void startRadio(song)) },
+    { key: 'radio', label: 'Start Song Radio', icon: <Radio size={20} color={colors.onDark} />, onPress: run(() => void startRadio(menuSong)) },
   ];
 
   return (
@@ -74,13 +82,13 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
               paddingHorizontal: spacing.sm,
               paddingVertical: spacing.sm,
             }}>
-            <Artwork uri={song.thumbnail} size={44} />
+            <Artwork uri={menuSong.thumbnail} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="titleSm" color="ink" numberOfLines={1}>
-                {song.title}
+                {menuSong.title}
               </Text>
               <Text variant="caption" color="body" numberOfLines={1}>
-                {song.artist}
+                {menuSong.artist}
               </Text>
             </View>
             <EllipsisVertical size={20} color={colors.body} />
@@ -113,7 +121,7 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
 
       <AddToPlaylistDialog
         visible={addOpen}
-        song={song}
+        song={menuSong}
         onClose={() => {
           setAddOpen(false);
           onClose();

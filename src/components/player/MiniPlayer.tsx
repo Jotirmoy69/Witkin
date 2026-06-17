@@ -92,7 +92,7 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
         </IconButton>
       </View>
 
-      <SongMenu song={menuOpen ? song : null} visible={menuOpen} onClose={() => setMenuOpen(false)} />
+      <SongMenu song={song} visible={menuOpen} onClose={() => setMenuOpen(false)} />
     </>
   );
 }

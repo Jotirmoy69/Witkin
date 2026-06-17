@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react';
+import { AppState, Platform } from 'react-native';
 import type { PLAYER_STATES, YoutubeIframeRef } from 'react-native-youtube-iframe';
 
 import { useListeningStore } from '@/store/listeningStore';
@@ -97,7 +98,11 @@ export function useYouTubePlayer(): UseYouTubePlayer {
           setIsPlaying(true);
           break;
         case 'paused':
-          setIsPlaying(false);
+          // Ignore auto-pause when backgrounded — YouTube pauses the iframe on
+          // lock screen / app switch even though the user didn't tap pause.
+          if (AppState.currentState === 'active') {
+            setIsPlaying(false);
+          }
           break;
         case 'ended':
           setBuffering(false);
@@ -118,6 +123,44 @@ export function useYouTubePlayer(): UseYouTubePlayer {
     },
     [setBuffering, handleTrackEnd],
   );
+
+  // --- Background resume ---------------------------------------------------
+  // YouTube's iframe player often auto-pauses when the app backgrounds or the
+  // screen locks. Nudge playback back on via a seek + play-state reassertion.
+  const resumeBackgroundPlayback = useCallback(() => {
+    const { isPlaying: playing, currentIndex } = usePlayerStore.getState();
+    if (!playing || currentIndex < 0) return;
+
+    const ref = playerRef.current;
+    if (!ref) return;
+
+    void ref.getCurrentTime().then((seconds) => {
+      ref.seekTo(seconds, true);
+    });
+
+    setTimeout(() => {
+      if (usePlayerStore.getState().isPlaying) {
+        setIsPlaying(true);
+      }
+    }, 300);
+  }, [setIsPlaying]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        resumeBackgroundPlayback();
+        return;
+      }
+
+      if (nextState === 'active') {
+        resumeBackgroundPlayback();
+      }
+    });
+
+    return () => subscription.remove();
+  }, [resumeBackgroundPlayback]);
 
   return {
     playerRef,

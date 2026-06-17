@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -p \"require\\('./node_modules/@react-navigation/bottom-tabs/package.json'\\).version\")",
+      "Bash(echo \"bottom-tabs: PRESENT $\\(node -p \"require\\('./node_modules/@react-navigation/bottom-tabs/package.json'\\).version\"\\)\")",
+      "Bash(node -p \"require\\('./node_modules/expo-router/package.json'\\).types || require\\('./node_modules/expo-router/package.json'\\).typings || 'none'\")",
+      "Bash(node scripts/shoot2.mjs)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "shadcn"
+  ]
+}

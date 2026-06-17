@@ -1,13 +1,24 @@
 /**
- * Sheet — a bottom sheet modal. Built on RN Modal so it works on iOS, Android,
- * and web. Reanimated provides the slide-up entrance; a tap on the scrim closes.
+ * Sheet — a bottom sheet modal with ease-in-out slide from the bottom.
+ * Keeps the modal mounted until the exit animation finishes so dismiss feels smooth.
  */
 
-import { Modal, Pressable, View } from 'react-native';
-import Animated, { Easing, SlideInUp, SlideOutDown } from 'react-native-reanimated';
+import { useCallback, useEffect, useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, rounded, spacing } from '@/design/tokens';
+
+const ENTER_MS = 320;
+const EXIT_MS = 280;
+const EASE = Easing.inOut(Easing.ease);
 
 export interface SheetProps {
   visible: boolean;
@@ -20,23 +31,62 @@ export interface SheetProps {
 export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps) {
   const insets = useSafeAreaInsets();
   const dark = tone === 'dark';
+  const [mounted, setMounted] = useState(visible);
+
+  const scrimOpacity = useSharedValue(0);
+  const translateY = useSharedValue(400);
+
+  const finishClose = useCallback(() => {
+    setMounted(false);
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      scrimOpacity.value = withTiming(1, { duration: ENTER_MS, easing: EASE });
+      translateY.value = withTiming(0, { duration: ENTER_MS, easing: EASE });
+      return;
+    }
+
+    if (!mounted) return;
+
+    scrimOpacity.value = withTiming(0, { duration: EXIT_MS, easing: EASE });
+    translateY.value = withTiming(400, { duration: EXIT_MS, easing: EASE }, (finished) => {
+      if (finished) runOnJS(finishClose)();
+    });
+  }, [visible, mounted, scrimOpacity, translateY, finishClose]);
+
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: scrimOpacity.value,
+  }));
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  if (!mounted) return null;
+
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.root}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+        </Animated.View>
+
         <Animated.View
-          entering={SlideInUp.duration(260).easing(Easing.inOut(Easing.ease))}
-          exiting={SlideOutDown.duration(220).easing(Easing.inOut(Easing.ease))}
-          style={{
-            backgroundColor: dark ? colors.canvasDeep : colors.surfaceCard,
-            borderTopLeftRadius: rounded.xxl,
-            borderTopRightRadius: rounded.xxl,
-            borderWidth: 1,
-            borderColor: dark ? colors.surfaceDarkElevated : colors.hairline,
-            paddingTop: spacing.sm,
-            paddingBottom: Math.max(insets.bottom, spacing.base),
-            maxHeight: '82%',
-          }}>
+          style={[
+            sheetStyle,
+            {
+              backgroundColor: dark ? colors.canvasDeep : colors.surfaceCard,
+              borderTopLeftRadius: rounded.xxl,
+              borderTopRightRadius: rounded.xxl,
+              borderWidth: 1,
+              borderColor: dark ? colors.surfaceDarkElevated : colors.hairline,
+              paddingTop: spacing.sm,
+              paddingBottom: Math.max(insets.bottom, spacing.base),
+              maxHeight: '82%',
+            },
+          ]}>
           <View
             style={{
               alignSelf: 'center',
@@ -53,5 +103,15 @@ export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  scrim: {
+    backgroundColor: colors.scrim,
+  },
+});
 
 export default Sheet;

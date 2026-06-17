@@ -9,9 +9,9 @@
  */
 
 import { router } from 'expo-router';
+import { Clock, EllipsisVertical, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Clock, EllipsisVertical, SlidersHorizontal } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Artwork } from '@/components/ui/Artwork';
@@ -19,8 +19,8 @@ import { HeaderActionButton } from '@/components/ui/Button';
 import { PasteYouTubeLinkDialog } from '@/components/ui/PasteYouTubeLinkDialog';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { recentlyPlayed as seedRecent } from '@/data/catalog';
+import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
 import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
@@ -44,20 +44,26 @@ export function HomeScreen() {
 
   return (
     <Screen padded={false}>
-      <View style={{ paddingHorizontal: spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xl }}>
+      <View style={{ marginHorizontal: spacing.base }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: spacing.xl,
+          }}>
           <View
             accessibilityRole="image"
             accessibilityLabel={profile.username}
             style={{
-              width: 64,
-              height: 64,
-              borderRadius: rounded.full,
+              width: 48,
+              height: 48,
+              borderRadius: 24,
               backgroundColor: colors.canvasDeep,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text variant="displaySm" color="onDark">
+            <Text variant="displaySm" color="onDark" style={{ textAlignVertical: 'center' }}>
               {profile.avatarSeed}
             </Text>
           </View>
@@ -67,13 +73,19 @@ export function HomeScreen() {
           </HeaderActionButton>
         </View>
 
-        {/* Feature cards — left (stat) is taller; both share a bottom edge. */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: spacing.xl }}>
+        {/* Feature cards — left (stat) is taller; right card has a fixed width. */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: spacing.sm,
+            marginBottom: spacing.xl,
+          }}>
           <StatCard minutes={minutes} seconds={seconds} />
           <FeatureCard song={heroSong} onPress={() => play(heroSong, recentRow)} onMenu={() => setLinkOpen(true)} />
         </View>
 
-        <Text variant="displaySm" style={{ marginBottom: spacing.sm }}>
+        <Text variant="displaySm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
           History
         </Text>
       </View>
@@ -93,17 +105,17 @@ function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
     <View
       style={{
         flex: 1,
-        minHeight: 176,
+        minHeight: 190,
         borderRadius: rounded.feature,
         backgroundColor: colors.surfaceCard,
         borderWidth: 0.5,
         borderColor: colors.hairlineStrong,
-        padding: 14,
+        padding: spacing.base,
         justifyContent: 'space-between',
         ...shadows.card,
       }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <Text variant="caption" color="body">
+        <Text variant="caption" color="body" numberOfLines={2} ellipsizeMode="tail" style={{ textAlignVertical: 'center' }}>
           Time Spent{'\n'}Listening
         </Text>
         <Clock size={17} color={colors.ink} />
@@ -121,10 +133,10 @@ function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
 function StatLine({ value, unit }: { value: number; unit: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-      <Text variant="displayMd" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+      <Text variant="displayMd" color="ink" numberOfLines={1} ellipsizeMode="tail" style={{ fontVariant: ['tabular-nums'], textAlignVertical: 'center' }}>
         {value}
       </Text>
-      <Text variant="displaySm" color="ink">
+      <Text variant="displaySm" color="ink" numberOfLines={1} ellipsizeMode="tail" style={{ textAlignVertical: 'center' }}>
         {unit}
       </Text>
     </View>
@@ -136,31 +148,31 @@ function FeatureCard({ song, onPress, onMenu }: { song: Song; onPress: () => voi
   return (
     <View
       style={{
-        flex: 1,
-        marginTop: 20,
-        minHeight: 176,
+        width: 120,
+        flexShrink: 0,
+        minHeight: 190,
         borderRadius: rounded.feature,
         backgroundColor: colors.surfaceCard,
         borderWidth: 0.5,
         borderColor: colors.hairlineStrong,
-        padding: 14,
+        padding: spacing.base,
         justifyContent: 'space-between',
         ...shadows.card,
       }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={song.title} onPress={onPress} style={{ alignItems: 'center', marginTop: 2 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={song.title} onPress={onPress} style={{ alignItems: 'center' }}>
         <Artwork uri={song.thumbnail} size={90} />
       </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text
           variant="caption"
           color="ink"
           numberOfLines={1}
           ellipsizeMode="tail"
-          style={{ flex: 1, minWidth: 0, paddingRight: spacing.xs, flexShrink: 1 }}>
+          style={{ flex: 1, minWidth: 0, paddingRight: spacing.xs, textAlignVertical: 'center' }}>
           {song.artist}
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Play from YouTube link" hitSlop={10} onPress={onMenu}>
-          <EllipsisVertical size={18} color={colors.ink} />
+          <EllipsisVertical size={28} color={colors.ink} />
         </Pressable>
       </View>
     </View>

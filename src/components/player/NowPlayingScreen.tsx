@@ -170,7 +170,7 @@ export function NowPlayingScreen() {
           </Pressable>
         </View>
 
-        <SongMenu song={menuOpen ? song : null} visible={menuOpen} onClose={() => setMenuOpen(false)} />
+        <SongMenu song={song} visible={menuOpen} onClose={() => setMenuOpen(false)} />
       </Animated.View>
     </GestureDetector>
   );

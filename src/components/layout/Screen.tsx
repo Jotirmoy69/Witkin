@@ -4,11 +4,13 @@
  * MiniPlayer + tab bar. Screens are written ONCE and render on every platform.
  */
 
-import { ScrollView, View, type ScrollViewProps } from 'react-native';
+import { Platform, ScrollView, StatusBar, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, sizes, spacing } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
+
+const androidStatusBarPad = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -23,7 +25,7 @@ export function Screen({ children, scroll = true, padded = true, scrollProps }: 
   const { isWide } = useResponsive();
 
   const bottomPad = (isWide ? 96 : 150) + (isWide ? 0 : insets.bottom);
-  const topPad = insets.top + spacing.sm;
+  const topPad = Math.max(insets.top, androidStatusBarPad) + spacing.sm;
   const maxWidth = isWide ? sizes.webMaxContent : undefined;
 
   const inner = (

@@ -23,6 +23,7 @@ import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlayerHost } from '@/components/player/PlayerHost';
 import { sizes, spacing } from '@/design/tokens';
 import { useAutoplay } from '@/hooks/useAutoplay';
+import { useBackgroundAudio } from '@/hooks/useBackgroundAudio';
 import { useResponsive } from '@/hooks/useResponsive';
 
 /** Routes presented as full-screen modals — they hide the visible chrome. */
@@ -35,6 +36,7 @@ export function AppChrome() {
 
   // Queue refill (Autoplay) runs for the whole session, regardless of route.
   useAutoplay();
+  useBackgroundAudio();
 
   const onModal = MODAL_ROUTES.includes(pathname);
 

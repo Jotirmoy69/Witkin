@@ -10,4 +10,19 @@ const config = getDefaultConfig(__dirname);
 // which it handles reliably.
 config.resolver.unstable_enablePackageExports = false;
 
+// Without this, `import X from './foo.svg'` returns a numeric asset reference
+// (Metro's default svg loader), which React then tries to render as a component
+// → "Element type is invalid: ... but got: number". The SVG transformer
+// converts the file into a real React component at bundle time.
+const { transformer, resolver } = config;
+config.transformer = {
+  ...transformer,
+  babelTransformerPath: require.resolve('react-native-svg-transformer/expo'),
+};
+config.resolver = {
+  ...resolver,
+  assetExts: resolver.assetExts.filter((ext) => ext !== 'svg'),
+  sourceExts: [...resolver.sourceExts, 'svg'],
+};
+
 module.exports = withNativeWind(config, { input: './src/global.css' });

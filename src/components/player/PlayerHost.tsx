@@ -14,6 +14,9 @@ import YoutubePlayer from 'react-native-youtube-iframe';
 import { useYouTubePlayer } from '@/hooks/useYouTubePlayer';
 import { usePlayerStore } from '@/store/playerStore';
 
+/** YouTube requires at least a 200×200 viewport — we hide it off-screen. */
+const PLAYER_SIZE = 200;
+
 export function PlayerHost() {
   const { playerRef, videoId, play, onReady, onChangeState, onError } = useYouTubePlayer();
   const volume = usePlayerStore((s) => s.volume);
@@ -24,11 +27,12 @@ export function PlayerHost() {
     <View style={styles.host} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <YoutubePlayer
         ref={playerRef}
-        height={1}
-        width={1}
+        height={PLAYER_SIZE}
+        width={PLAYER_SIZE}
         videoId={videoId}
         play={play}
         volume={volume}
+        forceAndroidAutoplay
         onReady={onReady}
         onChangeState={onChangeState}
         onError={onError}
@@ -46,10 +50,10 @@ export function PlayerHost() {
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    width: 1,
-    height: 1,
-    bottom: 0,
-    left: 0,
+    width: PLAYER_SIZE,
+    height: PLAYER_SIZE,
+    bottom: -PLAYER_SIZE - 50,
+    left: -PLAYER_SIZE - 50,
     opacity: 0,
     pointerEvents: 'none',
   },

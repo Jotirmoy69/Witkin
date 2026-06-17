@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
-import { colors, rounded } from '@/design/tokens';
+import { colors, rounded, spacing } from '@/design/tokens';
 
 export interface SkeletonProps {
   width?: number | `${number}%`;
@@ -33,9 +33,19 @@ export function Skeleton({ width = '100%', height = 16, radius = rounded.sm, sty
 
 export function SkeletonRow() {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-      <Skeleton width={48} height={48} radius={rounded.sm} />
-      <View style={{ flex: 1, gap: 8 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginHorizontal: spacing.base,
+        marginBottom: spacing.xs,
+        paddingHorizontal: spacing.sm,
+        paddingVertical: spacing.xs,
+        borderRadius: rounded.mini,
+        backgroundColor: colors.canvasDeep,
+      }}>
+      <Skeleton width={40} height={40} radius={rounded.sm} />
+      <View style={{ flex: 1, gap: spacing.xs, marginLeft: spacing.sm }}>
         <Skeleton width="60%" height={14} />
         <Skeleton width="40%" height={12} />
       </View>

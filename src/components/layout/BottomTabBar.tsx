@@ -11,24 +11,29 @@
 import { router, usePathname } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { House, Library as LibraryIcon, Search as SearchIcon, User } from 'lucide-react-native';
 
 import { activeHref } from '@/components/layout/navItems';
 import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
+import SvgHome from '@/assets/home.svg';
+import SvgSearch from '@/assets/search.svg';
+import SvgLibrary from '@/assets/library.svg';
+import SvgUser from '@/assets/user.svg';
 
-type Side = { href: '/' | '/search' | '/library' | '/studio'; label: string; icon: typeof House; emphasised?: boolean };
+type Side = { href: '/' | '/search' | '/library' | '/studio'; label: string; Icon: React.ComponentType<{ color?: string; width?: number; height?: number }> };
 
 const LEFT: Side[] = [
-  { href: '/', label: 'Home', icon: House },
-  { href: '/search', label: 'Search', icon: SearchIcon, emphasised: true },
+  { href: '/', label: 'Home', Icon: SvgHome },
+  { href: '/search', label: 'Search', Icon: SvgSearch },
 ];
 const RIGHT: Side[] = [
-  { href: '/library', label: 'Your Library', icon: LibraryIcon },
-  { href: '/studio', label: 'Profile', icon: User },
+  { href: '/library', label: 'Your Library', Icon: SvgLibrary },
+  { href: '/studio', label: 'Profile', Icon: SvgUser },
 ];
+
+const TAB_INDICATOR = 40;
 
 export function BottomTabBar() {
   const pathname = usePathname();
@@ -46,7 +51,7 @@ export function BottomTabBar() {
 
   const renderTab = (item: Side) => {
     const isActive = active === item.href;
-    const Icon = item.icon;
+    const Icon = item.Icon;
     return (
       <Pressable
         key={item.href}
@@ -56,18 +61,21 @@ export function BottomTabBar() {
         onPress={() => router.navigate(item.href)}
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: sizes.tapTarget }}>
         <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: rounded.full,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: item.emphasised ? colors.surfaceDarkElevated : 'transparent',
-        }}>
+          style={{
+            width: TAB_INDICATOR,
+            height: TAB_INDICATOR,
+            borderRadius: TAB_INDICATOR / 2,
+            // iOS defaults to `continuous` (squircle); force a true circle.
+            borderCurve: 'circular',
+            overflow: 'hidden',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: isActive ? colors.surfaceDarkElevated : 'transparent',
+          }}>
           <Icon
-            size={24}
-            color={isActive ? colors.onDark : colors.body}
-            strokeWidth={isActive ? 2.4 : 2}
+            color={colors.body}
+            width={24}
+            height={24}
           />
         </View>
       </Pressable>
