@@ -27,8 +27,6 @@ function isLockScreenSupported() {
 export function useBackgroundAudio() {
   const currentSong = usePlayerStore((s) => s.currentSong());
   const isPlaying = usePlayerStore((s) => s.isPlaying);
-  const position = usePlayerStore((s) => s.position);
-  const duration = usePlayerStore((s) => s.duration);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const next = usePlayerStore((s) => s.next);
   const previous = usePlayerStore((s) => s.previous);
@@ -37,8 +35,18 @@ export function useBackgroundAudio() {
   const syncingFromApp = useRef(false);
   const lockScreenActive = useRef(false);
   const lastKeeperTime = useRef(0);
-  const lastKeeperWall = useRef(Date.now());
+  const lastKeeperWall = useRef(0);
+  /** Ignore keeper playback events briefly after app-driven transport changes. */
+  const transportLockUntil = useRef(0);
   const [audioReady, setAudioReady] = useState(false);
+
+  const lockTransport = (ms = 600) => {
+    transportLockUntil.current = Date.now() + ms;
+    syncingFromApp.current = true;
+    setTimeout(() => {
+      syncingFromApp.current = false;
+    }, ms);
+  };
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -65,19 +73,13 @@ export function useBackgroundAudio() {
   useEffect(() => {
     if (Platform.OS === 'web' || !audioReady) return;
 
-    syncingFromApp.current = true;
+    lockTransport(600);
 
     if (isPlaying) {
       keeper.play();
     } else {
       keeper.pause();
     }
-
-    const timer = setTimeout(() => {
-      syncingFromApp.current = false;
-    }, 80);
-
-    return () => clearTimeout(timer);
   }, [keeper, isPlaying, audioReady]);
 
   // Lock-screen / notification play-pause → playerStore (and YouTube via play prop).
@@ -85,7 +87,7 @@ export function useBackgroundAudio() {
     if (Platform.OS === 'web') return;
 
     const subscription = keeper.addListener('playbackStatusUpdate', (status) => {
-      if (syncingFromApp.current) {
+      if (syncingFromApp.current || Date.now() < transportLockUntil.current) {
         lastKeeperTime.current = status.currentTime;
         lastKeeperWall.current = Date.now();
         return;
@@ -148,17 +150,4 @@ export function useBackgroundAudio() {
     });
   }, [keeper, audioReady, isPlaying, currentSong]);
 
-  // Keep keeper timeline aligned with YouTube so lock-screen elapsed time stays accurate.
-  useEffect(() => {
-    if (Platform.OS === 'web' || !lockScreenActive.current || !currentSong || duration <= 0) return;
-
-    if (Math.abs(keeper.currentTime - position) > 2) {
-      syncingFromApp.current = true;
-      void keeper.seekTo(position).finally(() => {
-        setTimeout(() => {
-          syncingFromApp.current = false;
-        }, 80);
-      });
-    }
-  }, [keeper, currentSong, position, duration]);
 }

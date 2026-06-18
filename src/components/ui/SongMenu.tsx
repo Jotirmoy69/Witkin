@@ -11,10 +11,10 @@ import {
   Radio,
   SkipForward,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { AddToPlaylistDialog } from '@/components/ui/AddToPlaylistDialog';
+import { AddToPlaylistPanel } from '@/components/ui/AddToPlaylistPanel';
 import { Artwork } from '@/components/ui/Artwork';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
@@ -39,22 +39,18 @@ interface Row {
 export function SongMenu({ song, visible, onClose }: SongMenuProps) {
   const { play, playNext, queue, like, startRadio } = useSongActions();
   const [addOpen, setAddOpen] = useState(false);
-  const [activeSong, setActiveSong] = useState<Song | null>(null);
 
-  useEffect(() => {
-    if (visible && song) setActiveSong(song);
-  }, [visible, song]);
+  const isLiked = useLibraryStore((s) => (song ? s.isLiked(song.id) : false));
 
-  const menuSong = activeSong ?? song;
-
-  const isLiked = useLibraryStore((s) =>
-    menuSong ? s.isLiked(menuSong.id) : false
-  );
-
-  if (!menuSong) return null;
+  if (!song) return null;
 
   const run = (fn: () => void) => () => {
     fn();
+    onClose();
+  };
+
+  const closeAll = () => {
+    setAddOpen(false);
     onClose();
   };
 
@@ -63,31 +59,27 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
       key: 'play',
       label: 'Play Now',
       icon: <Play size={20} color={colors.onDark} fill={colors.onDark} />,
-      onPress: run(() => play(menuSong)),
+      onPress: run(() => play(song)),
     },
     {
       key: 'next',
       label: 'Play Next',
       icon: <SkipForward size={20} color={colors.onDark} fill={colors.onDark} />,
-      onPress: run(() => playNext(menuSong)),
+      onPress: run(() => playNext(song)),
     },
     {
       key: 'queue',
       label: 'Add to Queue',
       icon: <Music2 size={20} color={colors.onDark} />,
-      onPress: run(() => queue(menuSong)),
+      onPress: run(() => queue(song)),
     },
     {
       key: 'like',
       label: isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs',
       icon: (
-        <Heart
-          size={20}
-          color={colors.onDark}
-          fill={isLiked ? colors.onDark : 'transparent'}
-        />
+        <Heart size={20} color={colors.onDark} fill={isLiked ? colors.onDark : 'transparent'} />
       ),
-      onPress: run(() => like(menuSong)),
+      onPress: run(() => like(song)),
     },
     {
       key: 'playlist',
@@ -99,92 +91,86 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
       key: 'radio',
       label: 'Start Song Radio',
       icon: <Radio size={20} color={colors.onDark} />,
-      onPress: run(() => void startRadio(menuSong)),
+      onPress: run(() => void startRadio(song)),
     },
   ];
 
   return (
-    <>
-      <Sheet visible={visible && !addOpen} onClose={onClose} tone="dark">
-        {/* Header */}
-        <View
-          style={{
-            paddingHorizontal: spacing.base,
-            paddingTop: spacing.sm,
-            marginBottom: spacing.sm,
-          }}
-        >
+    <Sheet
+      visible={visible}
+      onClose={() => {
+        setAddOpen(false);
+        onClose();
+      }}
+      tone="dark"
+    >
+      {addOpen ? (
+        <AddToPlaylistPanel song={song} onBack={() => setAddOpen(false)} onDone={closeAll} />
+      ) : (
+        <>
           <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.sm,
-              backgroundColor: colors.surfaceCard,
-              borderRadius: rounded.card,
-              borderWidth: 0.5,
-              borderColor: colors.hairlineStrong,
               paddingHorizontal: spacing.base,
-              paddingVertical: spacing.base,
+              paddingTop: spacing.sm,
+              marginBottom: spacing.sm,
             }}
           >
-            <Artwork uri={menuSong.thumbnail} size={44} />
-
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="titleSm" color="ink" numberOfLines={1}>
-                {menuSong.title}
-              </Text>
-              <Text variant="caption" color="body" numberOfLines={1}>
-                {menuSong.artist}
-              </Text>
-            </View>
-
-            <EllipsisVertical size={20} color={colors.body} />
-          </View>
-        </View>
-
-        {/* Menu */}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingBottom: spacing.lg,
-          }}
-        >
-
-          {rows.map((r) => (
-            <Pressable
-              key={r.key}
-              accessibilityRole="button"
-              accessibilityLabel={r.label}
-              onPress={r.onPress}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.sm,
+                backgroundColor: colors.surfaceCard,
+                borderRadius: rounded.card,
+                borderWidth: 0.5,
+                borderColor: colors.hairlineStrong,
+                paddingHorizontal: spacing.base,
+                paddingVertical: spacing.base,
+              }}
             >
+              <Artwork uri={song.thumbnail} size={44} />
 
-
-
-              <View style={{ flexDirection: 'row', borderRadius: 15, paddingVertical: 10, paddingHorizontal: 20,}}>
-                <Text style={{ flexDirection: 'row',  borderRadius: 15,    }} variant="titleSm" color="onDark">
-                  {r.icon}
-
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="titleSm" color="ink" numberOfLines={1}>
+                  {song.title}
                 </Text>
-
-                <Text style={{ flexDirection: 'row',  borderRadius: 15, paddingHorizontal: 10,  }} variant="titleSm" color="onDark">
-
-                  {r.label}
+                <Text variant="caption" color="body" numberOfLines={1}>
+                  {song.artist}
                 </Text>
               </View>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </Sheet>
 
-      <AddToPlaylistDialog
-        visible={addOpen}
-        song={menuSong}
-        onClose={() => {
-          setAddOpen(false);
-          onClose();
-        }}
-      />
-    </>
+              <EllipsisVertical size={20} color={colors.body} />
+            </View>
+          </View>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: spacing.lg }}
+          >
+            {rows.map((r) => (
+              <Pressable
+                key={r.key}
+                accessibilityRole="button"
+                accessibilityLabel={r.label}
+                onPress={r.onPress}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.sm,
+                  paddingVertical: spacing.sm,
+                  paddingHorizontal: spacing.lg,
+                }}
+              >
+                {r.icon}
+                <Text variant="titleSm" color="onDark">
+                  {r.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      )}
+    </Sheet>
   );
 }
 
