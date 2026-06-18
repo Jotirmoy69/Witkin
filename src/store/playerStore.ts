@@ -45,6 +45,13 @@ interface PlayerState {
   queueEpoch: number;
   /** True while the player is buffering / loading a track. */
   isBuffering: boolean;
+  /**
+   * True when a track has been requested but the player hasn't confirmed
+   * playback yet. We defer setting isPlaying=true until YouTube fires its
+   * 'playing' state — so on slow connections the song is fully loaded before
+   * audio starts.
+   */
+  pendingPlay: boolean;
   /** Output volume 0–100. */
   volume: number;
   /** Current playback rate. Stored for UI and future player wiring. */
@@ -94,6 +101,8 @@ interface PlayerState {
   cycleRepeat: () => void;
   setBuffering: (value: boolean) => void;
   setVolume: (value: number) => void;
+  /** Called by the player when it begins playing — clears pendingPlay. */
+  confirmPlay: () => void;
 
   /** Called by the player when a track reaches its end. */
   handleTrackEnd: () => void;
@@ -155,6 +164,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   smartShuffle: false,
   queueEpoch: 0,
   isBuffering: false,
+  pendingPlay: false,
   volume: 100,
   playbackRate: 1,
   recentlyPlayed: [],
@@ -176,7 +186,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       queue: nextQueue,
       autoplayQueue: [],
       currentIndex: index,
-      isPlaying: true,
+      isPlaying: false,
+      pendingPlay: true,
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
@@ -193,7 +204,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       queue,
       autoplayQueue: [],
       currentIndex: index,
-      isPlaying: true,
+      isPlaying: false,
+      pendingPlay: true,
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
@@ -204,6 +216,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   togglePlay: () => {
     if (get().currentIndex < 0) return;
+    const { pendingPlay } = get();
+    // If the track is still loading (pendingPlay), tapping the button cancels
+    // the pending auto-start so the user can manually play later.
+    if (pendingPlay) {
+      set({ pendingPlay: false, isPlaying: false, isBuffering: false });
+      return;
+    }
     set((state) => ({ isPlaying: !state.isPlaying }));
   },
 
@@ -223,7 +242,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const song = queue[prevIndex];
     set((state) => ({
       currentIndex: prevIndex,
-      isPlaying: true,
+      isPlaying: false,
+      pendingPlay: true,
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
@@ -366,7 +386,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       queue: savedQueue,
       autoplayQueue: [],
       currentIndex: index,
-      isPlaying: true,
+      isPlaying: false,
+      pendingPlay: true,
       position: savedPosition,
       duration: savedQueue[index]?.durationSeconds ?? 0,
       isBuffering: true,
@@ -400,6 +421,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   setVolume: (value) => set({ volume: Math.min(100, Math.max(0, Math.round(value))) }),
 
+  confirmPlay: () => {
+    if (get().pendingPlay) {
+      set({ isPlaying: true, pendingPlay: false });
+    }
+  },
+
   handleTrackEnd: () => advance(get, set, true),
 }));
 
@@ -426,7 +453,8 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
     const song = source[index];
     set((state) => ({
       currentIndex: index,
-      isPlaying: true,
+      isPlaying: false,
+      pendingPlay: true,
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
@@ -444,7 +472,8 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
         queue: nextQueue,
         autoplayQueue: rest,
         currentIndex: nextQueue.length - 1,
-        isPlaying: true,
+        isPlaying: false,
+        pendingPlay: true,
         position: 0,
         duration: head.durationSeconds ?? 0,
         isBuffering: true,
@@ -452,7 +481,7 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
       }));
       return;
     }
-    if (isAutoAdvance) set({ isPlaying: false, position: 0 });
+    if (isAutoAdvance) set({ isPlaying: false, pendingPlay: false, position: 0 });
     return;
   }
 

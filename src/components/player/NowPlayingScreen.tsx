@@ -7,7 +7,7 @@
 
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -38,6 +38,7 @@ export function NowPlayingScreen() {
   const duration = usePlayerStore((s) => s.duration);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
+  const pendingPlay = usePlayerStore((s) => s.pendingPlay);
   const repeat = usePlayerStore((s) => s.repeat);
   const seekTo = usePlayerStore((s) => s.seekTo);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
@@ -148,7 +149,7 @@ export function NowPlayingScreen() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+            accessibilityLabel={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'}
             onPress={togglePlay}
             style={{
               width: 72,
@@ -158,7 +159,9 @@ export function NowPlayingScreen() {
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            {isPlaying ? (
+            {pendingPlay ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : isPlaying ? (
               <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
             ) : (
               <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 3 }} />

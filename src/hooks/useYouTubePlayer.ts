@@ -42,6 +42,8 @@ export function useYouTubePlayer(): UseYouTubePlayer {
   const setBuffering = usePlayerStore((s) => s.setBuffering);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const handleTrackEnd = usePlayerStore((s) => s.handleTrackEnd);
+  const confirmPlay = usePlayerStore((s) => s.confirmPlay);
+  const pendingPlay = usePlayerStore((s) => s.pendingPlay);
 
   // --- Position polling (1s cadence) while playing -------------------------
   useEffect(() => {
@@ -95,6 +97,9 @@ export function useYouTubePlayer(): UseYouTubePlayer {
           break;
         case 'playing':
           setBuffering(false);
+          // If a track was requested (pendingPlay), confirm it now — the video
+          // has buffered enough for YouTube to start playing.
+          confirmPlay();
           setIsPlaying(true);
           break;
         case 'paused':
@@ -112,7 +117,7 @@ export function useYouTubePlayer(): UseYouTubePlayer {
           break;
       }
     },
-    [setBuffering, setIsPlaying, handleTrackEnd],
+    [setBuffering, setIsPlaying, handleTrackEnd, confirmPlay],
   );
 
   const onError = useCallback(
@@ -165,7 +170,9 @@ export function useYouTubePlayer(): UseYouTubePlayer {
   return {
     playerRef,
     videoId: currentSong?.id,
-    play: isPlaying,
+    // Pass true when either actively playing OR waiting for the video to load
+    // so the YouTube player starts buffering immediately on track selection.
+    play: isPlaying || pendingPlay,
     onReady,
     onChangeState,
     onError,

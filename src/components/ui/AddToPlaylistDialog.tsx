@@ -1,7 +1,3 @@
-/**
- * AddToPlaylistDialog — pick a playlist (or create one) to add a song to.
- */
-
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Check, Plus } from 'lucide-react-native';
@@ -50,20 +46,30 @@ export function AddToPlaylistDialog({ visible, song, onClose }: AddToPlaylistDia
         ) : (
           playlists.map((pl) => {
             const has = pl.songs.some((s) => s.id === song.id);
+
             return (
               <Pressable
                 key={pl.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Add to ${pl.name}`}
                 onPress={() => {
                   addToPlaylist(pl.id, song);
                   onClose();
                 }}
-                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm }}>
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: spacing.sm,
+                }}
+              >
                 <Text variant="titleSm" numberOfLines={1} style={{ flex: 1 }}>
                   {pl.name}
                 </Text>
-                {has ? <Check size={18} color={colors.accent} /> : <Plus size={18} color={colors.body} />}
+
+                {has ? (
+                  <Check size={18} color={colors.accent} />
+                ) : (
+                  <Plus size={18} color={colors.body} />
+                )}
               </Pressable>
             );
           })
@@ -89,7 +95,13 @@ export function AddToPlaylistDialog({ visible, song, onClose }: AddToPlaylistDia
               fontFamily: fonts.interRegular,
             }}
           />
-          <Button label="Create & add" onPress={handleCreate} fullWidth />
+
+          <Button
+            label="Create & add" 
+            variant="secondary"
+            onPress={handleCreate}
+            fullWidth
+          />
         </View>
       ) : (
         <Button

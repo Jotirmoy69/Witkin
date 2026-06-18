@@ -8,7 +8,7 @@
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { EllipsisVertical, Pause, Play, Repeat, Repeat1 } from 'lucide-react-native';
 
 import { Artwork } from '@/components/ui/Artwork';
@@ -26,6 +26,7 @@ export interface MiniPlayerProps {
 export function MiniPlayer({ wide }: MiniPlayerProps) {
   const song = usePlayerStore((s) => s.currentSong());
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const pendingPlay = usePlayerStore((s) => s.pendingPlay);
   const repeat = usePlayerStore((s) => s.repeat);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
@@ -80,8 +81,10 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
             <Repeat size={20} color={repeat === 'all' ? colors.onDark : colors.onDarkSoft} />
           )}
         </IconButton>
-        <IconButton label={isPlaying ? 'Pause' : 'Play'} onPress={togglePlay}>
-          {isPlaying ? (
+        <IconButton label={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'} onPress={togglePlay}>
+          {pendingPlay ? (
+            <ActivityIndicator size="small" color={colors.onDark} />
+          ) : isPlaying ? (
             <Pause size={22} color={colors.onDark} fill={colors.onDark} />
           ) : (
             <Play size={22} color={colors.onDark} fill={colors.onDark} />

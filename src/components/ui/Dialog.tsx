@@ -3,8 +3,7 @@
  * Universal via RN Modal.
  */
 
-import { Modal, Pressable } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { Modal, Pressable, View } from 'react-native'; 
 
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
@@ -19,12 +18,29 @@ export interface DialogProps {
 export function Dialog({ visible, onClose, title, children }: DialogProps) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Animated.View
-        entering={FadeIn.duration(120)}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.scrim, padding: spacing.lg }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onClose} />
-        <Animated.View
-          entering={ZoomIn.springify().damping(18)}
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.scrim,
+          padding: spacing.lg,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+          }}
+          onPress={onClose}
+        />
+
+        <View
           style={{
             width: '100%',
             maxWidth: 420,
@@ -34,13 +50,15 @@ export function Dialog({ visible, onClose, title, children }: DialogProps) {
             borderColor: colors.hairline,
             padding: spacing.lg,
             gap: spacing.base,
-          }}>
+          }}
+        >
           {title ? <Text variant="titleMd">{title}</Text> : null}
           {children}
-        </Animated.View>
-      </Animated.View>
+        </View>
+      </View>
     </Modal>
   );
 }
 
 export default Dialog;
+ 
