@@ -20,8 +20,6 @@ import type { ScoredSong, Song, TasteProfile } from '@/types';
 /* -------------------------------------------------------------------------- */
 
 export interface TasteSignals {
-  /** Strongest positive signal. */
-  likedSongs: Song[];
   /** Most-recent first (index 0 = latest). */
   recentlyPlayed: Song[];
   /** Current queue (weak positive). */
@@ -31,7 +29,6 @@ export interface TasteSignals {
 }
 
 /** Source weights — tuned so explicit signals dominate passive ones. */
-const W_LIKED = 3.0;
 const W_FOLLOWED = 4.0;
 const W_RECENT_BASE = 2.0;
 const W_RECENT_DECAY = 0.85; // exponential recency decay over recentlyPlayed
@@ -64,8 +61,6 @@ export function buildTasteProfile(signals: TasteSignals): TasteProfile {
     if (!artistDisplay.has(key)) artistDisplay.set(key, s.artist);
     for (const tok of genreTokens(s.title)) bump(keyword, tok, weight);
   };
-
-  signals.likedSongs.forEach((s) => addSong(s, W_LIKED));
   signals.recentlyPlayed.forEach((s, i) =>
     addSong(s, W_RECENT_BASE * Math.pow(W_RECENT_DECAY, i)),
   );
@@ -92,7 +87,6 @@ export function buildTasteProfile(signals: TasteSignals): TasteProfile {
   const excludeIds = [
     ...signals.recentlyPlayed,
     ...signals.queue,
-    ...signals.likedSongs,
   ].map((s) => s.id);
 
   return { artistAffinity, keywordWeights, excludeIds, topArtists, topKeywords };

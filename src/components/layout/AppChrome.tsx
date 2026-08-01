@@ -21,6 +21,7 @@ import { BottomTabBar } from '@/components/layout/BottomTabBar';
 import { NavRail } from '@/components/layout/NavRail';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlayerHost } from '@/components/player/PlayerHost';
+import { ToastHost } from '@/components/ui/ToastHost';
 import { sizes, spacing } from '@/design/tokens';
 import { useAutoplay } from '@/hooks/useAutoplay';
 import { useBackgroundAudio } from '@/hooks/useBackgroundAudio';
@@ -44,6 +45,7 @@ export function AppChrome() {
     <View style={styles.overlay}>
       {/* Hidden YouTube player — always mounted so audio survives navigation. */}
       <PlayerHost />
+      <ToastHost />
 
       {isWide ? (
         <>

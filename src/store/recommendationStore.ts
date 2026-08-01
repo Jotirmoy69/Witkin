@@ -21,7 +21,6 @@ import {
   rankAndDiversify,
   type TasteSignals,
 } from '@/lib/recommendations';
-import { useLibraryStore } from '@/store/libraryStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 import type { Shelf, Song, TasteProfile } from '@/types';
@@ -58,7 +57,6 @@ interface RecommendationState {
 /* -------------------------------------------------------------------------- */
 
 function gatherSignals(): TasteSignals {
-  const library = useLibraryStore.getState();
   const player = usePlayerStore.getState();
   const studio = useStudioStore.getState();
 
@@ -68,7 +66,6 @@ function gatherSignals(): TasteSignals {
     .filter((n): n is string => Boolean(n));
 
   return {
-    likedSongs: library.likedSongs,
     recentlyPlayed: player.recentlyPlayed,
     queue: player.queue,
     followedArtists: followedNames,

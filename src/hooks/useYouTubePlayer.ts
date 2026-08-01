@@ -16,9 +16,10 @@ import type { PLAYER_STATES, YoutubeIframeRef } from 'react-native-youtube-ifram
 
 import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
+import { toast } from '@/store/toastStore';
 
-/** How long to wait for 'playing' before force-confirming. */
-const CONFIRM_FALLBACK_MS = 3000;
+/** Give an unavailable video time to report its error before restoring controls. */
+const START_TIMEOUT_MS = 10_000;
 /** Grace period after user pause — ignore stale 'playing' events. */
 const PAUSE_GUARD_MS = 800;
 
@@ -68,7 +69,10 @@ export function useYouTubePlayer(): UseYouTubePlayer {
 
   // Detect user-initiated pause: isPlaying goes true → false while not loading.
   useEffect(() => {
-    if (prevIsPlaying.current && !isPlaying && !pendingPlay) {
+    if (pendingPlay) {
+      // A fresh play request must not be blocked by an earlier pause event.
+      pauseGuardUntil.current = 0;
+    } else if (prevIsPlaying.current && !isPlaying) {
       pauseGuardUntil.current = Date.now() + PAUSE_GUARD_MS;
     }
     prevIsPlaying.current = isPlaying;
@@ -80,24 +84,8 @@ export function useYouTubePlayer(): UseYouTubePlayer {
     clearConfirmTimer();
   }, [currentSong?.id]);
 
-  /** Force-confirm — called when the 'playing' event never arrives. */
-  const forceConfirm = useCallback(() => {
-    const store = usePlayerStore.getState();
-    if (!store.pendingPlay) return;
-
-    const ref = playerRef.current;
-    if (ref) {
-      ref.getDuration().then((seconds) => {
-        if (seconds > 0) setDuration(seconds);
-      }).catch(() => {});
-    }
-
-    setBuffering(false);
-    confirmPlay();
-    setIsPlaying(true);
-  }, [confirmPlay, setBuffering, setDuration, setIsPlaying]);
-
-  // Fallback: if pendingPlay stays true for too long, force-confirm.
+  // Never pretend playback succeeded. If YouTube cannot start, return to the
+  // paused state instead of ticking the timeline/listening total silently.
   useEffect(() => {
     if (!pendingPlay) {
       clearConfirmTimer();
@@ -106,10 +94,14 @@ export function useYouTubePlayer(): UseYouTubePlayer {
     clearConfirmTimer();
     confirmTimer.current = setTimeout(() => {
       confirmTimer.current = null;
-      forceConfirm();
-    }, CONFIRM_FALLBACK_MS);
+      const store = usePlayerStore.getState();
+      if (store.pendingPlay) {
+        usePlayerStore.setState({ pendingPlay: false, isPlaying: false, isBuffering: false });
+        toast.error('Could not start this song. Check your connection and try again.');
+      }
+    }, START_TIMEOUT_MS);
     return () => clearConfirmTimer();
-  }, [pendingPlay, forceConfirm]);
+  }, [pendingPlay]);
 
   // --- Position polling (1 s cadence) while playing -----------------------
   useEffect(() => {
@@ -223,10 +215,11 @@ export function useYouTubePlayer(): UseYouTubePlayer {
   );
 
   const onError = useCallback(
-    (_error: string) => {
+    (error: string) => {
       clearConfirmTimer();
       const s = usePlayerStore.getState();
       if (s.isBuffering) setBuffering(false);
+      toast.error(`This song could not be played (${error}).`);
       handleTrackEnd();
     },
     [setBuffering, handleTrackEnd],

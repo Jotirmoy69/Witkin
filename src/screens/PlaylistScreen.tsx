@@ -4,7 +4,7 @@
  */
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { ChevronLeft, Play, Settings2, Sparkles, Trash2, X } from 'lucide-react-native';
 
@@ -12,6 +12,7 @@ import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
+import { SortableHandle } from '@/components/ui/SortableHandle';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { interleaveSmartShuffle } from '@/lib/recommendations';
@@ -27,6 +28,7 @@ export function PlaylistScreen() {
   const renamePlaylist = useLibraryStore((s) => s.renamePlaylist);
   const updateDescription = useLibraryStore((s) => s.updatePlaylistDescription);
   const removeFromPlaylist = useLibraryStore((s) => s.removeFromPlaylist);
+  const movePlaylistSong = useLibraryStore((s) => s.movePlaylistSong);
   const deletePlaylist = useLibraryStore((s) => s.deletePlaylist);
   const playQueue = usePlayerStore((s) => s.playQueue);
   const smartShuffle = usePlayerStore((s) => s.smartShuffle);
@@ -34,6 +36,32 @@ export function PlaylistScreen() {
   const smartShuffleRecs = useRecommendationStore((s) => s.smartShuffleRecs);
 
   const [editing, setEditing] = useState(false);
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [dragTranslationY, setDragTranslationY] = useState(0);
+  const rowStep = 76;
+
+  const startDrag = useCallback((index: number) => {
+    setDraggingIndex(index);
+    setDropIndex(index);
+    setDragTranslationY(0);
+  }, []);
+
+  const moveDrag = useCallback((index: number, translationY: number) => {
+    const songCount = playlist?.songs.length ?? 0;
+    const nextIndex = Math.max(0, Math.min(songCount - 1, index + Math.round(translationY / rowStep)));
+    setDropIndex(nextIndex);
+    setDragTranslationY(translationY);
+  }, [playlist?.songs.length]);
+
+  const endDrag = useCallback(() => {
+    if (draggingIndex !== null && dropIndex !== null && draggingIndex !== dropIndex && playlist) {
+      movePlaylistSong(playlist.id, draggingIndex, dropIndex);
+    }
+    setDraggingIndex(null);
+    setDropIndex(null);
+    setDragTranslationY(0);
+  }, [draggingIndex, dropIndex, movePlaylistSong, playlist]);
 
   if (!playlist) {
     return <EmptyState title="Playlist not found" actionLabel="Go to Library" onAction={() => router.navigate('/library')} />;
@@ -78,7 +106,7 @@ export function PlaylistScreen() {
           </View>
         </View>
 
-        {editing ? (
+{editing ? (
           <View style={{ gap: spacing.sm, marginVertical: spacing.base }}>
             <TextInput
               value={playlist.name}
@@ -108,7 +136,6 @@ export function PlaylistScreen() {
             </Text>
           </Pressable>
         )}
-
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.base }}>
           <Button label="Play" icon={<Play size={16} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={play} />
           <Chip
@@ -120,7 +147,7 @@ export function PlaylistScreen() {
         </View>
       </View>
 
-      {playlist.songs.length === 0 ? (
+{playlist.songs.length === 0 ? (
         <EmptyState
           title="This playlist is empty"
           message="Add songs from search, your library, or any song's ⋮ menu."
@@ -128,23 +155,62 @@ export function PlaylistScreen() {
           onAction={() => router.navigate('/search')}
         />
       ) : (
-        playlist.songs.map((song) => (
-          <SongRow
-            key={song.id}
-            song={song}
-            context={playlist.songs}
-            trailing={
-              <IconButton label="Remove from playlist" size={28} onPress={() => removeFromPlaylist(playlist.id, song.id)}>
-                <X size={18} color={colors.muted} />
-              </IconButton>
-            }
-          />
-        ))
+        <View>
+          {playlist.songs.map((song, index) => {
+            const isDragging = draggingIndex === index;
+            const insertionLineIndex = dropIndex === null || draggingIndex === null || dropIndex === draggingIndex
+              ? -1
+              : dropIndex > draggingIndex
+                ? dropIndex + 1
+                : dropIndex;
+
+            return (
+              <View key={song.id} style={{ zIndex: isDragging ? 2 : 0 }}>
+                {insertionLineIndex === index ? <View style={styles.insertionLine} /> : null}
+                <View
+                  style={{
+                    opacity: isDragging ? 0.72 : 1,
+                    transform: [{ translateY: isDragging ? Math.max(-24, Math.min(24, dragTranslationY)) : 0 }],
+                  }}>
+                  <SongRow
+                    song={song}
+                    context={playlist.songs}
+                    trailing={
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                        <SortableHandle
+                          label={`Reorder ${song.title}`}
+                          onDragStart={() => startDrag(index)}
+                          onDragMove={(translationY) => moveDrag(index, translationY)}
+                          onDragEnd={endDrag}
+                        />
+                        <IconButton label="Remove from playlist" size={28} onPress={() => removeFromPlaylist(playlist.id, song.id)}>
+                          <X size={18} color={colors.muted} />
+                        </IconButton>
+                      </View>
+                    }
+                  />
+                </View>
+              </View>
+            );
+          })}
+          {dropIndex !== null && draggingIndex !== null && dropIndex !== draggingIndex && dropIndex >= playlist.songs.length - 1 ? (
+            <View style={styles.insertionLine} />
+          ) : null}
+        </View>
       )}
     </ScrollView>
   );
 }
 
+const styles = {
+  insertionLine: {
+    height: 3,
+    marginHorizontal: spacing.base,
+    marginVertical: spacing.xs,
+    borderRadius: rounded.pill,
+    backgroundColor: colors.accent,
+  },
+};
 const inputStyle = {
   color: colors.ink,
   backgroundColor: colors.surfaceCard,

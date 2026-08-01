@@ -1,8 +1,8 @@
 /**
  * LibraryScreen — Figma "Library". A title with a "+" to create a playlist, then
  * a two-column grid of vinyl cards (dark disk on a cream tile, name + a small
- * dark play button). Liked Songs is surfaced as the first card so it stays
- * reachable; the rest are the user's playlists.
+ * dark play button) for the user's playlists.
+
  */
 
 import { router } from 'expo-router';
@@ -31,7 +31,6 @@ export function LibraryScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const { width, isWide } = useResponsive();
 
-  const likedSongs = useLibraryStore((s) => s.likedSongs);
   const playlists = useLibraryStore((s) => s.playlists);
   const playQueue = usePlayerStore((s) => s.playQueue);
 
@@ -40,21 +39,12 @@ export function LibraryScreen() {
   const gap = spacing.base;
   const contentWidth = Math.min(width, isWide ? 1100 : width) - horizontalPad;
   const cardWidth = (contentWidth - gap * (cols - 1)) / cols;
-
-  const cards: CardModel[] = [
-    {
-      key: 'liked',
-      name: 'Liked Songs',
-      onOpen: () => likedSongs.length > 0 && playQueue(likedSongs, 0),
-      onPlay: () => likedSongs.length > 0 && playQueue(likedSongs, 0),
-    },
-    ...playlists.map((pl) => ({
-      key: pl.id,
-      name: pl.name,
-      onOpen: () => router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } }),
-      onPlay: () => pl.songs.length > 0 && playQueue(pl.songs, 0),
-    })),
-  ];
+  const cards: CardModel[] = playlists.map((pl) => ({
+    key: pl.id,
+    name: pl.name,
+    onOpen: () => router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } }),
+    onPlay: () => pl.songs.length > 0 && playQueue(pl.songs, 0),
+  }));
 
   return (
     <Screen scroll={false} padded={false}>

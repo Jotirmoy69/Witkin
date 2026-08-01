@@ -12,6 +12,7 @@
  */
 
 import { StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
 import YoutubePlayer from 'react-native-youtube-iframe';
 
 import { useYouTubePlayer } from '@/hooks/useYouTubePlayer';
@@ -20,23 +21,52 @@ import { usePlayerStore } from '@/store/playerStore';
 /** YouTube requires at least a 200×200 viewport. */
 const PLAYER_SIZE = 200;
 
+// Android delivers WebView.postMessage events on `document`, while this player
+// package only listens on `window`. This bridge makes play/pause use the same
+// reliable direct channel as timeline seeking.
+const ANDROID_COMMAND_BRIDGE = `
+  (function () {
+    document.addEventListener('message', function (event) {
+      try {
+        var command = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (!command || typeof player === 'undefined' || !player) return;
+        if (command.eventName === 'playVideo') player.playVideo();
+        if (command.eventName === 'pauseVideo') player.pauseVideo();
+      } catch (error) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ eventType: 'playerBridgeError', data: String(error) }));
+      }
+    });
+  })();
+  true;
+`;
+
 export function PlayerHost() {
   const { playerRef, videoId, play, onReady, onChangeState, onError } = useYouTubePlayer();
   const volume = usePlayerStore((s) => s.volume);
+  const playbackNonce = usePlayerStore((s) => s.playbackNonce);
+  const [readyNonce, setReadyNonce] = useState<number | null>(null);
+
+  const handleReady = useCallback(() => {
+    onReady();
+    // The wrapper calls this callback immediately before it flips its own
+    // ready flag. Defer our play update so the WebView can receive it.
+    setTimeout(() => setReadyNonce(playbackNonce), 0);
+  }, [onReady, playbackNonce]);
 
   if (!videoId) return null;
 
   return (
     <View style={styles.host} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <YoutubePlayer
+        key={`${videoId}-${playbackNonce}`}
         ref={playerRef}
         height={PLAYER_SIZE}
         width={PLAYER_SIZE}
         videoId={videoId}
-        play={play}
+        play={play && readyNonce === playbackNonce}
         volume={volume}
         forceAndroidAutoplay
-        onReady={onReady}
+        onReady={handleReady}
         onChangeState={onChangeState}
         onError={onError}
         webViewStyle={{ opacity: 0.99 }}
@@ -44,6 +74,7 @@ export function PlayerHost() {
           androidLayerType: 'hardware',
           allowsInlineMediaPlayback: true,
           mediaPlaybackRequiresUserAction: false,
+          injectedJavaScriptBeforeContentLoaded: ANDROID_COMMAND_BRIDGE,
         }}
         initialPlayerParams={{ controls: false, rel: false, preventFullScreen: true }}
       />

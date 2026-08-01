@@ -36,7 +36,7 @@ interface PlayerState {
   duration: number;
   shuffle: boolean;
   repeat: RepeatMode;
-  /** Smart Shuffle — inject recommendations into playlist/liked playback. */
+  /** Smart Shuffle — inject recommendations into playlist playback. */
   smartShuffle: boolean;
   /**
    * Monotonic counter bumped whenever the queue is *replaced* (playSong,
@@ -54,6 +54,8 @@ interface PlayerState {
    * audio starts.
    */
   pendingPlay: boolean;
+  /** Changes whenever the underlying YouTube player must load a track anew. */
+  playbackNonce: number;
   /** Output volume 0–100. */
   volume: number;
   /** Current playback rate. Stored for UI and future player wiring. */
@@ -169,6 +171,7 @@ export const usePlayerStore = create<PlayerState>()(
   queueEpoch: 0,
   isBuffering: false,
   pendingPlay: false,
+  playbackNonce: 0,
   volume: 100,
   playbackRate: 1,
   recentlyPlayed: [],
@@ -195,6 +198,7 @@ export const usePlayerStore = create<PlayerState>()(
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
+      playbackNonce: state.playbackNonce + 1,
       queueEpoch: state.queueEpoch + 1,
       recentlyPlayed: pushRecent(state.recentlyPlayed, song),
     }));
@@ -213,6 +217,7 @@ export const usePlayerStore = create<PlayerState>()(
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
+      playbackNonce: state.playbackNonce + 1,
       queueEpoch: state.queueEpoch + 1,
       recentlyPlayed: pushRecent(state.recentlyPlayed, song),
     }));
@@ -225,8 +230,9 @@ export const usePlayerStore = create<PlayerState>()(
       // User wants to pause — cancel any pending load AND stop playback.
       set({ pendingPlay: false, isPlaying: false, isBuffering: false });
     } else {
-      // User wants to resume.
-      set({ isPlaying: true });
+      // User wants to resume. Keep `isPlaying` false until the embedded
+      // player confirms the audio has actually begun.
+      set({ isPlaying: false, pendingPlay: true, isBuffering: true });
     }
   },
 
@@ -251,6 +257,7 @@ export const usePlayerStore = create<PlayerState>()(
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
+      playbackNonce: state.playbackNonce + 1,
       recentlyPlayed: pushRecent(state.recentlyPlayed, song),
     }));
   },
@@ -395,6 +402,7 @@ export const usePlayerStore = create<PlayerState>()(
       position: savedPosition,
       duration: savedQueue[index]?.durationSeconds ?? 0,
       isBuffering: true,
+      playbackNonce: state.playbackNonce + 1,
       seekTarget: savedPosition,
       seekToken: state.seekToken + 1,
       queueEpoch: state.queueEpoch + 1,
@@ -463,6 +471,7 @@ export const usePlayerStore = create<PlayerState>()(
           currentIndex,
           isPlaying: false,
           pendingPlay: false,
+  playbackNonce: 0,
           isBuffering: false,
           position: 0,
           duration: 0,
@@ -500,6 +509,7 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
       position: 0,
       duration: song.durationSeconds ?? 0,
       isBuffering: true,
+      playbackNonce: state.playbackNonce + 1,
       recentlyPlayed: pushRecent(state.recentlyPlayed, song),
     }));
   };
@@ -519,6 +529,7 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
         position: 0,
         duration: head.durationSeconds ?? 0,
         isBuffering: true,
+      playbackNonce: state.playbackNonce + 1,
         recentlyPlayed: pushRecent(state.recentlyPlayed, head),
       }));
       return;

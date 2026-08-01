@@ -1,5 +1,5 @@
 /**
- * libraryStore — liked songs and user playlists.
+ * libraryStore — user-created playlists.
  *
  * In-memory for this build (no persistence layer specified). The shape is
  * persistence-ready: swapping in zustand/middleware `persist` later would be a
@@ -13,12 +13,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Playlist, Song } from '@/types';
 
 interface LibraryState {
-  likedSongs: Song[];
   playlists: Playlist[];
-
-  // Liked
-  isLiked: (songId: string) => boolean;
-  toggleLike: (song: Song) => void;
 
   // Playlists
   createPlaylist: (name: string) => Playlist;
@@ -40,20 +35,7 @@ function nextPlaylistId(existing: Playlist[]): string {
 export const useLibraryStore = create<LibraryState>()(
   persist(
     (set, get) => ({
-  likedSongs: [],
   playlists: [],
-
-  isLiked: (songId) => get().likedSongs.some((s) => s.id === songId),
-
-  toggleLike: (song) =>
-    set((state) => {
-      const exists = state.likedSongs.some((s) => s.id === song.id);
-      return {
-        likedSongs: exists
-          ? state.likedSongs.filter((s) => s.id !== song.id)
-          : [song, ...state.likedSongs],
-      };
-    }),
 
   createPlaylist: (name) => {
     const trimmed = name.trim();
@@ -120,7 +102,7 @@ export const useLibraryStore = create<LibraryState>()(
     {
       name: 'witkin-library',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ likedSongs: state.likedSongs, playlists: state.playlists }),
+      partialize: (state) => ({ playlists: state.playlists }),
     },
   ),
 );

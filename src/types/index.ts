@@ -37,7 +37,7 @@ export type RepeatMode = 'off' | 'all' | 'one';
 /* -------------------------------------------------------------------------- */
 
 /**
- * A taste profile derived locally from the user's signals (liked songs, recent
+ * A taste profile derived locally from the user's signals (recent
  * plays, queue, followed artists). The recommendation engine scores candidate
  * tracks against this profile. Built by `buildTasteProfile` in
  * `src/lib/recommendations.ts`.

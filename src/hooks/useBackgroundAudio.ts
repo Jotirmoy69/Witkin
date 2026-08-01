@@ -27,7 +27,6 @@ function isLockScreenSupported() {
 export function useBackgroundAudio() {
   const currentSong = usePlayerStore((s) => s.currentSong());
   const isPlaying = usePlayerStore((s) => s.isPlaying);
-  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const next = usePlayerStore((s) => s.next);
   const previous = usePlayerStore((s) => s.previous);
 
@@ -79,7 +78,7 @@ export function useBackgroundAudio() {
     }
   }, [keeper, isPlaying, audioReady]);
 
-  // Lock-screen / notification play-pause → playerStore (and YouTube via play prop).
+  // The silent keeper supports lock-screen metadata and skip controls only. It must never\r\n  // overwrite YouTube playback state: its own silent-track status is unrelated to music.
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
@@ -106,13 +105,10 @@ export function useBackgroundAudio() {
         return;
       }
 
-      if (status.playing !== store.isPlaying) {
-        setIsPlaying(status.playing);
-      }
     });
 
     return () => subscription.remove();
-  }, [keeper, setIsPlaying, next, previous]);
+  }, [keeper, next, previous]);
 
   // Activate lock-screen metadata while a track is playing.
   useEffect(() => {

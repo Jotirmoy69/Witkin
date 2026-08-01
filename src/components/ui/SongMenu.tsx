@@ -4,7 +4,6 @@
 
 import {
   EllipsisVertical,
-  Heart,
   ListPlus,
   Music2,
   Play,
@@ -20,7 +19,6 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
-import { useLibraryStore } from '@/store/libraryStore';
 import type { Song } from '@/types';
 
 export interface SongMenuProps {
@@ -37,10 +35,8 @@ interface Row {
 }
 
 export function SongMenu({ song, visible, onClose }: SongMenuProps) {
-  const { play, playNext, queue, like, startRadio } = useSongActions();
+  const { play, playNext, queue, startRadio } = useSongActions();
   const [addOpen, setAddOpen] = useState(false);
-
-  const isLiked = useLibraryStore((s) => (song ? s.isLiked(song.id) : false));
 
   if (!song) return null;
 
@@ -72,14 +68,6 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
       label: 'Add to Queue',
       icon: <Music2 size={20} color={colors.onDark} />,
       onPress: run(() => queue(song)),
-    },
-    {
-      key: 'like',
-      label: isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs',
-      icon: (
-        <Heart size={20} color={colors.onDark} fill={isLiked ? colors.onDark : 'transparent'} />
-      ),
-      onPress: run(() => like(song)),
     },
     {
       key: 'playlist',
