@@ -10,11 +10,11 @@
 
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { FlatList, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, ScrollView, TextInput, View } from 'react-native';
 import { Search as SearchIcon, SlidersHorizontal, TriangleAlert, X } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
-import { HeaderActionButton, IconButton } from '@/components/ui/Button';
+import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonRow } from '@/components/ui/Skeleton';
 import { SongRow } from '@/components/ui/SongRow';
@@ -34,14 +34,19 @@ function Heading({ children }: { children: string }) {
 }
 
 export function SearchScreen() {
-  const { query, setQuery, status, results, errorKind, errorMessage } = useYouTubeSearch();
+  const { query, submittedQuery, setQuery, submitSearch, status, results, errorKind, errorMessage } = useYouTubeSearch();
   const pushHistory = useStudioStore((s) => s.pushSearchHistory);
   const recents = usePlayerStore((s) => s.recentlyPlayed);
   const recentRow = recents.length > 0 ? recents : seedRecent;
 
   useEffect(() => {
-    if (status === 'success' && query.trim()) pushHistory(query.trim());
-  }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+    if ((status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);
+  }, [status, submittedQuery, pushHistory]);
+
+  const runSearch = () => {
+    Keyboard.dismiss();
+    submitSearch();
+  };
 
   return (
     <Screen scroll={false} padded={false}>
@@ -77,6 +82,7 @@ export function SearchScreen() {
             placeholder="Search"
             placeholderTextColor={colors.muted}
             returnKeyType="search"
+            onSubmitEditing={runSearch}
             style={{ flex: 1, color: colors.ink, paddingVertical: spacing.sm, fontFamily: fonts.interRegular, fontSize: 15 }}
           />
           {query.length > 0 ? (
@@ -84,8 +90,9 @@ export function SearchScreen() {
               <X size={18} color={colors.body} />
             </IconButton>
           ) : null}
+          <Button label="Search" variant="primary" onPress={runSearch} />
         </View>
-      </View>
+     </View>
 
       {status === 'idle' ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 160 }}>

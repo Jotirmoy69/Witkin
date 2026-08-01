@@ -31,7 +31,7 @@ export function useBackgroundAudio() {
   const next = usePlayerStore((s) => s.next);
   const previous = usePlayerStore((s) => s.previous);
 
-  const keeper = useAudioPlayer(SILENT);
+  const keeper = useAudioPlayer(SILENT, { updateInterval: 1000 });
   const syncingFromApp = useRef(false);
   const lockScreenActive = useRef(false);
   const lastKeeperTime = useRef(0);
@@ -50,9 +50,6 @@ export function useBackgroundAudio() {
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-
-    keeper.loop = true;
-    keeper.volume = 0;
 
     void (async () => {
       await setAudioModeAsync({

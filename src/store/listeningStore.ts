@@ -21,7 +21,10 @@ export const useListeningStore = create<ListeningState>()(
   persist(
     (set) => ({
       totalSeconds: 0,
-      addSeconds: (n) => set((s) => ({ totalSeconds: s.totalSeconds + n })),
+      addSeconds: (n) => {
+        if (!Number.isFinite(n) || n <= 0) return;
+        set((s) => ({ totalSeconds: s.totalSeconds + n }));
+      },
       reset: () => set({ totalSeconds: 0 }),
     }),
     {

@@ -31,18 +31,19 @@ export interface SheetProps {
 export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps) {
   const insets = useSafeAreaInsets();
   const dark = tone === 'dark';
-  const [mounted, setMounted] = useState(visible);
+  const [hasClosed, setHasClosed] = useState(!visible);
+  const mounted = visible || !hasClosed;
 
   const scrimOpacity = useSharedValue(0);
   const translateY = useSharedValue(400);
 
   const finishClose = useCallback(() => {
-    setMounted(false);
+    setHasClosed(true);
   }, []);
 
   useEffect(() => {
     if (visible) {
-      setMounted(true);
+
       scrimOpacity.value = withTiming(1, { duration: ENTER_MS, easing: EASE });
       translateY.value = withTiming(0, { duration: ENTER_MS, easing: EASE });
       return;

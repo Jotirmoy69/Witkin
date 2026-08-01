@@ -2,15 +2,12 @@
  * useYouTubePlayer — the imperative glue between playerStore and the single
  * <YoutubePlayer> instance owned by PlayerHost.
  *
- * Responsibilities:
- *  - Hold the player ref.
- *  - Poll getCurrentTime() once per second while playing and write it to the store.
- *  - React to seek requests (seekToken) by calling the imperative seekTo().
- *  - Translate player state-change events into store transitions
- *    (buffering, ended -> handleTrackEnd, playing/paused sync).
- *  - Wait for real song content (not a pre-roll ad) before confirming playback.
- *
- * It returns the props/handlers PlayerHost spreads onto <YoutubePlayer>.
+ * KEY RULE (from react-native-youtube-iframe docs):
+ * The `play` prop must ALWAYS stay in sync with YouTube's internal state.
+ * If we ignore a 'playing' or 'paused' event, the `play` prop desynchronises
+ * and the player becomes unresponsive. So we ALWAYS sync — but we debounce
+ * to avoid Android WebView flicker, and we use a short guard window after
+ * user-initiated pauses so stale 'playing' events don't override user intent.
  */
 
 import { useCallback, useEffect, useRef } from 'react';
@@ -19,48 +16,16 @@ import type { PLAYER_STATES, YoutubeIframeRef } from 'react-native-youtube-ifram
 
 import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
-import type { Song } from '@/types';
 
-const LOAD_POLL_MS = 400;
-const LOAD_POLL_MAX = 45; // ~18 s — enough for a skippable ad + buffer
-
-function sleep(ms: number) {
-  return new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-/** Pre-roll ads are usually much shorter than the requested music video. */
-function isLikelyAd(playerDuration: number, song: Song): boolean {
-  const expected = song.durationSeconds;
-  if (playerDuration <= 0) return true;
-  if (expected == null || expected <= 0) return playerDuration < 45;
-  if (expected <= 90) return false;
-  return playerDuration < Math.min(90, expected * 0.35);
-}
-
-/** True when the iframe reports a duration that matches the track metadata. */
-function isContentReady(playerDuration: number, song: Song): boolean {
-  if (playerDuration <= 0) return false;
-
-  const expected = song.durationSeconds;
-  if (expected == null || expected <= 0) {
-    // No metadata — treat anything long enough as the real video.
-    return playerDuration >= 45;
-  }
-
-  if (isLikelyAd(playerDuration, song)) return false;
-
-  const tolerance = Math.max(25, expected * 0.12);
-  return Math.abs(playerDuration - expected) <= tolerance;
-}
+/** How long to wait for 'playing' before force-confirming. */
+const CONFIRM_FALLBACK_MS = 3000;
+/** Grace period after user pause — ignore stale 'playing' events. */
+const PAUSE_GUARD_MS = 800;
 
 export interface UseYouTubePlayer {
   playerRef: React.RefObject<YoutubeIframeRef | null>;
   videoId: string | undefined;
-  /** Drives playVideo / pauseVideo on the iframe. */
   play: boolean;
-  /** True while a new track is loading — PlayerHost.web cues instead of autoplaying. */
   loadingTrack: boolean;
   onReady: () => void;
   onChangeState: (state: PLAYER_STATES) => void;
@@ -83,83 +48,70 @@ export function useYouTubePlayer(): UseYouTubePlayer {
   const confirmPlay = usePlayerStore((s) => s.confirmPlay);
   const pendingPlay = usePlayerStore((s) => s.pendingPlay);
 
-  /** Bumps when the track changes so in-flight load polls are ignored. */
-  const loadPollEpoch = useRef(0);
-  const loadPollRunning = useRef(false);
+  /** Fallback timer — force-confirms if 'playing' never fires. */
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * Timestamp until which 'playing' events are ignored. Set when the user
+   * explicitly pauses, so that a stale in-flight 'playing' event from
+   * Android WebView doesn't immediately undo the pause.
+   */
+  const pauseGuardUntil = useRef(0);
+  /** Track isPlaying transitions to detect user-initiated pauses. */
+  const prevIsPlaying = useRef(isPlaying);
 
+  const clearConfirmTimer = () => {
+    if (confirmTimer.current) {
+      clearTimeout(confirmTimer.current);
+      confirmTimer.current = null;
+    }
+  };
+
+  // Detect user-initiated pause: isPlaying goes true → false while not loading.
   useEffect(() => {
-    loadPollEpoch.current += 1;
-    loadPollRunning.current = false;
+    if (prevIsPlaying.current && !isPlaying && !pendingPlay) {
+      pauseGuardUntil.current = Date.now() + PAUSE_GUARD_MS;
+    }
+    prevIsPlaying.current = isPlaying;
+  }, [isPlaying, pendingPlay]);
+
+  // Reset on track change.
+  useEffect(() => {
+    pauseGuardUntil.current = 0;
+    clearConfirmTimer();
   }, [currentSong?.id]);
 
-  const confirmPlaybackWhenReady = useCallback(async () => {
-    if (loadPollRunning.current) return;
-    loadPollRunning.current = true;
-    const epoch = loadPollEpoch.current;
+  /** Force-confirm — called when the 'playing' event never arrives. */
+  const forceConfirm = useCallback(() => {
+    const store = usePlayerStore.getState();
+    if (!store.pendingPlay) return;
 
-    try {
-      for (let attempt = 0; attempt < LOAD_POLL_MAX; attempt += 1) {
-        if (epoch !== loadPollEpoch.current) return;
-
-        const store = usePlayerStore.getState();
-        if (!store.pendingPlay) return;
-
-        const song = store.currentSong();
-        const ref = playerRef.current;
-        if (!song || !ref) return;
-
-        let playerDuration = 0;
-        try {
-          playerDuration = await ref.getDuration();
-        } catch {
-          /* player not ready */
-        }
-
-        if (epoch !== loadPollEpoch.current) return;
-
-        if (isContentReady(playerDuration, song)) {
-          setDuration(playerDuration);
-          setBuffering(false);
-          confirmPlay();
-          setIsPlaying(true);
-          return;
-        }
-
-        setBuffering(true);
-
-        if (isLikelyAd(playerDuration, song)) {
-          // Pre-roll ad — keep the iframe playing but don't confirm yet.
-          await sleep(LOAD_POLL_MS);
-          continue;
-        }
-
-        // Still buffering the main video.
-        await sleep(LOAD_POLL_MS);
-      }
-
-      // Timed out — start anyway so a slow network doesn't block forever.
-      const store = usePlayerStore.getState();
-      if (!store.pendingPlay || epoch !== loadPollEpoch.current) return;
-
-      const ref = playerRef.current;
-      if (ref) {
-        try {
-          const seconds = await ref.getDuration();
-          if (seconds > 0) setDuration(seconds);
-        } catch {
-          /* ignore */
-        }
-      }
-
-      setBuffering(false);
-      confirmPlay();
-      setIsPlaying(true);
-    } finally {
-      loadPollRunning.current = false;
+    const ref = playerRef.current;
+    if (ref) {
+      ref.getDuration().then((seconds) => {
+        if (seconds > 0) setDuration(seconds);
+      }).catch(() => {});
     }
+
+    setBuffering(false);
+    confirmPlay();
+    setIsPlaying(true);
   }, [confirmPlay, setBuffering, setDuration, setIsPlaying]);
 
-  // --- Position polling (1s cadence) while playing -------------------------
+  // Fallback: if pendingPlay stays true for too long, force-confirm.
+  useEffect(() => {
+    if (!pendingPlay) {
+      clearConfirmTimer();
+      return;
+    }
+    clearConfirmTimer();
+    confirmTimer.current = setTimeout(() => {
+      confirmTimer.current = null;
+      forceConfirm();
+    }, CONFIRM_FALLBACK_MS);
+    return () => clearConfirmTimer();
+  }, [pendingPlay, forceConfirm]);
+
+  // --- Position polling (1 s cadence) while playing -----------------------
   useEffect(() => {
     if (!isPlaying || !currentSong) return;
 
@@ -170,15 +122,13 @@ export function useYouTubePlayer(): UseYouTubePlayer {
       ref
         .getCurrentTime()
         .then((seconds) => setPosition(seconds))
-        .catch(() => {
-          /* player not ready yet — ignore */
-        });
+        .catch(() => {});
     }, 1000);
 
     return () => clearInterval(interval);
   }, [isPlaying, currentSong, setPosition]);
 
-  // --- Seek handling -------------------------------------------------------
+  // --- Seek handling ------------------------------------------------------
   const lastSeekToken = useRef(seekToken);
   useEffect(() => {
     if (seekToken === lastSeekToken.current) return;
@@ -186,87 +136,103 @@ export function useYouTubePlayer(): UseYouTubePlayer {
     playerRef.current?.seekTo(seekTarget, true);
   }, [seekToken, seekTarget]);
 
-  // --- Event handlers ------------------------------------------------------
+  // --- Event handlers -----------------------------------------------------
+
   const onReady = useCallback(() => {
     const store = usePlayerStore.getState();
-    if (!store.pendingPlay) {
+    if (!store.pendingPlay && store.isBuffering) {
       setBuffering(false);
     }
-
     const ref = playerRef.current;
-    if (!ref || store.pendingPlay) return;
-
-    ref
-      .getDuration()
-      .then((seconds) => {
+    if (ref) {
+      ref.getDuration().then((seconds) => {
         if (seconds > 0) setDuration(seconds);
-      })
-      .catch(() => {
-        /* ignore */
-      });
+      }).catch(() => {});
+    }
   }, [setBuffering, setDuration]);
 
   const onChangeState = useCallback(
     (state: PLAYER_STATES) => {
-      const storePending = usePlayerStore.getState().pendingPlay;
-
       switch (state) {
+        /* ---- BUFFERING ------------------------------------------------- */
         case 'buffering':
-          setBuffering(true);
+        case 'video cued': {
+          const s = usePlayerStore.getState();
+          if (!s.isBuffering) setBuffering(true);
           break;
+        }
 
-        case 'video cued':
-          if (storePending) {
-            setBuffering(true);
+        /* ---- PLAYING --------------------------------------------------- */
+        case 'playing': {
+          clearConfirmTimer();
+
+          // Guard: if the user JUST paused, ignore this stale event so
+          // it doesn't undo the pause. The guard expires after PAUSE_GUARD_MS
+          // so normal playback resumes cleanly.
+          if (Date.now() < pauseGuardUntil.current) break;
+
+          const s = usePlayerStore.getState();
+
+          // Grab duration on first play of this track.
+          if (s.pendingPlay) {
+            const ref = playerRef.current;
+            ref?.getDuration().then((seconds) => {
+              if (seconds > 0) setDuration(seconds);
+            }).catch(() => {});
+          }
+
+          if (s.isBuffering) setBuffering(false);
+
+          // Always sync isPlaying=true (per library docs: play prop must
+          // stay in sync with the player's internal state).
+          if (s.pendingPlay) {
+            confirmPlay(); // sets isPlaying=true, pendingPlay=false
+          } else if (!s.isPlaying) {
+            setIsPlaying(true);
           }
           break;
+        }
 
-        case 'playing':
-          if (storePending) {
-            // YouTube may fire "playing" during a pre-roll ad — wait for real content.
-            setBuffering(true);
-            void confirmPlaybackWhenReady();
-            break;
-          }
-          setBuffering(false);
-          confirmPlay();
-          setIsPlaying(true);
-          break;
-
+        /* ---- PAUSED ---------------------------------------------------- */
         case 'paused':
-          if (storePending) break;
-          if (AppState.currentState === 'active') {
-            setIsPlaying(false);
-          }
+          // Intentionally ignored.
+          //
+          // User pause: togglePlay() already set isPlaying=false BEFORE
+          // YouTube fires this event, so syncing here is redundant.
+          //
+          // Android transient pause (chunk load): YouTube fires 'paused'
+          // briefly while isPlaying=true. If we synced, it would desync
+          // the play prop and cause a flicker loop. Ignoring is safe.
           break;
 
-        case 'ended':
-          if (storePending) {
-            // Pre-roll finished — YouTube will start the music video next.
-            setBuffering(true);
-            void confirmPlaybackWhenReady();
-            break;
-          }
-          setBuffering(false);
+        /* ---- ENDED ----------------------------------------------------- */
+        case 'ended': {
+          const s = usePlayerStore.getState();
+          if (s.pendingPlay) break; // Pre-roll ad finished.
+          clearConfirmTimer();
+          if (s.isBuffering) setBuffering(false);
           handleTrackEnd();
           break;
+        }
 
         default:
           break;
       }
     },
-    [setBuffering, setIsPlaying, handleTrackEnd, confirmPlay, confirmPlaybackWhenReady],
+    [setBuffering, setDuration, setIsPlaying, handleTrackEnd, confirmPlay],
   );
 
   const onError = useCallback(
     (_error: string) => {
-      setBuffering(false);
+      clearConfirmTimer();
+      const s = usePlayerStore.getState();
+      if (s.isBuffering) setBuffering(false);
       handleTrackEnd();
     },
     [setBuffering, handleTrackEnd],
   );
 
-  // --- Background resume ---------------------------------------------------
+  // --- Background resume --------------------------------------------------
   const resumeBackgroundPlayback = useCallback(() => {
     const { isPlaying: playing, currentIndex } = usePlayerStore.getState();
     if (!playing || currentIndex < 0) return;
@@ -275,25 +241,20 @@ export function useYouTubePlayer(): UseYouTubePlayer {
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-
     let prevState = AppState.currentState;
-
     const subscription = AppState.addEventListener('change', (nextState) => {
       const wasBackgrounded = prevState === 'background' || prevState === 'inactive';
       prevState = nextState;
-
       if (nextState === 'active' && wasBackgrounded) {
         resumeBackgroundPlayback();
       }
     });
-
     return () => subscription.remove();
   }, [resumeBackgroundPlayback]);
 
   return {
     playerRef,
     videoId: currentSong?.id,
-    // While loading, keep the iframe fetching media but defer isPlaying until ready.
     play: isPlaying || pendingPlay,
     loadingTrack: pendingPlay && !isPlaying,
     onReady,

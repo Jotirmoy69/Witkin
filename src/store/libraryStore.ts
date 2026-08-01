@@ -6,7 +6,9 @@
  * one-line change.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { Playlist, Song } from '@/types';
 
@@ -35,7 +37,9 @@ function nextPlaylistId(existing: Playlist[]): string {
   return `pl_${existing.length}_${playlistCounter}`;
 }
 
-export const useLibraryStore = create<LibraryState>((set, get) => ({
+export const useLibraryStore = create<LibraryState>()(
+  persist(
+    (set, get) => ({
   likedSongs: [],
   playlists: [],
 
@@ -112,4 +116,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         return { ...playlist, songs: nextSongs };
       }),
     })),
-}));
+    }),
+    {
+      name: 'witkin-library',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({ likedSongs: state.likedSongs, playlists: state.playlists }),
+    },
+  ),
+);

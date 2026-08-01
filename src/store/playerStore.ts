@@ -11,7 +11,9 @@
  * player ref.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { useStudioStore } from '@/store/studioStore';
 import type { RepeatMode, Song } from '@/types';
@@ -152,7 +154,9 @@ function isExhausted(index: number, length: number, shuffle: boolean, repeat: Re
   return index >= length - 1;
 }
 
-export const usePlayerStore = create<PlayerState>((set, get) => ({
+export const usePlayerStore = create<PlayerState>()(
+  persist(
+    (set, get) => ({
   queue: [],
   autoplayQueue: [],
   currentIndex: -1,
@@ -216,14 +220,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   togglePlay: () => {
     if (get().currentIndex < 0) return;
-    const { pendingPlay } = get();
-    // If the track is still loading (pendingPlay), tapping the button cancels
-    // the pending auto-start so the user can manually play later.
-    if (pendingPlay) {
+    const { pendingPlay, isPlaying } = get();
+    if (pendingPlay || isPlaying) {
+      // User wants to pause — cancel any pending load AND stop playback.
       set({ pendingPlay: false, isPlaying: false, isBuffering: false });
-      return;
+    } else {
+      // User wants to resume.
+      set({ isPlaying: true });
     }
-    set((state) => ({ isPlaying: !state.isPlaying }));
   },
 
   setIsPlaying: (value) => set({ isPlaying: value }),
@@ -428,7 +432,45 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   handleTrackEnd: () => advance(get, set, true),
-}));
+    }),
+    {
+      name: 'witkin-player',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        queue: state.queue,
+        autoplayQueue: state.autoplayQueue,
+        currentIndex: state.currentIndex,
+        shuffle: state.shuffle,
+        repeat: state.repeat,
+        smartShuffle: state.smartShuffle,
+        volume: state.volume,
+        playbackRate: state.playbackRate,
+        recentlyPlayed: state.recentlyPlayed,
+        savedQueue: state.savedQueue,
+        savedIndex: state.savedIndex,
+        savedPosition: state.savedPosition,
+      }),
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<PlayerState> | undefined;
+        const queue = Array.isArray(saved?.queue) ? saved.queue : current.queue;
+        const currentIndex = typeof saved?.currentIndex === 'number'
+          ? Math.min(Math.max(saved.currentIndex, -1), Math.max(queue.length - 1, -1))
+          : current.currentIndex;
+        return {
+          ...current,
+          ...saved,
+          queue,
+          currentIndex,
+          isPlaying: false,
+          pendingPlay: false,
+          isBuffering: false,
+          position: 0,
+          duration: 0,
+        };
+      },
+    },
+  ),
+);
 
 /* -------------------------------------------------------------------------- */
 /* Advance — shared by manual next() and auto handleTrackEnd()                 */

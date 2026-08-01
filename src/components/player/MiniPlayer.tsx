@@ -42,7 +42,7 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
           marginHorizontal: wide ? 0 : spacing.base,
           marginBottom: wide ? 0 : spacing.xs,
           borderRadius: wide ? 0 : rounded.mini,
-          backgroundColor: colors.canvasDeep,
+          backgroundColor: '#fef3ec',
           borderWidth: wide ? 0 : 0.5,
           borderColor: colors.miniStroke,
           overflow: 'hidden',
@@ -58,14 +58,14 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
           accessibilityLabel="Open now playing"
           onPress={() => router.navigate('/now-playing')}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 }}>
-          <Artwork uri={song.thumbnail} size={sizes.miniThumb - 8} tone="light" />
+          <Artwork uri={song.thumbnail} size={sizes.miniThumb - 8} tone="dark" />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text variant="titleSm" color="onDark" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
+            <Text variant="titleSm" color="ink" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
               {song.title}
             </Text>
             <Text
               variant="caption"
-              color="onDarkSoft"
+              color="ink"
               numberOfLines={1}
               ellipsizeMode="tail"
               style={{ flexShrink: 1 }}>
@@ -76,22 +76,22 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
 
         <IconButton label={`Repeat ${repeat}`} onPress={cycleRepeat}>
           {repeat === 'one' ? (
-            <Repeat1 size={20} color={colors.onDark} />
+            <Repeat1 size={20} color={colors.primary} />
           ) : (
-            <Repeat size={20} color={repeat === 'all' ? colors.onDark : colors.onDarkSoft} />
+            <Repeat size={20} color={repeat === 'all' ? colors.primary : colors.primary} />
           )}
         </IconButton>
         <IconButton label={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'} onPress={togglePlay}>
           {pendingPlay ? (
-            <ActivityIndicator size="small" color={colors.onDark} />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : isPlaying ? (
-            <Pause size={22} color={colors.onDark} fill={colors.onDark} />
+            <Pause size={22} color={colors.primary} fill={colors.primary} />
           ) : (
-            <Play size={22} color={colors.onDark} fill={colors.onDark} />
+            <Play size={22} color={colors.primary} fill={colors.primary} />
           )}
         </IconButton>
         <IconButton label="More options" onPress={() => setMenuOpen(true)}>
-          <EllipsisVertical size={20} color={colors.onDarkSoft} />
+          <EllipsisVertical size={20} color={colors.primary} />
         </IconButton>
       </View>
 

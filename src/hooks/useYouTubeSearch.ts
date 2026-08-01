@@ -1,8 +1,8 @@
 /**
- * useYouTubeSearch — debounced, cancellable music search with full request
+ * useYouTubeSearch — explicit-submit, cancellable music search with full request
  * lifecycle state (idle / loading / success / empty / error).
  *
- * - Debounces the query 300ms.
+ * - Only searches when the user submits the query.
  * - Aborts the in-flight request when the query changes (no race conditions).
  * - Surfaces a typed error kind so the UI can show the right empty state.
  */
@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { searchVideos } from '@/api/youtube';
 import { buildOfflineSearchResults } from '@/data/searchFixtures';
-import { useDebounce } from '@/hooks/useDebounce';
+
 import type { ApiErrorKind, Song } from '@/types';
 import { YouTubeApiError } from '@/types';
 
@@ -19,7 +19,9 @@ export type SearchStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error';
 
 export interface UseYouTubeSearchResult {
   query: string;
+  submittedQuery: string;
   setQuery: (value: string) => void;
+  submitSearch: () => void;
   status: SearchStatus;
   results: Song[];
   errorKind: ApiErrorKind | null;
@@ -33,11 +35,11 @@ export function useYouTubeSearch(): UseYouTubeSearchResult {
   const [errorKind, setErrorKind] = useState<ApiErrorKind | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const debouncedQuery = useDebounce(query, 300);
+  const [submittedQuery, setSubmittedQuery] = useState('');
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const trimmed = debouncedQuery.trim();
+    const trimmed = submittedQuery.trim();
 
     // Cancel any prior request.
     abortRef.current?.abort();
@@ -68,7 +70,7 @@ export function useYouTubeSearch(): UseYouTubeSearchResult {
         setStatus(songs.length === 0 ? 'empty' : 'success');
       } catch (err: unknown) {
         if (!active) return;
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (err instanceof Error && err.name === 'AbortError') return;
         const fallback = buildOfflineSearchResults(trimmed);
         if (fallback.length > 0) {
           setResults(fallback);
@@ -95,7 +97,7 @@ export function useYouTubeSearch(): UseYouTubeSearchResult {
       active = false;
       controller.abort();
     };
-  }, [debouncedQuery]);
+  }, [submittedQuery]);
 
-  return { query, setQuery, status, results, errorKind, errorMessage };
+  return { query, submittedQuery, setQuery, submitSearch: () => setSubmittedQuery(query.trim()), status, results, errorKind, errorMessage };
 }
