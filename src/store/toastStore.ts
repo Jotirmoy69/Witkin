@@ -29,4 +29,5 @@ export const useToastStore = create<ToastState>((set) => ({
 export const toast = {
   error: (message: string) => useToastStore.getState().show(message, 'error'),
   info: (message: string) => useToastStore.getState().show(message, 'info'),
+  dismiss: () => useToastStore.getState().dismiss(),
 };

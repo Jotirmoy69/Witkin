@@ -15,6 +15,10 @@ export interface Song {
   artist: string;
   /** Best-available thumbnail URL. */
   thumbnail: string;
+  /** Direct MP3/stream URL. Required for offline downloads. */
+  audioUrl?: string;
+  /** Local app-document URI once this song has been downloaded. */
+  localUri?: string;
   /** Human-readable duration, e.g. "3:45". Empty string until resolved. */
   duration: string;
   /** Duration in whole seconds, or null when not yet resolved. */

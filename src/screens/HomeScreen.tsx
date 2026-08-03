@@ -1,10 +1,10 @@
 /**
- * HomeScreen — the Witkin landing feed (Figma "Home Page"). A profile avatar,
+ * HomeScreen - the Witkin landing feed (Figma "Home Page"). A profile avatar,
  * two vertically-offset feature cards (a "Time Spent Listening" stat tile + a
  * vinyl feature tile), and a "History" list of recently-played tracks.
  *
- * The vinyl card's ⋮ opens a dialog to paste a YouTube link and play it as audio.
- * All data + actions come from the untouched logic layer (player / studio stores,
+ * The vinyl card's menu opens a dialog to paste a YouTube link and play it as audio.
+ * All data + actions come from the logic layer (player / studio stores,
  * useSongActions, catalog seeds, the persisted listening store).
  */
 
@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import { Clock, EllipsisVertical, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { Screen } from '@/components/layout/Screen';
 import { Artwork } from '@/components/ui/Artwork';
@@ -22,6 +23,7 @@ import { Text } from '@/components/ui/Text';
 import { recentlyPlayed as seedRecent } from '@/data/catalog';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
+import { useDownloadStore } from '@/store/downloadStore';
 import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
@@ -32,6 +34,7 @@ export function HomeScreen() {
   const recents = usePlayerStore((s) => s.recentlyPlayed);
   const profile = useStudioStore((s) => s.profile);
   const totalSeconds = useListeningStore((s) => s.totalSeconds);
+  const downloadProgress = useDownloadStore((s) => s.overallProgress());
 
   const [linkOpen, setLinkOpen] = useState(false);
 
@@ -52,28 +55,17 @@ export function HomeScreen() {
             justifyContent: 'space-between',
             marginBottom: spacing.xl,
           }}>
-          <View
-            accessibilityRole="image"
-            accessibilityLabel={profile.username}
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              backgroundColor: colors.canvasDeep,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
+          <ProfileProgress progress={downloadProgress} label={profile.username}>
             <Text variant="displaySm" color="onDark" style={{ textAlignVertical: 'center' }}>
               {profile.avatarSeed}
             </Text>
-          </View>
+          </ProfileProgress>
 
           <HeaderActionButton label="Open settings" onPress={() => router.navigate('/studio')}>
             <SlidersHorizontal size={22} color={colors.body} />
           </HeaderActionButton>
         </View>
 
-        {/* Feature cards — left (stat) is taller; right card has a fixed width. */}
         <View
           style={{
             flexDirection: 'row',
@@ -99,7 +91,57 @@ export function HomeScreen() {
   );
 }
 
-/** "Time Spent Listening" tile — two stacked figures (minutes / seconds). */
+function ProfileProgress({ progress, label, children }: { progress: number; label: string; children: React.ReactNode }) {
+  const size = 56;
+  const stroke = 4;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const shown = Math.max(0, Math.min(1, progress));
+
+  return (
+    <View
+      accessibilityRole="image"
+      accessibilityLabel={`${label}. Download progress ${Math.round(shown * 100)} percent`}
+      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={colors.hairlineStrong}
+          strokeWidth={stroke}
+          fill="none"
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={colors.accent}
+          strokeWidth={stroke}
+          fill="none"
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={circumference * (1 - shown)}
+          strokeLinecap="round"
+          rotation="-90"
+          originX={size / 2}
+          originY={size / 2}
+        />
+      </Svg>
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 24,
+          backgroundColor: colors.canvasDeep,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
   return (
     <View
@@ -143,7 +185,6 @@ function StatLine({ value, unit }: { value: number; unit: string }) {
   );
 }
 
-/** Vinyl feature tile — large disk, artist label + a ⋮ that opens the dialog. */
 function FeatureCard({ song, onPress, onMenu }: { song: Song; onPress: () => void; onMenu: () => void }) {
   return (
     <View

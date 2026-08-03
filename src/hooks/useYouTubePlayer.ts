@@ -19,7 +19,9 @@ import { usePlayerStore } from '@/store/playerStore';
 import { toast } from '@/store/toastStore';
 
 /** Give an unavailable video time to report its error before restoring controls. */
-const START_TIMEOUT_MS = 10_000;
+const START_TIMEOUT_MS = 30_000;
+/** Show a patient status before assuming a slow start is a failure. */
+const PREPARING_NOTICE_MS = 2_000;
 /** Grace period after user pause — ignore stale 'playing' events. */
 const PAUSE_GUARD_MS = 800;
 
@@ -51,6 +53,8 @@ export function useYouTubePlayer(): UseYouTubePlayer {
 
   /** Fallback timer — force-confirms if 'playing' never fires. */
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Delayed status message for a normal slow start or a YouTube ad. */
+  const preparingNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * Timestamp until which 'playing' events are ignored. Set when the user
    * explicitly pauses, so that a stale in-flight 'playing' event from
@@ -84,6 +88,25 @@ export function useYouTubePlayer(): UseYouTubePlayer {
     clearConfirmTimer();
   }, [currentSong?.id]);
 
+  // YouTube does not expose a separate ad event through this iframe. Treat a
+  // delayed start as normal, tell the listener what is happening, and keep
+  // waiting instead of prematurely marking the song as paused.
+  useEffect(() => {
+    if (!pendingPlay) {
+      if (preparingNoticeTimer.current) clearTimeout(preparingNoticeTimer.current);
+      preparingNoticeTimer.current = null;
+      return;
+    }
+    preparingNoticeTimer.current = setTimeout(() => {
+      if (usePlayerStore.getState().pendingPlay) {
+        toast.info('Preparing music. An ad may be playing — please wait.');
+      }
+    }, PREPARING_NOTICE_MS);
+    return () => {
+      if (preparingNoticeTimer.current) clearTimeout(preparingNoticeTimer.current);
+      preparingNoticeTimer.current = null;
+    };
+  }, [pendingPlay]);
   // Never pretend playback succeeded. If YouTube cannot start, return to the
   // paused state instead of ticking the timeline/listening total silently.
   useEffect(() => {
@@ -178,6 +201,7 @@ export function useYouTubePlayer(): UseYouTubePlayer {
           // Always sync isPlaying=true (per library docs: play prop must
           // stay in sync with the player's internal state).
           if (s.pendingPlay) {
+            toast.dismiss();
             confirmPlay(); // sets isPlaying=true, pendingPlay=false
           } else if (!s.isPlaying) {
             setIsPlaying(true);

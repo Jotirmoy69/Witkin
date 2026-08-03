@@ -1,29 +1,26 @@
 /**
- * PlayerHost — the one and only <YoutubePlayer> instance for the whole app.
- *
- * Mounted once in the tabs layout so audio survives screen changes. It is
- * visually hidden — all UI is driven by playerStore. We deliberately do NOT
- * show YouTube's own chrome.
- *
- * IMPORTANT: The outer container must be fully opaque (opacity >= 0.99) so
- * Android does not throttle the WebView. We hide it by clipping a 200×200
- * player inside a 1×1 container with overflow:hidden, tucked behind all
- * other content via zIndex.
+ * PlayerHost - chooses local Expo Audio playback for downloaded files, otherwise
+ * keeps the hidden YouTube player used by the rest of the app.
  */
 
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { StyleSheet, View } from 'react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import YoutubePlayer from 'react-native-youtube-iframe';
 
 import { useYouTubePlayer } from '@/hooks/useYouTubePlayer';
+import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
+import { toast } from '@/store/toastStore';
+import type { Song } from '@/types';
 
-/** YouTube requires at least a 200×200 viewport. */
+/** YouTube requires at least a 200x200 viewport. */
 const PLAYER_SIZE = 200;
 
-// Android delivers WebView.postMessage events on `document`, while this player
-// package only listens on `window`. This bridge makes play/pause use the same
-// reliable direct channel as timeline seeking.
+function setPlayerVolume(player: { volume: number }, nextVolume: number) {
+  player.volume = nextVolume;
+}
+
 const ANDROID_COMMAND_BRIDGE = `
   (function () {
     document.addEventListener('message', function (event) {
@@ -41,6 +38,97 @@ const ANDROID_COMMAND_BRIDGE = `
 `;
 
 export function PlayerHost() {
+  const currentSong = usePlayerStore((s) => s.currentSong());
+  if (currentSong?.localUri) return <LocalFilePlayerHost song={currentSong} />;
+  return <YouTubePlayerHost />;
+}
+
+function LocalFilePlayerHost({ song }: { song: Song }) {
+  const player = useAudioPlayer(null, { updateInterval: 500 });
+  const status = useAudioPlayerStatus(player);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const pendingPlay = usePlayerStore((s) => s.pendingPlay);
+  const playbackNonce = usePlayerStore((s) => s.playbackNonce);
+  const volume = usePlayerStore((s) => s.volume);
+  const playbackRate = usePlayerStore((s) => s.playbackRate);
+  const seekToken = usePlayerStore((s) => s.seekToken);
+  const seekTarget = usePlayerStore((s) => s.seekTarget);
+  const setPosition = usePlayerStore((s) => s.setPosition);
+  const setDuration = usePlayerStore((s) => s.setDuration);
+  const setBuffering = usePlayerStore((s) => s.setBuffering);
+  const confirmPlay = usePlayerStore((s) => s.confirmPlay);
+  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
+  const handleTrackEnd = usePlayerStore((s) => s.handleTrackEnd);
+  const lastSeekToken = useRef(seekToken);
+  const endedNonce = useRef(0);
+  const errorNonce = useRef(0);
+
+  useEffect(() => {
+    player.replace({ uri: song.localUri, name: song.title });
+    setPlayerVolume(player, volume / 100);
+    player.setPlaybackRate(playbackRate);
+    setPosition(0);
+    setDuration(song.durationSeconds ?? 0);
+    setBuffering(true);
+    if (pendingPlay || isPlaying) player.play();
+  }, [isPlaying, pendingPlay, playbackNonce, playbackRate, player, setBuffering, setDuration, setPosition, song, volume]);
+
+  useEffect(() => {
+    setPlayerVolume(player, volume / 100);
+  }, [player, volume]);
+
+  useEffect(() => {
+    player.setPlaybackRate(playbackRate);
+  }, [player, playbackRate]);
+
+  useEffect(() => {
+    if (pendingPlay || isPlaying) {
+      player.play();
+    } else {
+      player.pause();
+    }
+  }, [isPlaying, pendingPlay, player]);
+
+  useEffect(() => {
+    if (seekToken === lastSeekToken.current) return;
+    lastSeekToken.current = seekToken;
+    void player.seekTo(seekTarget);
+  }, [player, seekTarget, seekToken]);
+
+  useEffect(() => {
+    setPosition(status.currentTime);
+    if (status.duration > 0) setDuration(status.duration);
+    setBuffering(status.isBuffering || (pendingPlay && !status.playing));
+
+    if (status.playing && pendingPlay) {
+      toast.dismiss();
+      confirmPlay();
+    } else if (status.playing && !isPlaying) {
+      setIsPlaying(true);
+    }
+
+    if (status.didJustFinish && endedNonce.current !== playbackNonce) {
+      endedNonce.current = playbackNonce;
+      handleTrackEnd();
+    }
+
+    if (status.error && errorNonce.current !== playbackNonce) {
+      errorNonce.current = playbackNonce;
+      toast.error('This downloaded song could not be played.');
+      handleTrackEnd();
+    }
+  }, [confirmPlay, handleTrackEnd, isPlaying, pendingPlay, playbackNonce, setBuffering, setDuration, setIsPlaying, setPosition, status]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const interval = setInterval(() => useListeningStore.getState().addSeconds(1), 1000);
+    return () => clearInterval(interval);
+  }, [isPlaying]);
+
+  return null;
+}
+
+function YouTubePlayerHost() {
   const { playerRef, videoId, play, onReady, onChangeState, onError } = useYouTubePlayer();
   const volume = usePlayerStore((s) => s.volume);
   const playbackNonce = usePlayerStore((s) => s.playbackNonce);
@@ -48,8 +136,6 @@ export function PlayerHost() {
 
   const handleReady = useCallback(() => {
     onReady();
-    // The wrapper calls this callback immediately before it flips its own
-    // ready flag. Defer our play update so the WebView can receive it.
     setTimeout(() => setReadyNonce(playbackNonce), 0);
   }, [onReady, playbackNonce]);
 
@@ -85,8 +171,6 @@ export function PlayerHost() {
 const styles = StyleSheet.create({
   host: {
     position: 'absolute',
-    // Clip the 200×200 WebView into a 1×1 container — invisible but NOT
-    // throttled by Android because opacity stays at 1.0.
     width: 1,
     height: 1,
     overflow: 'hidden',

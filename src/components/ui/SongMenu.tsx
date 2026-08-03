@@ -1,10 +1,13 @@
 /**
- * SongMenu — context menu (fixed spacing + improved layout)
+ * SongMenu - context menu (fixed spacing + improved layout)
  */
 
 import {
+  CheckCircle2,
+  Download,
   EllipsisVertical,
   ListPlus,
+  LoaderCircle,
   Music2,
   Play,
   Radio,
@@ -19,6 +22,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
+import { useDownloadStore } from '@/store/downloadStore';
 import type { Song } from '@/types';
 
 export interface SongMenuProps {
@@ -36,9 +40,23 @@ interface Row {
 
 export function SongMenu({ song, visible, onClose }: SongMenuProps) {
   const { play, playNext, queue, startRadio } = useSongActions();
+  const downloadSong = useDownloadStore((s) => s.downloadSong);
+  const getSongStatus = useDownloadStore((s) => s.getSongStatus);
   const [addOpen, setAddOpen] = useState(false);
 
   if (!song) return null;
+
+  const downloadStatus = getSongStatus(song);
+  const downloadLabel =
+    downloadStatus === 'downloaded' ? 'Downloaded' : downloadStatus === 'downloading' ? 'Downloading...' : 'Download';
+  const downloadIcon =
+    downloadStatus === 'downloaded' ? (
+      <CheckCircle2 size={20} color={colors.onDark} />
+    ) : downloadStatus === 'downloading' ? (
+      <LoaderCircle size={20} color={colors.onDark} />
+    ) : (
+      <Download size={20} color={colors.onDark} />
+    );
 
   const run = (fn: () => void) => () => {
     fn();
@@ -74,6 +92,14 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
       label: 'Add to Playlist',
       icon: <ListPlus size={20} color={colors.onDark} />,
       onPress: () => setAddOpen(true),
+    },
+    {
+      key: 'download',
+      label: downloadLabel,
+      icon: downloadIcon,
+      onPress: run(() => {
+        if (downloadStatus === 'idle') void downloadSong(song);
+      }),
     },
     {
       key: 'radio',
