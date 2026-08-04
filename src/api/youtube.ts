@@ -173,6 +173,30 @@ export async function fetchVideoMeta(
   }
 }
 
+export async function resolveYouTubeAudioUrl(id: string): Promise<string | null> {
+  const apiKey = typeof process !== "undefined" ? process.env.EXPO_PUBLIC_RAPIDAPI_KEY?.trim() : undefined;
+  const apiHost = typeof process !== "undefined" ? process.env.EXPO_PUBLIC_RAPIDAPI_HOST?.trim() : undefined;
+  if (!apiKey || !apiHost) return null;
+
+  try {
+    const youtubeUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+    const endpoint = `https://${apiHost}/download/mp3?url=${encodeURIComponent(youtubeUrl)}`;
+    const res = await fetch(endpoint, {
+      headers: {
+        "x-rapidapi-key": apiKey,
+        "x-rapidapi-host": apiHost,
+        Accept: "application/json",
+      },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { downloadUrl?: unknown };
+    return typeof data.downloadUrl === "string" && data.downloadUrl.startsWith("http")
+      ? data.downloadUrl
+      : null;
+  } catch {
+    return null;
+  }
+}
 /**
  * Build a playable Song from a pasted YouTube URL / id. Resolves title, artist
  * and duration where possible (oEmbed + videos.list), with safe fallbacks.

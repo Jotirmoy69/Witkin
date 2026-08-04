@@ -39,11 +39,12 @@ const ANDROID_COMMAND_BRIDGE = `
 
 export function PlayerHost() {
   const currentSong = usePlayerStore((s) => s.currentSong());
-  if (currentSong?.localUri) return <LocalFilePlayerHost song={currentSong} />;
+  const nativeSource = currentSong?.localUri ?? currentSong?.audioUrl;
+  if (nativeSource && currentSong) return <NativeAudioPlayerHost song={currentSong} sourceUri={nativeSource} />;
   return <YouTubePlayerHost />;
 }
 
-function LocalFilePlayerHost({ song }: { song: Song }) {
+function NativeAudioPlayerHost({ song, sourceUri }: { song: Song; sourceUri: string }) {
   const player = useAudioPlayer(null, { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -64,14 +65,14 @@ function LocalFilePlayerHost({ song }: { song: Song }) {
   const errorNonce = useRef(0);
 
   useEffect(() => {
-    player.replace({ uri: song.localUri, name: song.title });
+    player.replace({ uri: sourceUri, name: song.title });
     setPlayerVolume(player, volume / 100);
     player.setPlaybackRate(playbackRate);
     setPosition(0);
     setDuration(song.durationSeconds ?? 0);
     setBuffering(true);
     if (pendingPlay || isPlaying) player.play();
-  }, [isPlaying, pendingPlay, playbackNonce, playbackRate, player, setBuffering, setDuration, setPosition, song, volume]);
+  }, [isPlaying, pendingPlay, playbackNonce, playbackRate, player, setBuffering, setDuration, setPosition, song, sourceUri, volume]);
 
   useEffect(() => {
     setPlayerVolume(player, volume / 100);
@@ -114,7 +115,7 @@ function LocalFilePlayerHost({ song }: { song: Song }) {
 
     if (status.error && errorNonce.current !== playbackNonce) {
       errorNonce.current = playbackNonce;
-      toast.error('This downloaded song could not be played.');
+      toast.error('This song could not be played.');
       handleTrackEnd();
     }
   }, [confirmPlay, handleTrackEnd, isPlaying, pendingPlay, playbackNonce, setBuffering, setDuration, setIsPlaying, setPosition, status]);

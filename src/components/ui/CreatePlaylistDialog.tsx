@@ -48,7 +48,7 @@ export function CreatePlaylistDialog({ visible, onClose }: CreatePlaylistDialogP
           fontSize: 15,
         }}
       />
-      <Button label="Create" onPress={handleCreate} fullWidth />
+      <Button label="Create" variant="secondary" onPress={handleCreate} fullWidth />
     </Dialog>
   );
 }

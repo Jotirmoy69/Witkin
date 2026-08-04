@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { useLibraryStore } from '@/store/libraryStore';
 import { toast } from '@/store/toastStore';
+import { resolveYouTubeAudioUrl } from '@/api/youtube';
 import type { Song } from '@/types';
 
 export type DownloadStatus = 'idle' | 'downloading' | 'downloaded' | 'error';
@@ -59,15 +60,21 @@ export const useDownloadStore = create<DownloadState>()(
           return;
         }
         if (get().active[song.id]) return;
-        if (!song.audioUrl) {
-          toast.error('This track has no MP3 source to download yet.');
-          return;
+        let sourceUrl: string | undefined = song.audioUrl;
+        if (!sourceUrl) {
+          toast.info('Resolving MP3 source...');
+          const resolved = await resolveYouTubeAudioUrl(song.id);
+          if (!resolved) {
+            toast.error('No audio source configured. Set EXPO_PUBLIC_RAPIDAPI_KEY.');
+            return;
+          }
+          sourceUrl = resolved;
         }
 
         const destination = new Directory(Paths.document, DOWNLOAD_DIR);
         destination.create({ idempotent: true, intermediates: true });
 
-        const file = new File(destination, safeFileName(song, extensionFromUrl(song.audioUrl)));
+        const file = new File(destination, safeFileName(song, extensionFromUrl(sourceUrl)));
         set((state) => ({
           active: {
             ...state.active,
@@ -76,7 +83,7 @@ export const useDownloadStore = create<DownloadState>()(
         }));
 
         try {
-          const task = File.createDownloadTask(song.audioUrl, file, {
+          const task = File.createDownloadTask(sourceUrl, file, {
             onProgress: ({ bytesWritten, totalBytes }) => {
               set((state) => ({
                 active: {

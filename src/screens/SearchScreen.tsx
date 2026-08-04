@@ -90,7 +90,7 @@ export function SearchScreen() {
               <X size={18} color={colors.body} />
             </IconButton>
           ) : null}
-          <Button label="Search" variant="primary" onPress={runSearch} />
+          <Button label="Search" variant="secondary" onPress={runSearch} />
         </View>
      </View>
 

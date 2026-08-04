@@ -19,7 +19,7 @@ export interface ButtonProps extends Omit<PressableProps, 'children'> {
 }
 
 const VARIANT_BG: Record<Variant, string> = {
-  primary: colors.ink,
+  primary: colors.primaryActive,
   secondary: colors.surfaceStrong,
   ghost: 'transparent',
   outline: 'transparent',
