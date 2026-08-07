@@ -18,7 +18,7 @@
       }
     },
     "production-apk": {
-      "autoIncrement": true
+      "autoIncrement": true 
     }
 
   },
