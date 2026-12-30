@@ -1,0 +1,14 @@
+diff --git a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt b/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
+index 759b0b0..386c110 100644
+--- a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
++++ b/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
+@@ -709,6 +709,9 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+       || player.mediaItemCount == 0
+       || player.playbackState == Player.STATE_ENDED) {
+       pauseAllPlayersAndStopSelf()
++    } else {
++      // Witkin: swiping the app away pauses. The session stays, so it can be resumed.
++      player.pause()
+     }
+   }
+ 
