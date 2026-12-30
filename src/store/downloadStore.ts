@@ -94,7 +94,7 @@ export const useDownloadStore = create<DownloadState>()(
               },
             };
           });
-          toast.info('Saved to downloaded.');
+          toast.info('Downloaded. Find it in Library, under "downloaded".');
         } catch {
           set((state) => {
             const nextActive = { ...state.active };

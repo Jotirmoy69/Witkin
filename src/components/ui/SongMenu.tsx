@@ -41,12 +41,12 @@ interface Row {
 export function SongMenu({ song, visible, onClose }: SongMenuProps) {
   const { play, playNext, queue, startRadio } = useSongActions();
   const downloadSong = useDownloadStore((s) => s.downloadSong);
-  const getSongStatus = useDownloadStore((s) => s.getSongStatus);
+  // Selects the status itself, so the label updates when a download finishes.
+  const downloadStatus = useDownloadStore((s) => (song ? s.getSongStatus(song) : 'idle'));
   const [addOpen, setAddOpen] = useState(false);
 
   if (!song) return null;
 
-  const downloadStatus = getSongStatus(song);
   const downloadLabel =
     downloadStatus === 'downloaded' ? 'Downloaded' : downloadStatus === 'downloading' ? 'Downloading...' : 'Download';
   const downloadIcon =
