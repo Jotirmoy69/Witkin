@@ -10,10 +10,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { searchVideos } from '@/api/youtube';
-import { buildOfflineSearchResults } from '@/data/searchFixtures';
 
 import type { ApiErrorKind, Song } from '@/types';
-import { YouTubeApiError } from '@/types';
 
 export type SearchStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error';
 
@@ -71,21 +69,8 @@ export function useYouTubeSearch(): UseYouTubeSearchResult {
       } catch (err: unknown) {
         if (!active) return;
         if (err instanceof Error && err.name === 'AbortError') return;
-        const fallback = buildOfflineSearchResults(trimmed);
-        if (fallback.length > 0) {
-          setResults(fallback);
-          setStatus('success');
-          setErrorKind(null);
-          setErrorMessage(null);
-          return;
-        }
-        if (err instanceof YouTubeApiError) {
-          setErrorKind(err.kind);
-          setErrorMessage(err.message);
-        } else {
-          setErrorKind('unknown');
-          setErrorMessage('Something went wrong. Please try again.');
-        }
+        setErrorKind('network');
+        setErrorMessage('Search failed. Check your connection and try again.');
         setResults([]);
         setStatus('error');
       }

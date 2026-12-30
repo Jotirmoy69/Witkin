@@ -5,11 +5,12 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { ChevronLeft, Play, Settings2, Sparkles, Trash2, X } from 'lucide-react-native';
 
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
 import { SortableHandle } from '@/components/ui/SortableHandle';
@@ -36,6 +37,7 @@ export function PlaylistScreen() {
   const smartShuffleRecs = useRecommendationStore((s) => s.smartShuffleRecs);
 
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [dragTranslationY, setDragTranslationY] = useState(0);
@@ -77,8 +79,13 @@ export function PlaylistScreen() {
     }
   };
 
-  return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 160 }}>
+  const insertionLineIndex = dropIndex === null || draggingIndex === null || dropIndex === draggingIndex
+    ? -1
+    : dropIndex > draggingIndex
+      ? dropIndex + 1
+      : dropIndex;
+
+  const header = (
       <View style={{ paddingHorizontal: spacing.base }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconButton label="Back" onPress={() => router.back()} style={{ marginLeft: -8 }}>
@@ -96,10 +103,7 @@ export function PlaylistScreen() {
             <HeaderActionButton
               label="Delete playlist"
               size={40}
-              onPress={() => {
-                deletePlaylist(playlist.id);
-                router.navigate('/library');
-              }}
+              onPress={() => setConfirmingDelete(true)}
               style={{ backgroundColor: 'rgba(255,255,255,0.45)' }}>
               <Trash2 size={18} color={colors.body} />
             </HeaderActionButton>
@@ -146,59 +150,81 @@ export function PlaylistScreen() {
           />
         </View>
       </View>
+  );
 
-{playlist.songs.length === 0 ? (
+  // Only the rows on screen are drawn, so long imported playlists open quickly.
+  return (
+    <>
+    <FlatList
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 160 }}
+      data={playlist.songs}
+      extraData={[draggingIndex, dropIndex, dragTranslationY]}
+      keyExtractor={(song) => song.id}
+      keyboardShouldPersistTaps="handled"
+      removeClippedSubviews={false}
+      ListHeaderComponent={header}
+      ListEmptyComponent={
         <EmptyState
           title="This playlist is empty"
           message="Add songs from search, your library, or any song's ⋮ menu."
           actionLabel="Find songs"
           onAction={() => router.navigate('/search')}
         />
-      ) : (
-        <View>
-          {playlist.songs.map((song, index) => {
-            const isDragging = draggingIndex === index;
-            const insertionLineIndex = dropIndex === null || draggingIndex === null || dropIndex === draggingIndex
-              ? -1
-              : dropIndex > draggingIndex
-                ? dropIndex + 1
-                : dropIndex;
-
-            return (
-              <View key={song.id} style={{ zIndex: isDragging ? 2 : 0 }}>
-                {insertionLineIndex === index ? <View style={styles.insertionLine} /> : null}
-                <View
-                  style={{
-                    opacity: isDragging ? 0.72 : 1,
-                    transform: [{ translateY: isDragging ? Math.max(-24, Math.min(24, dragTranslationY)) : 0 }],
-                  }}>
-                  <SongRow
-                    song={song}
-                    context={playlist.songs}
-                    trailing={
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-                        <SortableHandle
-                          label={`Reorder ${song.title}`}
-                          onDragStart={() => startDrag(index)}
-                          onDragMove={(translationY) => moveDrag(index, translationY)}
-                          onDragEnd={endDrag}
-                        />
-                        <IconButton label="Remove from playlist" size={28} onPress={() => removeFromPlaylist(playlist.id, song.id)}>
-                          <X size={18} color={colors.muted} />
-                        </IconButton>
-                      </View>
-                    }
-                  />
-                </View>
-              </View>
-            );
-          })}
-          {dropIndex !== null && draggingIndex !== null && dropIndex !== draggingIndex && dropIndex >= playlist.songs.length - 1 ? (
-            <View style={styles.insertionLine} />
-          ) : null}
-        </View>
-      )}
-    </ScrollView>
+      }
+      renderItem={({ item: song, index }) => {
+        const isDragging = draggingIndex === index;
+        return (
+          <View style={{ zIndex: isDragging ? 2 : 0 }}>
+            {insertionLineIndex === index ? <View style={styles.insertionLine} /> : null}
+            <View
+              style={{
+                opacity: isDragging ? 0.72 : 1,
+                transform: [{ translateY: isDragging ? Math.max(-24, Math.min(24, dragTranslationY)) : 0 }],
+              }}>
+              <SongRow
+                song={song}
+                context={playlist.songs}
+                trailing={
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <SortableHandle
+                      label={`Reorder ${song.title}`}
+                      onDragStart={() => startDrag(index)}
+                      onDragMove={(translationY) => moveDrag(index, translationY)}
+                      onDragEnd={endDrag}
+                    />
+                    <IconButton label="Remove from playlist" size={28} onPress={() => removeFromPlaylist(playlist.id, song.id)}>
+                      <X size={18} color={colors.muted} />
+                    </IconButton>
+                  </View>
+                }
+              />
+            </View>
+          </View>
+        );
+      }}
+      ListFooterComponent={
+        dropIndex !== null && draggingIndex !== null && dropIndex !== draggingIndex && dropIndex >= playlist.songs.length - 1 ? (
+          <View style={styles.insertionLine} />
+        ) : null
+      }
+    />
+    <Dialog visible={confirmingDelete} onClose={() => setConfirmingDelete(false)} title="Delete playlist?">
+      <Text variant="bodySm" color="body">
+        "{playlist.name}" will be removed from your library. This cannot be undone.
+      </Text>
+      <Button
+        fullWidth
+        label="Delete"
+        onPress={() => {
+          setConfirmingDelete(false);
+          deletePlaylist(playlist.id);
+          router.navigate('/library');
+        }}
+      />
+      <Button fullWidth label="Cancel" variant="secondary" onPress={() => setConfirmingDelete(false)} />
+    </Dialog>
+    </>
   );
 }
 

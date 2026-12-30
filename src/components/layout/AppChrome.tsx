@@ -24,7 +24,6 @@ import { PlayerHost } from '@/components/player/PlayerHost';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { sizes, spacing } from '@/design/tokens';
 import { useAutoplay } from '@/hooks/useAutoplay';
-import { useBackgroundAudio } from '@/hooks/useBackgroundAudio';
 import { useResponsive } from '@/hooks/useResponsive';
 
 /** Routes presented as full-screen modals — they hide the visible chrome. */
@@ -37,13 +36,12 @@ export function AppChrome() {
 
   // Queue refill (Autoplay) runs for the whole session, regardless of route.
   useAutoplay();
-  useBackgroundAudio();
 
   const onModal = MODAL_ROUTES.includes(pathname);
 
   return (
     <View style={styles.overlay}>
-      {/* Hidden YouTube player — always mounted so audio survives navigation. */}
+      {/* Audio player — always mounted so playback survives navigation. */}
       <PlayerHost />
       <ToastHost />
 

@@ -20,7 +20,6 @@ import { HeaderActionButton } from '@/components/ui/Button';
 import { PasteYouTubeLinkDialog } from '@/components/ui/PasteYouTubeLinkDialog';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
-import { recentlyPlayed as seedRecent } from '@/data/catalog';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
 import { useDownloadStore } from '@/store/downloadStore';
@@ -38,9 +37,9 @@ export function HomeScreen() {
 
   const [linkOpen, setLinkOpen] = useState(false);
 
-  const recentRow = recents.length > 0 ? recents : seedRecent;
+  const recentRow = recents;
   const visibleRecent = recentRow.slice(0, 5);
-  const heroSong = recentRow[0] ?? seedRecent[0];
+  const heroSong: Song | undefined = recentRow[0];
 
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
@@ -74,12 +73,14 @@ export function HomeScreen() {
             marginBottom: spacing.xl,
           }}>
           <StatCard minutes={minutes} seconds={seconds} />
-          <FeatureCard song={heroSong} onPress={() => play(heroSong, recentRow)} onMenu={() => setLinkOpen(true)} />
+          <FeatureCard song={heroSong} onPress={() => (heroSong ? play(heroSong, recentRow) : setLinkOpen(true))} onMenu={() => setLinkOpen(true)} />
         </View>
 
-        <Text variant="displaySm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
-          History
-        </Text>
+        {visibleRecent.length > 0 ? (
+          <Text variant="displaySm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
+            History
+          </Text>
+        ) : null}
       </View>
 
       {visibleRecent.map((s) => (
@@ -185,7 +186,7 @@ function StatLine({ value, unit }: { value: number; unit: string }) {
   );
 }
 
-function FeatureCard({ song, onPress, onMenu }: { song: Song; onPress: () => void; onMenu: () => void }) {
+function FeatureCard({ song, onPress, onMenu }: { song?: Song; onPress: () => void; onMenu: () => void }) {
   return (
     <View
       style={{
@@ -200,8 +201,8 @@ function FeatureCard({ song, onPress, onMenu }: { song: Song; onPress: () => voi
         justifyContent: 'space-between',
         ...shadows.card,
       }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={song.title} onPress={onPress} style={{ alignItems: 'center' }}>
-        <Artwork uri={song.thumbnail} size={90} />
+      <Pressable accessibilityRole="button" accessibilityLabel={song?.title ?? 'Play from YouTube link'} onPress={onPress} style={{ alignItems: 'center' }}>
+        <Artwork uri={song?.thumbnail ?? ''} size={90} />
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text
@@ -210,7 +211,7 @@ function FeatureCard({ song, onPress, onMenu }: { song: Song; onPress: () => voi
           numberOfLines={1}
           ellipsizeMode="tail"
           style={{ flex: 1, minWidth: 0, paddingRight: spacing.xs, textAlignVertical: 'center' }}>
-          {song.artist}
+          {song?.artist ?? 'Paste link'}
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Play from YouTube link" hitSlop={10} onPress={onMenu}>
           <EllipsisVertical size={28} color={colors.ink} />

@@ -78,7 +78,7 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
           {repeat === 'one' ? (
             <Repeat1 size={20} color={colors.primary} />
           ) : (
-            <Repeat size={20} color={repeat === 'all' ? colors.primary : colors.primary} />
+            <Repeat size={20} color={repeat === 'all' ? colors.primary : colors.muted} />
           )}
         </IconButton>
         <IconButton label={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'} onPress={togglePlay}>

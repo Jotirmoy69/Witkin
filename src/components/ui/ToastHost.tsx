@@ -1,4 +1,4 @@
-import { AlertCircle, X } from 'lucide-react-native';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,7 +16,11 @@ export function ToastHost() {
   return (
     <View style={[styles.wrap, { top: insets.top + spacing.base }]} pointerEvents="box-none">
       <View style={[styles.toast, tone === 'error' && styles.error]} accessibilityRole="alert">
-        <AlertCircle size={18} color={colors.semanticError} />
+        {tone === 'error' ? (
+          <AlertCircle size={18} color={colors.semanticError} />
+        ) : (
+          <CheckCircle2 size={18} color={colors.ink} />
+        )}
         <Text style={styles.message}>{message}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Dismiss message" onPress={dismiss} hitSlop={10}>
           <X size={18} color={colors.body} />

@@ -6,15 +6,15 @@
 
 import { useCallback } from 'react';
 
-import { resolveYouTubeAudioUrl } from '@/api/youtube';
 import { useDownloadStore } from '@/store/downloadStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
+import { toast } from '@/store/toastStore';
 import type { Song } from '@/types';
 
 export function useSongActions() {
   const playSong = usePlayerStore((s) => s.playSong);
-  const playQueue = usePlayerStore((s) => s.playQueue);
+  const appendToQueue = usePlayerStore((s) => s.appendToQueue);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const getLocalSong = useDownloadStore((s) => s.getLocalSong);
   const songRadio = useRecommendationStore((s) => s.songRadio);
@@ -25,31 +25,30 @@ export function useSongActions() {
     [getLocalSong],
   );
 
-  const prepareForNativePlayback = useCallback(
-    async (song: Song): Promise<Song> => {
-      const localSong = localize(song);
-      if (localSong.localUri || localSong.audioUrl) return localSong;
-
-      const audioUrl = await resolveYouTubeAudioUrl(localSong.id);
-      return audioUrl ? { ...localSong, audioUrl } : localSong;
-    },
-    [localize],
-  );
-
   /** Play a song, optionally within a context queue (album, shelf, search). */
   const play = useCallback(
-    async (song: Song, context?: Song[]) => {
-      const playableSong = await prepareForNativePlayback(song);
+    (song: Song, context?: Song[]) => {
+      const playableSong = localize(song);
       const queue = localizeContext(context)?.map((item) =>
         item.id === playableSong.id ? playableSong : item,
       );
       playSong(playableSong, queue);
     },
-    [localizeContext, playSong, prepareForNativePlayback],
+    [localize, localizeContext, playSong],
   );
 
-  const playNext = useCallback((song: Song) => addToQueue(localize(song), true), [addToQueue, localize]);
-  const queue = useCallback((song: Song) => addToQueue(localize(song), false), [addToQueue, localize]);
+  /** Queue a song and say what happened; the queue itself is on another screen. */
+  const enqueue = useCallback(
+    (song: Song, next: boolean) => {
+      const current = usePlayerStore.getState().currentSong();
+      if (current?.id === song.id) return toast.info('This song is already playing.');
+      addToQueue(localize(song), next);
+      if (current) toast.info(next ? 'Playing next.' : 'Added to queue.');
+    },
+    [addToQueue, localize],
+  );
+  const playNext = useCallback((song: Song) => enqueue(song, true), [enqueue]);
+  const queue = useCallback((song: Song) => enqueue(song, false), [enqueue]);
 
   /** Build a radio queue around the seed and start playing it immediately. */
   const startRadio = useCallback(
@@ -58,9 +57,11 @@ export function useSongActions() {
       playSong(localSeed, [localSeed]);
       const recs = await songRadio(seed);
       const localRecs = localizeContext(recs) ?? recs;
-      if (localRecs.length > 0) playQueue([localSeed, ...localRecs], 0);
+      if (recs.length === 0) return toast.error('Could not find similar songs. Try again later.');
+      // Add behind the seed, which is already playing.
+      if (usePlayerStore.getState().currentSong()?.id === seed.id) appendToQueue(localRecs);
     },
-    [localize, localizeContext, playSong, playQueue, songRadio],
+    [localize, localizeContext, playSong, appendToQueue, songRadio],
   );
 
   return { play, playNext, queue, startRadio };

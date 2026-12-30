@@ -4,7 +4,7 @@
  * and web. Uses state (not refs) for width, so handlers always see fresh values.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
@@ -28,16 +28,24 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
   const [width, setWidth] = useState(0);
   const [dragFraction, setDragFraction] = useState<number | null>(null);
 
-  const fractionFromX = (x: number) => Math.max(0, Math.min(1, x / (width || 1)));
+  /** Screen x of the track's left edge, taken when a touch starts. */
+  const left = useRef(0);
+
+  const fractionAt = (pageX: number) => Math.max(0, Math.min(1, (pageX - left.current) / (width || 1)));
 
   // Recreated each render so its closures always capture the current onSeek/width.
   const responder = PanResponder.create({
     onStartShouldSetPanResponder: () => !!onSeek,
     onMoveShouldSetPanResponder: () => !!onSeek,
-    onPanResponderGrant: (e) => setDragFraction(fractionFromX(e.nativeEvent.locationX)),
-    onPanResponderMove: (e) => setDragFraction(fractionFromX(e.nativeEvent.locationX)),
+    // Keep the drag even if a parent scroll view or sheet asks for it.
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (e) => {
+      left.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
+      setDragFraction(fractionAt(e.nativeEvent.pageX));
+    },
+    onPanResponderMove: (e) => setDragFraction(fractionAt(e.nativeEvent.pageX)),
     onPanResponderRelease: (e) => {
-      const f = fractionFromX(e.nativeEvent.locationX);
+      const f = fractionAt(e.nativeEvent.pageX);
       setDragFraction(null);
       onSeek?.(f);
     },
@@ -53,11 +61,12 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
       {...(onSeek ? responder.panHandlers : {})}
       hitSlop={{ top: 12, bottom: 12 }}
       style={{ justifyContent: 'center', height: Math.max(height, showThumb ? 16 : height) }}>
-      <View style={{ height, borderRadius: rounded.pill, backgroundColor: trackColor, overflow: 'hidden' }}>
+      <View pointerEvents="none" style={{ height, borderRadius: rounded.pill, backgroundColor: trackColor, overflow: 'hidden' }}>
         <View style={{ width: `${shown * 100}%`, height: '100%', backgroundColor: color, borderRadius: rounded.pill }} />
       </View>
       {showThumb && thumbLabel ? (
         <View
+          pointerEvents="none"
           style={{
             position: 'absolute',
             left: `${shown * 100}%`,
@@ -78,6 +87,7 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
         </View>
       ) : showThumb ? (
         <View
+          pointerEvents="none"
           style={{
             position: 'absolute',
             left: `${shown * 100}%`,

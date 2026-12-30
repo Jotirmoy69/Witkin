@@ -23,7 +23,6 @@ import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useYouTubeSearch } from '@/hooks/useYouTubeSearch';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
-import { recentlyPlayed as seedRecent } from '@/data/catalog';
 
 function Heading({ children }: { children: string }) {
   return (
@@ -37,7 +36,7 @@ export function SearchScreen() {
   const { query, submittedQuery, setQuery, submitSearch, status, results, errorKind, errorMessage } = useYouTubeSearch();
   const pushHistory = useStudioStore((s) => s.pushSearchHistory);
   const recents = usePlayerStore((s) => s.recentlyPlayed);
-  const recentRow = recents.length > 0 ? recents : seedRecent;
+  const recentRow = recents;
 
   useEffect(() => {
     if ((status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);
@@ -67,7 +66,9 @@ export function SearchScreen() {
             borderRadius: rounded.pill,
             borderWidth: 0.5,
             borderColor: colors.hairlineStrong,
-            paddingHorizontal: spacing.base,
+            paddingLeft: spacing.base,
+            // Matches the gap above and below the button.
+            paddingRight: 5,
             shadowColor: '#000',
             shadowOpacity: 0.05,
             shadowRadius: 12,
@@ -90,7 +91,7 @@ export function SearchScreen() {
               <X size={18} color={colors.body} />
             </IconButton>
           ) : null}
-          <Button label="Search" variant="secondary" onPress={runSearch} />
+          <Button label="Search" variant="secondary" onPress={runSearch} style={{ height: 36, alignSelf: 'center' }} />
         </View>
      </View>
 
