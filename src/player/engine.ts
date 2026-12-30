@@ -135,7 +135,7 @@ function sync() {
   if (!loadedId) return;
   apply(state);
 
-  const inputs = [loadedKey, state.queue, state.autoplayQueue, state.shuffle, state.repeat, state.playNextId];
+  const inputs = [loadedKey, state.queue, state.autoplayQueue, state.shuffle, state.repeat, state.queuedIds];
   if (inputs.some((value, i) => value !== plannedFrom[i])) {
     plannedFrom = inputs;
     void fill();

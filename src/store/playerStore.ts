@@ -81,8 +81,11 @@ interface PlayerState {
   next: () => void;
   previous: () => void;
   addToQueue: (song: Song, playNext?: boolean) => void;
-  /** The song picked with "Play Next"; it wins over shuffle. */
-  playNextId: string | null;
+  /**
+   * Songs the listener queued ("Play Next" / "Add to Queue") and hasn't heard
+   * yet. They sit right after the current song and win over shuffle.
+   */
+  queuedIds: string[];
   /** Songs already queued in the native player, so shuffle keeps to its picks. */
   upNextIds: string[];
   /** The native player moved to this song by itself; follow it without reloading. */
@@ -120,6 +123,17 @@ interface PlayerState {
   handleTrackEnd: () => void;
 }
 
+/** The queued songs still waiting, in the order they sit in the queue. */
+function waiting(queue: Song[], queuedIds: string[], currentIndex: number): Song[] {
+  return queue.filter((song, i) => i !== currentIndex && queuedIds.includes(song.id));
+}
+
+/** A replaced queue keeps what was queued only when it is the same list, ahead of the new song. */
+function stillQueued(state: { queue: Song[]; queuedIds: string[] }, next: Song[], index: number): string[] {
+  const same = next.length === state.queue.length && next.every((song, i) => song.id === state.queue[i].id);
+  return same ? state.queuedIds.filter((id) => next.findIndex((song) => song.id === id) > index) : [];
+}
+
 function pushRecent(list: Song[], song: Song): Song[] {
   const deduped = list.filter((s) => s.id !== song.id);
   return [song, ...deduped].slice(0, MAX_RECENTS);
@@ -155,7 +169,7 @@ function computeNextIndex(
 
 /** The songs that follow the current one, in the order `advance` will play them. */
 export function planUpcoming(state: PlayerState, count: number): Song[] {
-  const { queue, autoplayQueue, currentIndex, shuffle, repeat, playNextId, upNextIds } = state;
+  const { queue, autoplayQueue, currentIndex, shuffle, repeat, queuedIds, upNextIds } = state;
   const current = queue[currentIndex];
   if (!current) return [];
 
@@ -168,8 +182,10 @@ export function planUpcoming(state: PlayerState, count: number): Song[] {
     index = queue.indexOf(song);
   };
 
-  const picked = queue.find((song) => song.id === playNextId);
-  if (picked && !used.has(picked.id)) take(picked);
+  for (const song of waiting(queue, queuedIds, currentIndex)) {
+    if (plan.length >= count) break;
+    take(song);
+  }
 
   while (plan.length < count) {
     if (shuffle) {
@@ -231,7 +247,7 @@ export const usePlayerStore = create<PlayerState>()(
   savedPosition: 0,
   seekToken: 0,
   seekTarget: 0,
-  playNextId: null,
+  queuedIds: [],
   upNextIds: [],
 
   arrive: (songId, playing) =>
@@ -255,7 +271,7 @@ export const usePlayerStore = create<PlayerState>()(
         isPlaying: playing,
         pendingPlay: false,
         isBuffering: false,
-        playNextId: state.playNextId === songId ? null : state.playNextId,
+        queuedIds: state.queuedIds.filter((id) => id !== songId),
         upNextIds: state.upNextIds.filter((id) => id !== songId),
         recentlyPlayed: pushRecent(state.recentlyPlayed, song),
       };
@@ -272,6 +288,7 @@ export const usePlayerStore = create<PlayerState>()(
     set((state) => ({
       queue: nextQueue,
       autoplayQueue: [],
+      queuedIds: stillQueued(state, nextQueue, index),
       currentIndex: index,
       isPlaying: false,
       pendingPlay: true,
@@ -291,6 +308,7 @@ export const usePlayerStore = create<PlayerState>()(
     set((state) => ({
       queue,
       autoplayQueue: [],
+      queuedIds: stillQueued(state, queue, index),
       currentIndex: index,
       isPlaying: false,
       pendingPlay: true,
@@ -331,6 +349,7 @@ export const usePlayerStore = create<PlayerState>()(
     const prevIndex = currentIndex - 1 < 0 ? queue.length - 1 : currentIndex - 1;
     const song = queue[prevIndex];
     set((state) => ({
+      queuedIds: state.queuedIds.filter((id) => id !== song.id),
       currentIndex: prevIndex,
       isPlaying: false,
       pendingPlay: true,
@@ -353,8 +372,16 @@ export const usePlayerStore = create<PlayerState>()(
     // A song that is already queued moves to its new place.
     const nextQueue = queue.filter((item) => item.id !== song.id);
     const current = existingIndex >= 0 && existingIndex < currentIndex ? currentIndex - 1 : currentIndex;
-    nextQueue.splice(playNext ? current + 1 : nextQueue.length, 0, song);
-    set({ queue: nextQueue, currentIndex: current, ...(playNext ? { playNextId: song.id } : {}) });
+    // "Play Next" goes in front; "Add to Queue" goes behind what is already queued.
+    const queuedIds = get().queuedIds.filter((id) => id !== song.id);
+    let at = current + 1;
+    if (!playNext) {
+      nextQueue.forEach((item, i) => {
+        if (i > current && queuedIds.includes(item.id)) at = i + 1;
+      });
+    }
+    nextQueue.splice(at, 0, song);
+    set({ queue: nextQueue, currentIndex: current, queuedIds: [...queuedIds, song.id] });
   },
 
   appendToQueue: (songs) => {
@@ -377,8 +404,8 @@ export const usePlayerStore = create<PlayerState>()(
       if (state.currentIndex < 0) return state;
       const head = state.queue.slice(0, state.currentIndex + 1);
       const seen = new Set(head.map((s) => s.id));
-      // A song picked with "Play Next" stays first.
-      const picked = state.queue.slice(state.currentIndex + 1).filter((s) => s.id === state.playNextId);
+      // Songs the listener queued stay first.
+      const picked = state.queue.slice(state.currentIndex + 1).filter((s) => state.queuedIds.includes(s.id));
       const rest = [...picked, ...songs].filter((s) => !seen.has(s.id) && !!seen.add(s.id));
       return { queue: [...head, ...rest], autoplayQueue: [] };
     });
@@ -413,6 +440,7 @@ export const usePlayerStore = create<PlayerState>()(
     if (index < 0) return;
 
     const nextQueue = queue.filter((song) => song.id !== songId);
+    set((state) => ({ queuedIds: state.queuedIds.filter((id) => id !== songId) }));
     if (nextQueue.length === 0) {
       set({
         queue: [],
@@ -436,6 +464,7 @@ export const usePlayerStore = create<PlayerState>()(
     set((state) => ({
       queue: [],
       autoplayQueue: [],
+      queuedIds: [],
       currentIndex: -1,
       isPlaying: false,
       position: 0,
@@ -490,6 +519,7 @@ export const usePlayerStore = create<PlayerState>()(
     set((state) => ({
       queue: savedQueue,
       autoplayQueue: [],
+      queuedIds: [],
       currentIndex: index,
       isPlaying: false,
       pendingPlay: true,
@@ -541,6 +571,7 @@ export const usePlayerStore = create<PlayerState>()(
       partialize: (state) => ({
         queue: state.queue,
         autoplayQueue: state.autoplayQueue,
+        queuedIds: state.queuedIds,
         currentIndex: state.currentIndex,
         shuffle: state.shuffle,
         repeat: state.repeat,
@@ -597,6 +628,7 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
   const goTo = (index: number, source: Song[]) => {
     const song = source[index];
     set((state) => ({
+      queuedIds: state.queuedIds.filter((id) => id !== song.id),
       currentIndex: index,
       isPlaying: false,
       pendingPlay: true,
@@ -608,10 +640,9 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
     }));
   };
 
-  const picked = queue.findIndex((song) => song.id === get().playNextId);
-  if (picked >= 0 && picked !== currentIndex && !(isAutoAdvance && repeat === 'one')) {
-    set({ playNextId: null });
-    goTo(picked, queue);
+  const [queued] = waiting(queue, get().queuedIds, currentIndex);
+  if (queued && !(isAutoAdvance && repeat === 'one')) {
+    goTo(queue.indexOf(queued), queue);
     return;
   }
 
