@@ -45,7 +45,7 @@ export function CreatePlaylistDialog({ visible, onClose }: CreatePlaylistDialogP
           paddingHorizontal: spacing.sm,
           paddingVertical: spacing.sm,
           fontFamily: fonts.interRegular,
-          fontSize: 15,
+          fontSize: 15, letterSpacing: -0.23,
         }}
       />
       <Button label="Create" variant="secondary" onPress={handleCreate} fullWidth />

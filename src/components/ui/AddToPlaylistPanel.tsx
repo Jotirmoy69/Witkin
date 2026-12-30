@@ -96,7 +96,7 @@ export function AddToPlaylistPanel({ song, onBack, onDone }: AddToPlaylistPanelP
                 paddingHorizontal: spacing.sm,
                 paddingVertical: spacing.sm,
                 fontFamily: fonts.interRegular,
-                fontSize: 15,
+                fontSize: 15, letterSpacing: -0.23,
               }}
             />
             <Button label="Create & add" variant="secondary" onPress={create} fullWidth />

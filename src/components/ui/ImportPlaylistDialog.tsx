@@ -148,7 +148,7 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
               paddingVertical: spacing.sm,
               color: colors.ink,
               fontFamily: fonts.interRegular,
-              fontSize: 15,
+              fontSize: 15, letterSpacing: -0.23,
             }}
           />
           {error ? (

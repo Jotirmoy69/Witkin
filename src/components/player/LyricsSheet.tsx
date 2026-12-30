@@ -68,7 +68,7 @@ function Content({ song }: { song: Song }) {
   } else if (lyrics.lyrics.plain) {
     body = (
       <ScrollView key={song.id} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.base }}>
-        <Text variant="displaySm" selectable style={{ color: colors.onDark, fontSize: 20, lineHeight: 32 }}>
+        <Text variant="displaySm" selectable style={{ color: colors.onDark, fontSize: 20, lineHeight: 32, letterSpacing: -0.45 }}>
           {lyrics.lyrics.plain}
         </Text>
         <Credit from={lyrics.lyrics.from} note="Not time-synced" />

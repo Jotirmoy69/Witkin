@@ -41,7 +41,7 @@ export function EditPlaylistDialog({ visible, initialName, onClose, onSave }: Ed
           paddingHorizontal: spacing.sm,
           paddingVertical: spacing.sm,
           fontFamily: fonts.interRegular,
-          fontSize: 15,
+          fontSize: 15, letterSpacing: -0.23,
         }}
       />
       <Button label="Save name" onPress={handleSave} fullWidth disabled={!name.trim()} />

@@ -1,7 +1,7 @@
 /**
  * Root layout — the app shell.
  *
- *  · Loads Inter (400/500/600) and holds the native splash screen until fonts
+ *  · Loads SF Pro (Text and Display) and holds the native splash screen until fonts
  *    are ready, so no FOUT.
  *  · Wraps everything in GestureHandlerRootView + SafeAreaProvider.
  *  · Declares the navigation Stack: the (tabs) group, plus the Queue and Now
@@ -11,12 +11,7 @@
  *    Stack content is inset by the nav-rail width so nothing hides behind it.
  */
 
-import {
-  SpaceGrotesk_400Regular,
-  SpaceGrotesk_500Medium,
-  SpaceGrotesk_600SemiBold,
-  useFonts,
-} from '@expo-google-fonts/space-grotesk';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -82,9 +77,11 @@ function AppShell() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    SpaceGrotesk_400Regular,
-    SpaceGrotesk_500Medium,
-    SpaceGrotesk_600SemiBold,
+    'SFProText-Regular': require('../../assets/fonts/SF-Pro-Text-Regular.otf'),
+    'SFProText-Medium': require('../../assets/fonts/SF-Pro-Text-Medium.otf'),
+    'SFProText-Semibold': require('../../assets/fonts/SF-Pro-Text-Semibold.otf'),
+    'SFProDisplay-Semibold': require('../../assets/fonts/SF-Pro-Display-Semibold.otf'),
+    'SFProDisplay-Bold': require('../../assets/fonts/SF-Pro-Display-Bold.otf'),
   });
 
   useEffect(() => {

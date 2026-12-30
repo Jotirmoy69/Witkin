@@ -4,7 +4,7 @@
  * Design language (Witkin / Figma): light, minimal, editorial. Off-white canvas,
  * near-black ink, soft light cards, and dark "vinyl" accents (the record disks,
  * the floating bottom bar, the mini-player, and the context menu are charcoal on
- * a bright page). Typeface is Space Grotesk.
+ * a bright page). Typeface is San Francisco.
  *
  * RULE: no raw hex, font name, spacing number, or radius literal lives anywhere
  * else in the app. Every StyleSheet references the objects exported here.
@@ -97,85 +97,38 @@ export type GradientToken =
 /* -------------------------------------------------------------------------- */
 /* Font families                                                              */
 /* -------------------------------------------------------------------------- */
+/* Font families                                                              */
+/* -------------------------------------------------------------------------- */
 
+// San Francisco, split as Apple splits it: the Text cut below 20pt, where it is
+// wider spaced and sturdier, and the Display cut from 20pt up.
 export const fonts = {
-  display: 'SpaceGrotesk_500Medium',
-  // Legacy key names (interRegular/Medium/SemiBold) are kept so existing imports
-  // keep resolving; they now point at Space Grotesk weights.
-  interRegular: 'SpaceGrotesk_400Regular',
-  interMedium: 'SpaceGrotesk_500Medium',
-  interSemiBold: 'SpaceGrotesk_600SemiBold',
+  display: 'SFProDisplay-Semibold',
+  displayBold: 'SFProDisplay-Bold',
+  // Legacy key names (inter*) are kept so existing imports keep resolving.
+  interRegular: 'SFProText-Regular',
+  interMedium: 'SFProText-Medium',
+  interSemiBold: 'SFProText-Semibold',
 } as const;
 
 /* -------------------------------------------------------------------------- */
 /* Typography                                                                 */
 /* -------------------------------------------------------------------------- */
 
+// Sizes and tracking follow Apple's Human Interface Guidelines: tracking is set
+// per size, tight around body text and slightly open on large titles.
 export const typography = {
-  // Page titles (Figma: "Search" / "Library" / player title — Space Grotesk 40).
-  displayLg: {
-    fontFamily: fonts.display,
-    fontSize: 40,
-    lineHeight: 46,
-    letterSpacing: -0.8,
-  },
-  displayMd: {
-    fontFamily: fonts.display,
-    fontSize: 30,
-    lineHeight: 34,
-    letterSpacing: -0.4,
-  },
-  // Section headings (Figma: "History" — Space Grotesk Medium 24).
-  displaySm: {
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
-    letterSpacing: -0.3,
-  },
-  titleMd: {
-    fontFamily: fonts.interMedium,
-    fontSize: 17,
-    lineHeight: 24,
-  },
-  titleSm: {
-    fontFamily: fonts.interMedium,
-    fontSize: 15,
-    lineHeight: 21,
-  },
-  bodyMd: {
-    fontFamily: fonts.interRegular,
-    fontSize: 15,
-    lineHeight: 22,
-    letterSpacing: 0.1,
-  },
-  bodySm: {
-    fontFamily: fonts.interRegular,
-    fontSize: 14,
-    lineHeight: 20,
-    letterSpacing: 0.08,
-  },
-  caption: {
-    fontFamily: fonts.interRegular,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  captionUpper: {
-    fontFamily: fonts.interSemiBold,
-    fontSize: 11,
-    lineHeight: 15,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-  },
-  button: {
-    fontFamily: fonts.interMedium,
-    fontSize: 14,
-    lineHeight: 14,
-  },
-  navLink: {
-    fontFamily: fonts.interMedium,
-    fontSize: 13,
-    lineHeight: 18,
-  },
+  displayLg: { fontFamily: fonts.displayBold, fontSize: 40, lineHeight: 48, letterSpacing: 0.37 },
+  displayMd: { fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 37, letterSpacing: 0.4 },
+  displaySm: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, letterSpacing: 0.07 },
+  titleMd: { fontFamily: fonts.interSemiBold, fontSize: 17, lineHeight: 22, letterSpacing: -0.43 },
+  titleSm: { fontFamily: fonts.interMedium, fontSize: 15, lineHeight: 20, letterSpacing: -0.23 },
+  bodyMd: { fontFamily: fonts.interRegular, fontSize: 15, lineHeight: 20, letterSpacing: -0.23 },
+  bodySm: { fontFamily: fonts.interRegular, fontSize: 13, lineHeight: 18, letterSpacing: -0.08 },
+  caption: { fontFamily: fonts.interRegular, fontSize: 12, lineHeight: 16, letterSpacing: 0 },
+  captionUpper: { fontFamily: fonts.interSemiBold, fontSize: 11, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
+  button: { fontFamily: fonts.interSemiBold, fontSize: 15, lineHeight: 20, letterSpacing: -0.23 },
+  navLink: { fontFamily: fonts.interMedium, fontSize: 13, lineHeight: 18, letterSpacing: -0.08 },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypographyToken = keyof typeof typography;
