@@ -14,7 +14,7 @@ import type { Song } from '@/types';
 
 export function useSongActions() {
   const playSong = usePlayerStore((s) => s.playSong);
-  const playQueue = usePlayerStore((s) => s.playQueue);
+  const appendToQueue = usePlayerStore((s) => s.appendToQueue);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const getLocalSong = useDownloadStore((s) => s.getLocalSong);
   const songRadio = useRecommendationStore((s) => s.songRadio);
@@ -57,9 +57,11 @@ export function useSongActions() {
       playSong(localSeed, [localSeed]);
       const recs = await songRadio(seed);
       const localRecs = localizeContext(recs) ?? recs;
-      if (localRecs.length > 0) playQueue([localSeed, ...localRecs], 0);
+      if (recs.length === 0) return toast.error('Could not find similar songs. Try again later.');
+      // Add behind the seed, which is already playing.
+      if (usePlayerStore.getState().currentSong()?.id === seed.id) appendToQueue(localRecs);
     },
-    [localize, localizeContext, playSong, playQueue, songRadio],
+    [localize, localizeContext, playSong, appendToQueue, songRadio],
   );
 
   return { play, playNext, queue, startRadio };
