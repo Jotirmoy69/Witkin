@@ -67,7 +67,9 @@ export function SearchScreen() {
             borderRadius: rounded.pill,
             borderWidth: 0.5,
             borderColor: colors.hairlineStrong,
-            paddingHorizontal: spacing.base,
+            paddingLeft: spacing.base,
+            // Matches the gap above and below the button.
+            paddingRight: 5,
             shadowColor: '#000',
             shadowOpacity: 0.05,
             shadowRadius: 12,
@@ -90,7 +92,7 @@ export function SearchScreen() {
               <X size={18} color={colors.body} />
             </IconButton>
           ) : null}
-          <Button label="Search" variant="secondary" onPress={runSearch} />
+          <Button label="Search" variant="secondary" onPress={runSearch} style={{ height: 36, alignSelf: 'center' }} />
         </View>
      </View>
 

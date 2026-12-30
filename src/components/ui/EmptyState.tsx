@@ -28,7 +28,7 @@ export function EmptyState({ icon, title, message, actionLabel, onAction }: Empt
         </Text>
       ) : null}
       {actionLabel && onAction ? (
-        <Button label={actionLabel} variant="secondary" onPress={onAction} style={{ marginTop: 8 }} />
+        <Button label={actionLabel} variant="secondary" onPress={onAction} style={{ marginTop: 8, alignSelf: 'center' }} />
       ) : null}
     </View>
   );
