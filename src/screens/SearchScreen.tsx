@@ -23,7 +23,6 @@ import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useYouTubeSearch } from '@/hooks/useYouTubeSearch';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
-import { recentlyPlayed as seedRecent } from '@/data/catalog';
 
 function Heading({ children }: { children: string }) {
   return (
@@ -37,7 +36,7 @@ export function SearchScreen() {
   const { query, submittedQuery, setQuery, submitSearch, status, results, errorKind, errorMessage } = useYouTubeSearch();
   const pushHistory = useStudioStore((s) => s.pushSearchHistory);
   const recents = usePlayerStore((s) => s.recentlyPlayed);
-  const recentRow = recents.length > 0 ? recents : seedRecent;
+  const recentRow = recents;
 
   useEffect(() => {
     if ((status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);

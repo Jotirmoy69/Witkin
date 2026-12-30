@@ -39,7 +39,7 @@ export const useStudioStore = create<StudioState>()(
     (set) => ({
       profile: { username: 'Witkin Listener', avatarSeed: 'WL' },
       settings: { autoplay: true, showPoster: false },
-      searchHistory: ['lofi sunrise', 'late night drive', 'acoustic session'],
+      searchHistory: [],
       likedAlbums: ['album-quiet-hours'],
       followedArtists: ['artist-ludovico-einaudi', 'artist-avicii'],
       albums: seededAlbums,
