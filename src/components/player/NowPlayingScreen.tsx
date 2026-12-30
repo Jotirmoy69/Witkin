@@ -22,19 +22,24 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, EllipsisVertical, Pause, Play, Repeat, Repeat1, SkipForward } from 'lucide-react-native';
+import { ChevronLeft, EllipsisVertical, MicVocal, Pause, Play, Repeat, Repeat1, Share2, SkipForward } from 'lucide-react-native';
 
+import { LyricsSheet } from '@/components/player/LyricsSheet';
 import { OutputDevice } from '@/components/player/OutputDevice';
+import { SleepTimerButton } from '@/components/player/SleepTimer';
 import { Artwork, useShowsPoster } from '@/components/ui/Artwork';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconSwap } from '@/components/ui/IconSwap';
+import { LikeButton } from '@/components/ui/LikeButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
+import { useBrowseLinks } from '@/hooks/useBrowseLinks';
 import { project, rubberband, springs } from '@/design/motion';
 import { useBluetoothName } from '@/hooks/useBluetoothName';
+import { shareSong } from '@/lib/shareSong';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -52,7 +57,9 @@ export function NowPlayingScreen() {
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
   const next = usePlayerStore((s) => s.next);
 
+  const { openArtist } = useBrowseLinks();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   const device = useBluetoothName();
   const rotation = useSharedValue(0);
 
@@ -127,9 +134,20 @@ export function NowPlayingScreen() {
           <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
             <ChevronLeft size={26} color={colors.ink} />
           </PressableScale>
-          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="More options" hitSlop={10} onPress={() => setMenuOpen(true)}>
-            <EllipsisVertical size={24} color={colors.ink} />
-          </PressableScale>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <SleepTimerButton />
+            <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Lyrics" hitSlop={8} onPress={() => setLyricsOpen(true)}>
+              <MicVocal size={23} color={colors.ink} />
+            </PressableScale>
+            {song.source === 'local' ? null : (
+              <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Share" hitSlop={8} onPress={() => void shareSong(song)}>
+                <Share2 size={22} color={colors.ink} />
+              </PressableScale>
+            )}
+            <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="More options" hitSlop={10} onPress={() => setMenuOpen(true)}>
+              <EllipsisVertical size={24} color={colors.ink} />
+            </PressableScale>
+          </View>
         </View>
 
         {/* Artwork — large vinyl, vertically centred in the upper area */}
@@ -144,15 +162,25 @@ export function NowPlayingScreen() {
           </Animated.View>
         </View>
 
-        {/* Title + artist (left-aligned) */}
-        <Animated.View key={`title-${song.id}`} entering={FadeIn.duration(300)} style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
-          <Text variant="displayLg" numberOfLines={1}>
-            {song.title}
-          </Text>
-          <Text variant="titleMd" color="muted" numberOfLines={1} style={{ fontSize: 18, marginTop: 2 }}>
-            {song.artist}
-          </Text>
-        </Animated.View>
+        {/* Title + artist (left-aligned), with the heart beside them */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
+          <Animated.View key={`title-${song.id}`} entering={FadeIn.duration(300)} style={{ flex: 1, minWidth: 0 }}>
+            <Text variant="displayLg" numberOfLines={1}>
+              {song.title}
+            </Text>
+            <PressableScale
+              accessibilityRole="link"
+              accessibilityLabel={`Go to ${song.artist}`}
+              hitSlop={8}
+              onPress={() => openArtist(song)}
+              style={{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: 2 }}>
+              <Text variant="titleMd" color="muted" numberOfLines={1} style={{ fontSize: 18 }}>
+                {song.artist}
+              </Text>
+            </PressableScale>
+          </Animated.View>
+          <LikeButton song={song} size={28} />
+        </View>
 
         {/* Progress */}
         <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
@@ -229,6 +257,7 @@ export function NowPlayingScreen() {
         </View>
 
         <SongMenu song={song} visible={menuOpen} onClose={() => setMenuOpen(false)} />
+        <LyricsSheet song={song} visible={lyricsOpen} onClose={() => setLyricsOpen(false)} />
       </Animated.View>
     </GestureDetector>
   );

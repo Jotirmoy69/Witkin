@@ -1,6 +1,6 @@
 /**
- * StudioScreen — settings: your name, covers or vinyl, playback speed, Autoplay
- * and playlist import.
+ * StudioScreen — settings: your name, covers or vinyl, playback speed, Autoplay,
+ * audio quality and playlist import.
  */
 
 import { router } from 'expo-router';
@@ -12,7 +12,9 @@ import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { EqualizerSettings } from '@/components/ui/EqualizerSettings';
 import { ImportPlaylistDialog } from '@/components/ui/ImportPlaylistDialog';
+import { QualitySettings } from '@/components/ui/QualitySettings';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SettingRow } from '@/components/ui/SettingRow';
 import { Text } from '@/components/ui/Text';
@@ -130,6 +132,10 @@ export function StudioScreen() {
         <Button label="Save profile" variant="secondary" onPress={() => updateProfile(username)} style={{ marginVertical: spacing.sm }} />
       </Section>
 
+      <Section title="Listening">
+        <ImportRow label="Listening stats" description="Your time, top songs and top artists" onPress={() => router.navigate('/stats')} />
+      </Section>
+
       <Section title="Appearance">
         <SettingRow label="Toggle Poster" description="Show song covers instead of the vinyl disc" value={showPoster} onValueChange={togglePoster} />
       </Section>
@@ -148,7 +154,12 @@ export function StudioScreen() {
             <Chip key={r} label={`${r}×`} active={playbackRate === r} onPress={() => setPlaybackRate(r)} />
           ))}
         </ChipRow>
+        <EqualizerSettings />
         <SettingRow label="Autoplay" description="Keep playing recommendations when the queue ends" value={autoplay} onValueChange={toggleAutoplay} />
+      </Section>
+
+      <Section title="Audio quality">
+        <QualitySettings />
       </Section>
 
       {Platform.OS === 'android' ? (

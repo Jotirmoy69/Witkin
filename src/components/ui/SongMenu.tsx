@@ -4,26 +4,35 @@
 
 import {
   CheckCircle2,
+  Disc3,
   Download,
   EllipsisVertical,
   ListPlus,
   LoaderCircle,
+  Moon,
   Music2,
   Play,
   Radio,
+  Share2,
   SkipForward,
+  UserRound,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { SleepTimerPanel, sleepTimerAvailable, useSleepLabel } from '@/components/player/SleepTimer';
 import { Squircle } from '@/components/ui/Squircle';
 import { AddToPlaylistPanel } from '@/components/ui/AddToPlaylistPanel';
+import { HeartPop } from '@/components/ui/HeartPop';
 import { Artwork } from '@/components/ui/Artwork';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
+import { useBrowseLinks } from '@/hooks/useBrowseLinks';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
+import { shareSong } from '@/lib/shareSong';
 import { useDownloadStore } from '@/store/downloadStore';
+import { useLikesStore } from '@/store/likesStore';
 import type { Song } from '@/types';
 
 export interface SongMenuProps {
@@ -44,7 +53,12 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
   const downloadSong = useDownloadStore((s) => s.downloadSong);
   // Selects the status itself, so the label updates when a download finishes.
   const downloadStatus = useDownloadStore((s) => (song ? s.getSongStatus(song) : 'idle'));
+  const { openArtist, openAlbum } = useBrowseLinks();
   const [addOpen, setAddOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const sleepLabel = useSleepLabel(visible);
+  const liked = useLikesStore((s) => s.songs.some((item) => item.id === song?.id));
+  const toggleLike = useLikesStore((s) => s.toggleSong);
 
   if (!song) return null;
 
@@ -66,6 +80,7 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
 
   const closeAll = () => {
     setAddOpen(false);
+    setSleepOpen(false);
     onClose();
   };
 
@@ -89,10 +104,29 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
       onPress: run(() => queue(song)),
     },
     {
+      // Stays open, so the heart can be seen to fill.
+      key: 'like',
+      label: liked ? 'Remove from Liked' : 'Like',
+      icon: <HeartPop key={song.id} liked={liked} size={20} color={colors.onDark} />,
+      onPress: () => toggleLike(song),
+    },
+    {
       key: 'playlist',
       label: 'Add to Playlist',
       icon: <ListPlus size={20} color={colors.onDark} />,
       onPress: () => setAddOpen(true),
+    },
+    {
+      key: 'artist',
+      label: 'Go to Artist',
+      icon: <UserRound size={20} color={colors.onDark} />,
+      onPress: run(() => openArtist(song)),
+    },
+    {
+      key: 'album',
+      label: 'Go to Album',
+      icon: <Disc3 size={20} color={colors.onDark} />,
+      onPress: run(() => openAlbum(song)),
     },
     {
       key: 'download',
@@ -108,18 +142,41 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
       icon: <Radio size={20} color={colors.onDark} />,
       onPress: run(() => void startRadio(song)),
     },
+    {
+      // Closes afterwards: iOS would drop the share sheet if this one closed under it.
+      key: 'share',
+      label: 'Share',
+      icon: <Share2 size={20} color={colors.onDark} />,
+      onPress: () => void shareSong(song).then(onClose),
+    },
   ];
+
+  if (sleepTimerAvailable) {
+    rows.push({
+      key: 'sleep',
+      label: sleepLabel ? `Sleep Timer · ${sleepLabel}` : 'Sleep Timer',
+      icon: <Moon size={20} color={colors.onDark} />,
+      onPress: () => setSleepOpen(true),
+    });
+  }
+
+  // A file already on the phone has no page, link or radio, and nothing to download.
+  const shown =
+    song.source === 'local' ? rows.filter((r) => !['artist', 'album', 'download', 'radio', 'share'].includes(r.key)) : rows;
 
   return (
     <Sheet
       visible={visible}
       onClose={() => {
         setAddOpen(false);
+        setSleepOpen(false);
         onClose();
       }}
       tone="dark"
     >
-      {addOpen ? (
+      {sleepOpen ? (
+        <SleepTimerPanel onBack={() => setSleepOpen(false)} onDone={closeAll} />
+      ) : addOpen ? (
         <AddToPlaylistPanel song={song} onBack={() => setAddOpen(false)} onDone={closeAll} />
       ) : (
         <>
@@ -162,7 +219,7 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: spacing.lg }}
           >
-            {rows.map((r) => (
+            {shown.map((r) => (
               <Pressable
                 key={r.key}
                 accessibilityRole="button"

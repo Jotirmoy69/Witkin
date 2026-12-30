@@ -5,20 +5,23 @@
 
  */
 
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Play, Plus } from 'lucide-react-native';
+import { Heart, Play, Plus } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Artwork } from '@/components/ui/Artwork';
 import { IconButton } from '@/components/ui/Button';
 import { CreatePlaylistDialog } from '@/components/ui/CreatePlaylistDialog';
+import { OnPhoneRow } from '@/components/ui/OnPhoneRow';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
+import { useSongActions } from '@/hooks/useSongActions';
 import { useLibraryStore } from '@/store/libraryStore';
+import { useLikesStore } from '@/store/likesStore';
 import { usePlayerStore } from '@/store/playerStore';
 
 interface CardModel {
@@ -26,6 +29,7 @@ interface CardModel {
   name: string;
   onOpen: () => void;
   onPlay: () => void;
+  art?: React.ReactNode;
 }
 
 export function LibraryScreen() {
@@ -34,18 +38,30 @@ export function LibraryScreen() {
 
   const playlists = useLibraryStore((s) => s.playlists);
   const playQueue = usePlayerStore((s) => s.playQueue);
+  const likedSongs = useLikesStore((s) => s.songs);
+  const { play } = useSongActions();
 
   const cols = isWide ? 3 : 2;
   const horizontalPad = spacing.base * 2;
   const gap = spacing.base;
   const contentWidth = Math.min(width, isWide ? 1100 : width) - horizontalPad;
   const cardWidth = (contentWidth - gap * (cols - 1)) / cols;
-  const cards: CardModel[] = playlists.map((pl) => ({
-    key: pl.id,
-    name: pl.name,
-    onOpen: () => router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } }),
-    onPlay: () => pl.songs.length > 0 && playQueue(pl.songs, 0),
-  }));
+  const liked: CardModel = {
+    key: 'liked',
+    name: 'Liked',
+    onOpen: () => router.navigate('/liked' as Href),
+    onPlay: () => likedSongs.length > 0 && play(likedSongs[0], likedSongs),
+    art: <Heart size={cardWidth * 0.36} color={colors.ink} fill={colors.ink} />,
+  };
+  const cards: CardModel[] = [
+    liked,
+    ...playlists.map((pl) => ({
+      key: pl.id,
+      name: pl.name,
+      onOpen: () => router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } }),
+      onPlay: () => pl.songs.length > 0 && playQueue(pl.songs, 0),
+    })),
+  ];
 
   return (
     <Screen scroll={false} padded={false}>
@@ -61,9 +77,10 @@ export function LibraryScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.base, paddingBottom: 160 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
           {cards.map((c) => (
-            <LibraryCard key={c.key} width={cardWidth} name={c.name} onOpen={c.onOpen} onPlay={c.onPlay} />
+            <LibraryCard key={c.key} width={cardWidth} name={c.name} onOpen={c.onOpen} onPlay={c.onPlay} art={c.art} />
           ))}
         </View>
+        <OnPhoneRow />
       </ScrollView>
 
       <CreatePlaylistDialog visible={createOpen} onClose={() => setCreateOpen(false)} />
@@ -71,7 +88,7 @@ export function LibraryScreen() {
   );
 }
 
-function LibraryCard({ width, name, onOpen, onPlay }: { width: number; name: string; onOpen: () => void; onPlay: () => void }) {
+function LibraryCard({ width, name, onOpen, onPlay, art }: { width: number; name: string; onOpen: () => void; onPlay: () => void; art?: React.ReactNode }) {
   const diskSize = width * 0.6;
   return (
     <View style={{ width }}>
@@ -90,7 +107,7 @@ function LibraryCard({ width, name, onOpen, onPlay }: { width: number; name: str
             ...shadows.card,
           }}>
           <View style={{ alignItems: 'center', paddingVertical: spacing.xs }}>
-            <Artwork size={diskSize} />
+            {art ? <View style={{ height: diskSize, justifyContent: 'center' }}>{art}</View> : <Artwork size={diskSize} />}
           </View>
           <View style={{ paddingRight: 36, marginTop: spacing.sm }}>
             <Text variant="titleSm" color="ink" numberOfLines={1}>

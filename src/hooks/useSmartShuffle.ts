@@ -4,6 +4,7 @@
  */
 
 import { interleaveSmartShuffle } from '@/lib/recommendations';
+import { shuffled } from '@/lib/utils';
 import { useDownloadStore } from '@/store/downloadStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
@@ -12,15 +13,6 @@ import type { Song } from '@/types';
 
 /** Only the newest search may change the queue. */
 let request = 0;
-
-function shuffled<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 const upcoming = () => {
   const { queue, currentIndex } = usePlayerStore.getState();

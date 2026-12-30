@@ -3,9 +3,11 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { loadLyrics } from '@/hooks/useLyrics';
 import { useLibraryStore } from '@/store/libraryStore';
+import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
-import { cacheAudio, resolvePlayableUri } from '@/lib/audioCache';
+import { cacheAudio, streamUrl } from '@/lib/audioCache';
 import { addToPhoneLibrary } from '@/lib/phoneLibrary';
 import type { Song } from '@/types';
 
@@ -54,10 +56,11 @@ async function saveDownload(song: Song): Promise<File> {
   directory.create({ idempotent: true, intermediates: true });
   const file = new File(directory, safeFileName(song, 'm4a'));
   if (file.exists) return file;
+  const quality = useStudioStore.getState().settings.downloadQuality;
   if (song.source === 'jiosaavn') {
-    return File.downloadFileAsync(await resolvePlayableUri(song), file);
+    return File.downloadFileAsync(song.localUri ?? (await streamUrl(song, quality)), file);
   }
-  await new File(await cacheAudio(song)).copy(file);
+  await new File(song.localUri ?? (await cacheAudio(song, quality))).copy(file);
   return file;
 }
 
@@ -68,6 +71,10 @@ export const useDownloadStore = create<DownloadState>()(
       active: {},
 
       downloadSong: async (song) => {
+        if (song.source === 'local') {
+          toast.info('This song is already on your phone.');
+          return;
+        }
         if (get().records[song.id]) {
           toast.info('Already downloaded.');
           return;
@@ -83,6 +90,8 @@ export const useDownloadStore = create<DownloadState>()(
           const inPhoneLibrary = await addToPhoneLibrary(song, output);
           const localSong: Song = { ...song, localUri: output.uri };
           useLibraryStore.getState().addToDownloaded(localSong);
+          // Kept for offline; a song without lyrics is still a good download.
+          void loadLyrics(song).catch(() => {});
 
           set((state) => {
             const nextActive = { ...state.active };

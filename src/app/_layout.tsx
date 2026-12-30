@@ -26,6 +26,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
+// Applies the saved equalizer from launch, before Studio is ever opened.
+import '@/store/equalizerStore';
 import { AppChrome } from '@/components/layout/AppChrome';
 import { colors, sizes } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';

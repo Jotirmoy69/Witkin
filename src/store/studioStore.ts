@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { albums as seededAlbums, artists as seededArtists, type Album, type Artist } from '@/data/musicLibrary';
+import type { Quality } from '@/sources/types';
 
 export interface StudioProfile {
   username: string;
@@ -14,6 +15,9 @@ export interface StudioSettings {
   autoplay: boolean;
   /** Show song covers where the vinyl disc would be. */
   showPoster: boolean;
+  /** Audio quality for playback, and for saved downloads. */
+  streamQuality: Quality;
+  downloadQuality: Quality;
 }
 
 interface StudioState {
@@ -21,27 +25,25 @@ interface StudioState {
   settings: StudioSettings;
   searchHistory: string[];
   likedAlbums: string[];
-  followedArtists: string[];
   albums: Album[];
   artists: Artist[];
 
   updateProfile: (username: string) => void;
   toggleAutoplay: () => void;
   togglePoster: () => void;
+  setQuality: (key: 'streamQuality' | 'downloadQuality', quality: Quality) => void;
   pushSearchHistory: (term: string) => void;
   clearSearchHistory: () => void;
   toggleAlbumLike: (albumId: string) => void;
-  toggleArtistFollow: (artistId: string) => void;
 }
 
 export const useStudioStore = create<StudioState>()(
   persist(
     (set) => ({
       profile: { username: 'Witkin Listener', avatarSeed: 'WL' },
-      settings: { autoplay: true, showPoster: false },
+      settings: { autoplay: true, showPoster: false, streamQuality: 'high', downloadQuality: 'high' },
       searchHistory: [],
       likedAlbums: ['album-quiet-hours'],
-      followedArtists: ['artist-ludovico-einaudi', 'artist-avicii'],
       albums: seededAlbums,
       artists: seededArtists,
 
@@ -56,6 +58,8 @@ export const useStudioStore = create<StudioState>()(
       toggleAutoplay: () => set((state) => ({ settings: { ...state.settings, autoplay: !state.settings.autoplay } })),
 
       togglePoster: () => set((state) => ({ settings: { ...state.settings, showPoster: !state.settings.showPoster } })),
+
+      setQuality: (key, quality) => set((state) => ({ settings: { ...state.settings, [key]: quality } })),
 
       pushSearchHistory: (term) =>
         set((state) => {
@@ -73,13 +77,6 @@ export const useStudioStore = create<StudioState>()(
             ? state.likedAlbums.filter((id) => id !== albumId)
             : [albumId, ...state.likedAlbums],
         })),
-
-      toggleArtistFollow: (artistId) =>
-        set((state) => ({
-          followedArtists: state.followedArtists.includes(artistId)
-            ? state.followedArtists.filter((id) => id !== artistId)
-            : [artistId, ...state.followedArtists],
-        })),
     }),
     {
       name: 'witkin-studio',
@@ -93,6 +90,8 @@ export const useStudioStore = create<StudioState>()(
           settings: {
             autoplay: saved?.settings?.autoplay ?? current.settings.autoplay,
             showPoster: saved?.settings?.showPoster ?? current.settings.showPoster,
+            streamQuality: saved?.settings?.streamQuality ?? current.settings.streamQuality,
+            downloadQuality: saved?.settings?.downloadQuality ?? current.settings.downloadQuality,
           },
           profile: {
             username: saved?.profile?.username ?? current.profile.username,

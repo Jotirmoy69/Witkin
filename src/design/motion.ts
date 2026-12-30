@@ -15,6 +15,8 @@ export const springs = {
   smooth: { duration: 350, dampingRatio: 1 },
   /** Sheets and dragged surfaces settling back. */
   sheet: { duration: 350, dampingRatio: 0.86 },
+  /** A heart filling: the one tap that is allowed to bounce. */
+  pop: { duration: 450, dampingRatio: 0.45 },
 } as const;
 
 export const timings = {

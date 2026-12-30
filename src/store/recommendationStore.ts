@@ -22,6 +22,7 @@ import {
   type TasteSignals,
 } from '@/lib/recommendations';
 import { usePlayerStore } from '@/store/playerStore';
+import { useLikesStore } from '@/store/likesStore';
 import { useStudioStore } from '@/store/studioStore';
 import type { Shelf, Song, TasteProfile } from '@/types';
 
@@ -58,17 +59,11 @@ interface RecommendationState {
 
 function gatherSignals(): TasteSignals {
   const player = usePlayerStore.getState();
-  const studio = useStudioStore.getState();
-
-  // Map followed artist *ids* to display names via the studio catalog.
-  const followedNames = studio.followedArtists
-    .map((id) => studio.artists.find((a) => a.id === id)?.name)
-    .filter((n): n is string => Boolean(n));
 
   return {
     recentlyPlayed: player.recentlyPlayed,
     queue: player.queue,
-    followedArtists: followedNames,
+    followedArtists: useLikesStore.getState().artists.map((a) => a.name),
   };
 }
 
@@ -138,6 +133,8 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
     const { settings } = useStudioStore.getState();
     const player = usePlayerStore.getState();
     if (!settings.autoplay) return;
+    // Playing the phone's own files stays offline and on those files.
+    if (seed.source === 'local') return;
     if (player.repeat === 'all') return; // looping queue never starves
     if (seed.id === lastAutoplaySeed) return;
 
@@ -154,7 +151,7 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
 
   smartShuffleRecs: async (base, count = Math.min(15, Math.max(3, Math.floor(base.length / 3)))) => {
     // Songs by a few of the playlist's artists, picked at random so each run differs.
-    const artists = [...new Set(base.map((s) => s.artist.split(/,|&/)[0].trim()).filter(Boolean))]
+    const artists = [...new Set(base.filter((s) => s.source !== 'local').map((s) => s.artist.split(/,|&/)[0].trim()).filter(Boolean))]
       .map((name) => ({ name, order: Math.random() }))
       .sort((a, b) => a.order - b.order)
       .slice(0, 3);

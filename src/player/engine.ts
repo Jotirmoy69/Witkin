@@ -11,6 +11,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import { resolvePlayableUri } from '@/lib/audioCache';
 import { planUpcoming, usePlayerStore } from '@/store/playerStore';
+import { startSleepTimer } from '@/store/sleepStore';
 import { toast } from '@/store/toastStore';
 import type { Song } from '@/types';
 
@@ -44,7 +45,7 @@ const toItem = (song: Song, url: string): MediaItem => ({
   url,
   title: song.title,
   artist: song.artist,
-  artworkUrl: song.thumbnail,
+  artworkUrl: song.thumbnail || undefined,
   duration: song.durationSeconds ?? undefined,
 });
 
@@ -95,6 +96,8 @@ export function startPlayerEngine() {
     store().next();
     return loading;
   });
+  // After the listeners above, so that a timer's stop comes last.
+  startSleepTimer();
 
   if (Platform.OS === 'android' && Platform.Version >= 33) {
     void PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);

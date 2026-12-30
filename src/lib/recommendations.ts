@@ -61,10 +61,11 @@ export function buildTasteProfile(signals: TasteSignals): TasteProfile {
     if (!artistDisplay.has(key)) artistDisplay.set(key, s.artist);
     for (const tok of genreTokens(s.title)) bump(keyword, tok, weight);
   };
-  signals.recentlyPlayed.forEach((s, i) =>
+  // Files on the phone are named from their file names; they say nothing about taste.
+  signals.recentlyPlayed.filter((s) => s.source !== 'local').forEach((s, i) =>
     addSong(s, W_RECENT_BASE * Math.pow(W_RECENT_DECAY, i)),
   );
-  signals.queue.forEach((s) => addSong(s, W_QUEUE));
+  signals.queue.filter((s) => s.source !== 'local').forEach((s) => addSong(s, W_QUEUE));
   signals.followedArtists.forEach((name) => {
     const key = normalizeArtist(name);
     bump(artist, key, W_FOLLOWED);
