@@ -10,6 +10,8 @@
 /** A playable track. `id` is the YouTube video id. */
 export interface Song {
   id: string;
+  /** Where the audio comes from; missing means YouTube. */
+  source?: 'youtube' | 'jiosaavn';
   title: string;
   /** Channel title / artist name. */
   artist: string;

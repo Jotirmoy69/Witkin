@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { useLibraryStore } from '@/store/libraryStore';
 import { toast } from '@/store/toastStore';
-import { resolveYouTubeAudioUrl } from '@/api/youtube';
+import { cacheAudio, resolvePlayableUri } from '@/lib/audioCache';
 import type { Song } from '@/types';
 
 export type DownloadStatus = 'idle' | 'downloading' | 'downloaded' | 'error';
@@ -34,11 +34,6 @@ interface DownloadState {
 
 const DOWNLOAD_DIR = 'downloads';
 
-function extensionFromUrl(url: string): string {
-  const clean = url.split('?')[0]?.toLowerCase() ?? '';
-  return clean.endsWith('.m4a') ? 'm4a' : 'mp3';
-}
-
 function safeFileName(song: Song, extension: string): string {
   const base = `${song.artist}-${song.title}-${song.id}`
     .toLowerCase()
@@ -46,6 +41,19 @@ function safeFileName(song: Song, extension: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 90);
   return `${base || song.id}.${extension}`;
+}
+
+/** Copies a song's audio into the documents folder, where it is kept. */
+async function saveDownload(song: Song): Promise<File> {
+  const directory = new Directory(Paths.document, DOWNLOAD_DIR);
+  directory.create({ idempotent: true, intermediates: true });
+  const file = new File(directory, safeFileName(song, 'm4a'));
+  if (file.exists) return file;
+  if (song.source === 'jiosaavn') {
+    return File.downloadFileAsync(await resolvePlayableUri(song), file);
+  }
+  await new File(await cacheAudio(song)).copy(file);
+  return file;
 }
 
 export const useDownloadStore = create<DownloadState>()(
@@ -60,42 +68,13 @@ export const useDownloadStore = create<DownloadState>()(
           return;
         }
         if (get().active[song.id]) return;
-        let sourceUrl: string | undefined = song.audioUrl;
-        if (!sourceUrl) {
-          toast.info('Resolving MP3 source...');
-          const resolved = await resolveYouTubeAudioUrl(song.id);
-          if (!resolved) {
-            toast.error('No audio source configured. Set EXPO_PUBLIC_RAPIDAPI_KEY.');
-            return;
-          }
-          sourceUrl = resolved;
-        }
-
-        const destination = new Directory(Paths.document, DOWNLOAD_DIR);
-        destination.create({ idempotent: true, intermediates: true });
-
-        const file = new File(destination, safeFileName(song, extensionFromUrl(sourceUrl)));
+        toast.info('Downloading...');
         set((state) => ({
-          active: {
-            ...state.active,
-            [song.id]: { songId: song.id, bytesWritten: 0, totalBytes: 0 },
-          },
+          active: { ...state.active, [song.id]: { songId: song.id, bytesWritten: 0, totalBytes: 0 } },
         }));
 
         try {
-          const task = File.createDownloadTask(sourceUrl, file, {
-            onProgress: ({ bytesWritten, totalBytes }) => {
-              set((state) => ({
-                active: {
-                  ...state.active,
-                  [song.id]: { songId: song.id, bytesWritten, totalBytes: Math.max(0, totalBytes) },
-                },
-              }));
-            },
-          });
-
-          const output = await task.downloadAsync();
-          if (!output) throw new Error('Download was canceled.');
+          const output = await saveDownload(song);
           const localSong: Song = { ...song, localUri: output.uri };
           useLibraryStore.getState().addToDownloaded(localSong);
 

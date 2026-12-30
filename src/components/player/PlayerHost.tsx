@@ -1,124 +1,148 @@
 /**
- * PlayerHost - chooses local Expo Audio playback for downloaded files, otherwise
- * keeps the hidden YouTube player used by the rest of the app.
+ * PlayerHost - one Expo Audio player that stays mounted for the whole session,
+ * so the lock-screen controls survive track changes. It loads each song's audio
+ * (downloaded file, JioSaavn link, or cached YouTube audio) and mirrors the
+ * player store.
  */
 
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { StyleSheet, View } from 'react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import YoutubePlayer from 'react-native-youtube-iframe';
+import { requestNotificationPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
-import { useYouTubePlayer } from '@/hooks/useYouTubePlayer';
+import { prefetchAudio, resolvePlayableUri } from '@/lib/audioCache';
 import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { toast } from '@/store/toastStore';
-import type { Song } from '@/types';
-
-/** YouTube requires at least a 200x200 viewport. */
-const PLAYER_SIZE = 200;
 
 function setPlayerVolume(player: { volume: number }, nextVolume: number) {
   player.volume = nextVolume;
 }
 
-const ANDROID_COMMAND_BRIDGE = `
-  (function () {
-    document.addEventListener('message', function (event) {
-      try {
-        var command = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-        if (!command || typeof player === 'undefined' || !player) return;
-        if (command.eventName === 'playVideo') player.playVideo();
-        if (command.eventName === 'pauseVideo') player.pauseVideo();
-      } catch (error) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ eventType: 'playerBridgeError', data: String(error) }));
-      }
-    });
-  })();
-  true;
-`;
-
 export function PlayerHost() {
-  const currentSong = usePlayerStore((s) => s.currentSong());
-  const nativeSource = currentSong?.localUri ?? currentSong?.audioUrl;
-  if (nativeSource && currentSong) return <NativeAudioPlayerHost song={currentSong} sourceUri={nativeSource} />;
-  return <YouTubePlayerHost />;
-}
-
-function NativeAudioPlayerHost({ song, sourceUri }: { song: Song; sourceUri: string }) {
   const player = useAudioPlayer(null, { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
+  const currentSong = usePlayerStore((s) => s.currentSong());
+  const nextSong = usePlayerStore((s) => s.queue[s.currentIndex + 1]);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const pendingPlay = usePlayerStore((s) => s.pendingPlay);
   const playbackNonce = usePlayerStore((s) => s.playbackNonce);
   const volume = usePlayerStore((s) => s.volume);
   const playbackRate = usePlayerStore((s) => s.playbackRate);
   const seekToken = usePlayerStore((s) => s.seekToken);
-  const seekTarget = usePlayerStore((s) => s.seekTarget);
-  const setPosition = usePlayerStore((s) => s.setPosition);
-  const setDuration = usePlayerStore((s) => s.setDuration);
-  const setBuffering = usePlayerStore((s) => s.setBuffering);
-  const confirmPlay = usePlayerStore((s) => s.confirmPlay);
-  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
-  const handleTrackEnd = usePlayerStore((s) => s.handleTrackEnd);
+
+  /** ID of the song whose audio is in the player; status for any other is stale. */
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const songRef = useRef(currentSong);
   const lastSeekToken = useRef(seekToken);
-  const endedNonce = useRef(0);
-  const errorNonce = useRef(0);
+  const wasPlaying = useRef(false);
+  const wasFinished = useRef(false);
+  const failedNonce = useRef(-1);
+  const songId = currentSong?.id ?? null;
+  const ready = songId !== null && loadedId === songId;
 
   useEffect(() => {
-    player.replace({ uri: sourceUri, name: song.title });
-    setPlayerVolume(player, volume / 100);
-    player.setPlaybackRate(playbackRate);
-    setPosition(0);
-    setDuration(song.durationSeconds ?? 0);
-    setBuffering(true);
+    songRef.current = currentSong;
+  });
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void (async () => {
+      await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
+      if (Platform.OS === 'android') await requestNotificationPermissionsAsync();
+    })();
+  }, []);
+
+  // Load on every new track; `playbackNonce` also retries or restarts one.
+  useEffect(() => {
+    const song = songRef.current;
+    let active = true;
+    player.pause();
+    setLoadedId(null);
+    if (!song) return;
+    usePlayerStore.getState().setBuffering(true);
+
+    resolvePlayableUri(song).then(
+      (uri) => {
+        if (!active) return;
+        const state = usePlayerStore.getState();
+        wasPlaying.current = false;
+        wasFinished.current = false;
+        player.replace({ uri, name: song.title });
+        state.setDuration(song.durationSeconds ?? 0);
+        player.setActiveForLockScreen(
+          true,
+          { title: song.title, artist: song.artist, artworkUrl: song.thumbnail },
+          { showSeekForward: true, showSeekBackward: true },
+        );
+        setLoadedId(song.id);
+        if (state.pendingPlay || state.isPlaying) player.play();
+      },
+      (error: unknown) => {
+        if (!active) return;
+        console.warn('Audio fetch failed', error);
+        toast.error(`Could not load "${song.title}".`);
+        usePlayerStore.setState({ isPlaying: false, pendingPlay: false, isBuffering: false });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [songId, playbackNonce, player]);
+
+  // Fetch the following track early so skipping to it is instant.
+  useEffect(() => {
+    if (ready && nextSong) prefetchAudio(nextSong);
+  }, [ready, nextSong]);
+
+  useEffect(() => {
+    if (!ready) return;
     if (pendingPlay || isPlaying) player.play();
-  }, [isPlaying, pendingPlay, playbackNonce, playbackRate, player, setBuffering, setDuration, setPosition, song, sourceUri, volume]);
+    else player.pause();
+  }, [ready, isPlaying, pendingPlay, player]);
 
   useEffect(() => {
     setPlayerVolume(player, volume / 100);
-  }, [player, volume]);
+  }, [player, volume, ready]);
 
   useEffect(() => {
     player.setPlaybackRate(playbackRate);
-  }, [player, playbackRate]);
-
-  useEffect(() => {
-    if (pendingPlay || isPlaying) {
-      player.play();
-    } else {
-      player.pause();
-    }
-  }, [isPlaying, pendingPlay, player]);
+  }, [player, playbackRate, ready]);
 
   useEffect(() => {
     if (seekToken === lastSeekToken.current) return;
     lastSeekToken.current = seekToken;
-    void player.seekTo(seekTarget);
-  }, [player, seekTarget, seekToken]);
+    void player.seekTo(usePlayerStore.getState().seekTarget).then(() => {
+      // Repeat-one seeks a finished track back to the start, so restart it.
+      if (usePlayerStore.getState().isPlaying) player.play();
+    });
+  }, [player, seekToken]);
 
+  // Player → store. Act on changes only, so a stale status cannot undo a tap.
   useEffect(() => {
-    setPosition(status.currentTime);
-    if (status.duration > 0) setDuration(status.duration);
-    setBuffering(status.isBuffering || (pendingPlay && !status.playing));
+    if (!ready) return;
+    const state = usePlayerStore.getState();
+    state.setPosition(status.currentTime);
+    if (status.duration > 0) state.setDuration(status.duration);
+    state.setBuffering(status.isBuffering || (state.pendingPlay && !status.playing));
 
-    if (status.playing && pendingPlay) {
+    if (status.playing && state.pendingPlay) {
       toast.dismiss();
-      confirmPlay();
-    } else if (status.playing && !isPlaying) {
-      setIsPlaying(true);
+      state.confirmPlay();
+    } else if (status.playing !== wasPlaying.current && !status.isBuffering && !status.didJustFinish) {
+      // Paused or resumed from outside the app (lock screen, headphones, a call).
+      if (!state.pendingPlay && status.playing !== state.isPlaying) state.setIsPlaying(status.playing);
     }
+    if (!status.isBuffering) wasPlaying.current = status.playing;
 
-    if (status.didJustFinish && endedNonce.current !== playbackNonce) {
-      endedNonce.current = playbackNonce;
-      handleTrackEnd();
-    }
+    if (status.didJustFinish && !wasFinished.current) state.handleTrackEnd();
+    wasFinished.current = status.didJustFinish;
 
-    if (status.error && errorNonce.current !== playbackNonce) {
-      errorNonce.current = playbackNonce;
+    if (status.error && failedNonce.current !== playbackNonce) {
+      failedNonce.current = playbackNonce;
       toast.error('This song could not be played.');
-      handleTrackEnd();
+      state.next();
     }
-  }, [confirmPlay, handleTrackEnd, isPlaying, pendingPlay, playbackNonce, setBuffering, setDuration, setIsPlaying, setPosition, status]);
+  }, [ready, status, playbackNonce]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -128,59 +152,3 @@ function NativeAudioPlayerHost({ song, sourceUri }: { song: Song; sourceUri: str
 
   return null;
 }
-
-function YouTubePlayerHost() {
-  const { playerRef, videoId, play, onReady, onChangeState, onError } = useYouTubePlayer();
-  const volume = usePlayerStore((s) => s.volume);
-  const playbackNonce = usePlayerStore((s) => s.playbackNonce);
-  const [readyNonce, setReadyNonce] = useState<number | null>(null);
-
-  const handleReady = useCallback(() => {
-    onReady();
-    setTimeout(() => setReadyNonce(playbackNonce), 0);
-  }, [onReady, playbackNonce]);
-
-  if (!videoId) return null;
-
-  return (
-    <View style={styles.host} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <YoutubePlayer
-        key={`${videoId}-${playbackNonce}`}
-        ref={playerRef}
-        height={PLAYER_SIZE}
-        width={PLAYER_SIZE}
-        videoId={videoId}
-        play={play && readyNonce === playbackNonce}
-        volume={volume}
-        forceAndroidAutoplay
-        onReady={handleReady}
-        onChangeState={onChangeState}
-        onError={onError}
-        webViewStyle={{ opacity: 0.99 }}
-        webViewProps={{
-          androidLayerType: 'hardware',
-          allowsInlineMediaPlayback: true,
-          mediaPlaybackRequiresUserAction: false,
-          injectedJavaScriptBeforeContentLoaded: ANDROID_COMMAND_BRIDGE,
-        }}
-        initialPlayerParams={{ controls: false, rel: false, preventFullScreen: true }}
-      />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  host: {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    overflow: 'hidden',
-    bottom: 0,
-    left: 0,
-    zIndex: -1,
-    opacity: 1,
-    pointerEvents: 'none',
-  },
-});
-
-export default PlayerHost;

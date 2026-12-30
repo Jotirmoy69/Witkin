@@ -6,7 +6,6 @@
 
 import { useCallback } from 'react';
 
-import { resolveYouTubeAudioUrl } from '@/api/youtube';
 import { useDownloadStore } from '@/store/downloadStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
@@ -25,27 +24,16 @@ export function useSongActions() {
     [getLocalSong],
   );
 
-  const prepareForNativePlayback = useCallback(
-    async (song: Song): Promise<Song> => {
-      const localSong = localize(song);
-      if (localSong.localUri || localSong.audioUrl) return localSong;
-
-      const audioUrl = await resolveYouTubeAudioUrl(localSong.id);
-      return audioUrl ? { ...localSong, audioUrl } : localSong;
-    },
-    [localize],
-  );
-
   /** Play a song, optionally within a context queue (album, shelf, search). */
   const play = useCallback(
-    async (song: Song, context?: Song[]) => {
-      const playableSong = await prepareForNativePlayback(song);
+    (song: Song, context?: Song[]) => {
+      const playableSong = localize(song);
       const queue = localizeContext(context)?.map((item) =>
         item.id === playableSong.id ? playableSong : item,
       );
       playSong(playableSong, queue);
     },
-    [localizeContext, playSong, prepareForNativePlayback],
+    [localize, localizeContext, playSong],
   );
 
   const playNext = useCallback((song: Song) => addToQueue(localize(song), true), [addToQueue, localize]);
