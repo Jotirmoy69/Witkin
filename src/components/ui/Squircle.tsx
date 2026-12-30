@@ -6,13 +6,15 @@
  *  · <Squircle style={…}>   a View with continuous corners
  *  · squircle(style)        the same for another component: give it `style`,
  *                           and render `fill` as its first child
- *  · <SquircleInput …>      a TextInput in a squircle box
+ *  · <SquircleInput …>      a SmoothInput in a squircle box
  */
 
 import { getSvgPath } from 'figma-squircle';
 import { useState } from 'react';
-import { Platform, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewProps, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type TextInputProps, type ViewProps, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+
+import { SmoothInput } from '@/components/ui/SmoothInput';
 
 /** As soft as it goes: no circular arc, the curve eases in along the whole corner. */
 const SMOOTHING = 1;
@@ -119,7 +121,7 @@ export function SquircleInput({ style, ...rest }: TextInputProps) {
   const text = Object.fromEntries(entries.filter(([key]) => !BOX_KEYS.includes(key)));
   return (
     <Squircle style={box}>
-      <TextInput style={text} {...rest} />
+      <SmoothInput style={text} {...rest} />
     </Squircle>
   );
 }

@@ -10,10 +10,11 @@
 
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { FlatList, Keyboard, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, ScrollView, View } from 'react-native';
 import { Search as SearchIcon, SlidersHorizontal, TriangleAlert, X } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
+import { SmoothInput } from '@/components/ui/SmoothInput';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonRow } from '@/components/ui/Skeleton';
@@ -76,7 +77,7 @@ export function SearchScreen() {
             elevation: 2,
           }}>
           <SearchIcon size={20} color={colors.body} />
-          <TextInput
+          <SmoothInput
             value={query}
             onChangeText={setQuery}
             accessibilityLabel="Search for music"
