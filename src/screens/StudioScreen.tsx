@@ -2,11 +2,13 @@
  * StudioScreen — settings: your name, covers or vinyl, playback speed, Autoplay.
  */
 
+import { router } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
-import { Button } from '@/components/ui/Button';
+import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SettingRow } from '@/components/ui/SettingRow';
@@ -54,9 +56,12 @@ export function StudioScreen() {
 
   return (
     <Screen>
-      <Text variant="displayLg" style={{ marginBottom: spacing.lg }}>
-        Studio
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg }}>
+        <HeaderActionButton label="Back" onPress={() => router.navigate('/')}>
+          <ChevronLeft size={22} color={colors.body} />
+        </HeaderActionButton>
+        <Text variant="displayLg">Studio</Text>
+      </View>
 
       <Section title="Profile">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base, paddingVertical: spacing.sm }}>

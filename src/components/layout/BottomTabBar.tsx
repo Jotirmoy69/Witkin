@@ -1,7 +1,7 @@
 /**
  * BottomTabBar — the mobile navigation bar (Figma "Home Page" footer). A solid
  * charcoal bar with rounded top corners holding, left-to-right:
- *   home · search · [ now-playing timer ] · library · user
+ *   home · search · [ now-playing timer ] · library · queue
  *
  * The centre slot shows the current track's "position - duration" (e.g. 2:21 -
  * 5:30), or 00:00 - 00:00 when nothing is playing. Search carries a subtle dark
@@ -9,6 +9,7 @@
  */
 
 import { router, usePathname } from 'expo-router';
+import { ListMusic } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,9 +21,8 @@ import { usePlayerStore } from '@/store/playerStore';
 import SvgHome from '@/assets/home.svg';
 import SvgSearch from '@/assets/search.svg';
 import SvgLibrary from '@/assets/library.svg';
-import SvgUser from '@/assets/user.svg';
 
-type Side = { href: '/' | '/search' | '/library' | '/studio'; label: string; Icon: React.ComponentType<{ color?: string; width?: number; height?: number }> };
+type Side = { href: '/' | '/search' | '/library' | '/queue'; label: string; Icon: React.ComponentType<{ color?: string; width?: number; height?: number }> };
 
 const LEFT: Side[] = [
   { href: '/', label: 'Home', Icon: SvgHome },
@@ -30,7 +30,7 @@ const LEFT: Side[] = [
 ];
 const RIGHT: Side[] = [
   { href: '/library', label: 'Your Library', Icon: SvgLibrary },
-  { href: '/studio', label: 'Profile', Icon: SvgUser },
+  { href: '/queue', label: 'Queue', Icon: ({ color }) => <ListMusic color={color} size={24} /> },
 ];
 
 const TAB_INDICATOR = 40;
