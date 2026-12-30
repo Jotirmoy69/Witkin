@@ -21,6 +21,7 @@ import { HeaderActionButton } from '@/components/ui/Button';
 import { HomeDiscovery } from '@/components/ui/HomeDiscovery';
 import { PasteYouTubeLinkDialog } from '@/components/ui/PasteYouTubeLinkDialog';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
@@ -40,9 +41,9 @@ export function HomeScreen() {
 
   const [linkOpen, setLinkOpen] = useState(false);
 
-  const recentRow = recents;
-  const visibleRecent = recentRow.slice(0, 5);
-  const heroSong: Song | undefined = recentRow[0];
+  // Home keeps the latest three; the rest are on the history page.
+  const latest = recents.slice(0, 3);
+  const heroSong: Song | undefined = recents[0];
 
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = Math.floor(totalSeconds % 60);
@@ -82,18 +83,22 @@ export function HomeScreen() {
             style={{ flex: 1 }}>
             <StatCard minutes={minutes} seconds={seconds} />
           </PressableScale>
-          <FeatureCard song={heroSong} onPress={() => (heroSong ? play(heroSong, recentRow) : setLinkOpen(true))} onMenu={() => setLinkOpen(true)} />
+          <FeatureCard song={heroSong} onPress={() => (heroSong ? play(heroSong, recents) : setLinkOpen(true))} onMenu={() => setLinkOpen(true)} />
         </View>
 
-        {visibleRecent.length > 0 ? (
-          <Text variant="displaySm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
-            History
-          </Text>
+        {latest.length > 0 ? (
+          <View style={{ marginTop: spacing.lg }}>
+            <SectionHeader
+              title="History"
+              actionLabel={recents.length > latest.length ? 'See more' : undefined}
+              onAction={() => router.navigate('/history')}
+            />
+          </View>
         ) : null}
       </View>
 
-      {visibleRecent.map((s) => (
-        <SongRow key={s.id} song={s} context={visibleRecent} />
+      {latest.map((s) => (
+        <SongRow key={s.id} song={s} context={recents} />
       ))}
 
       <HomeDiscovery />
@@ -163,7 +168,8 @@ function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
         backgroundColor: colors.surfaceCard,
         borderWidth: 0.5,
         borderColor: colors.hairlineStrong,
-        padding: spacing.base,
+        paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.lg,
         justifyContent: 'space-between',
         ...shadows.card,
       }}>
@@ -224,7 +230,7 @@ function FeatureCard({ song, onPress, onMenu }: { song?: Song; onPress: () => vo
           {song?.artist ?? 'Paste link'}
         </Text>
         <PressableScale accessibilityRole="button" accessibilityLabel="Play from YouTube link" hitSlop={10} onPress={onMenu}>
-          <EllipsisVertical size={28} color={colors.ink} />
+          <EllipsisVertical size={20} color={colors.ink} />
         </PressableScale>
       </View>
     </Squircle>
