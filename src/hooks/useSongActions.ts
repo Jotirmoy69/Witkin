@@ -9,6 +9,7 @@ import { useCallback } from 'react';
 import { useDownloadStore } from '@/store/downloadStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
+import { toast } from '@/store/toastStore';
 import type { Song } from '@/types';
 
 export function useSongActions() {
@@ -36,8 +37,18 @@ export function useSongActions() {
     [localize, localizeContext, playSong],
   );
 
-  const playNext = useCallback((song: Song) => addToQueue(localize(song), true), [addToQueue, localize]);
-  const queue = useCallback((song: Song) => addToQueue(localize(song), false), [addToQueue, localize]);
+  /** Queue a song and say what happened; the queue itself is on another screen. */
+  const enqueue = useCallback(
+    (song: Song, next: boolean) => {
+      const current = usePlayerStore.getState().currentSong();
+      if (current?.id === song.id) return toast.info('This song is already playing.');
+      addToQueue(localize(song), next);
+      if (current) toast.info(next ? 'Playing next.' : 'Added to queue.');
+    },
+    [addToQueue, localize],
+  );
+  const playNext = useCallback((song: Song) => enqueue(song, true), [enqueue]);
+  const queue = useCallback((song: Song) => enqueue(song, false), [enqueue]);
 
   /** Build a radio queue around the seed and start playing it immediately. */
   const startRadio = useCallback(

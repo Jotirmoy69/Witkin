@@ -81,6 +81,8 @@ interface PlayerState {
   next: () => void;
   previous: () => void;
   addToQueue: (song: Song, playNext?: boolean) => void;
+  /** The song picked with "Play Next"; it wins over shuffle. */
+  playNextId: string | null;
   /** Append recommended songs to the tail (autoplay). De-duped; never touches currentIndex/position. */
   appendToQueue: (songs: Song[]) => void;
   /** Append recommendations to the autoplay reserve. De-duped vs queue ∪ autoplayQueue ∪ recents. */
@@ -180,6 +182,7 @@ export const usePlayerStore = create<PlayerState>()(
   savedPosition: 0,
   seekToken: 0,
   seekTarget: 0,
+  playNextId: null,
 
   currentSong: () => {
     const { queue, currentIndex } = get();
@@ -264,15 +267,17 @@ export const usePlayerStore = create<PlayerState>()(
 
   addToQueue: (song, playNext = false) => {
     const { queue, currentIndex } = get();
-    const existingIndex = queue.findIndex((item) => item.id === song.id);
-    if (existingIndex >= 0) return;
+    // Nothing to queue behind, so play it.
+    if (currentIndex < 0) return get().playSong(song);
 
-    const insertionIndex = playNext && currentIndex >= 0 ? Math.min(currentIndex + 1, queue.length) : queue.length;
-    set((state) => {
-      const nextQueue = [...state.queue];
-      nextQueue.splice(insertionIndex, 0, song);
-      return { queue: nextQueue };
-    });
+    const existingIndex = queue.findIndex((item) => item.id === song.id);
+    if (existingIndex === currentIndex) return;
+
+    // A song that is already queued moves to its new place.
+    const nextQueue = queue.filter((item) => item.id !== song.id);
+    const current = existingIndex >= 0 && existingIndex < currentIndex ? currentIndex - 1 : currentIndex;
+    nextQueue.splice(playNext ? current + 1 : nextQueue.length, 0, song);
+    set({ queue: nextQueue, currentIndex: current, ...(playNext ? { playNextId: song.id } : {}) });
   },
 
   appendToQueue: (songs) => {
@@ -513,6 +518,13 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
       recentlyPlayed: pushRecent(state.recentlyPlayed, song),
     }));
   };
+
+  const picked = queue.findIndex((song) => song.id === get().playNextId);
+  if (picked >= 0 && picked !== currentIndex && !(isAutoAdvance && repeat === 'one')) {
+    set({ playNextId: null });
+    goTo(picked, queue);
+    return;
+  }
 
   if (isExhausted(currentIndex, queue.length, shuffle, repeat)) {
     const autoplayOn = useStudioStore.getState().settings.autoplay;
