@@ -5,13 +5,16 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { fetchAudio, getStream, type Track } from '@/sources';
+import { localUriOf } from '@/lib/localSong';
+import { fetchAudio, getStream, type Quality, type Track } from '@/sources';
+import { useStudioStore } from '@/store/studioStore';
 import type { Song } from '@/types';
 
 const pending = new Map<string, Promise<string>>();
 
 const toTrack = (song: Song): Track => ({
-  source: song.source ?? 'youtube',
+  // Files on the phone are never fetched.
+  source: song.source === 'jiosaavn' ? 'jiosaavn' : 'youtube',
   id: song.id,
   title: song.title,
   artist: song.artist,
@@ -19,43 +22,65 @@ const toTrack = (song: Song): Track => ({
   duration: song.durationSeconds ?? 0,
 });
 
+const streamQuality = () => useStudioStore.getState().settings.streamQuality;
+
+/**
+ * Each quality is cached in its own file, so a download is never given a copy of
+ * another quality. High keeps the plain name; YouTube has nothing between its
+ * low and high formats, so medium shares it.
+ */
+function cacheName(song: Song, quality: Quality) {
+  const isHigh = quality === 'high' || (quality === 'medium' && song.source !== 'jiosaavn');
+  return isHigh ? song.id : `${song.id}.${quality}`;
+}
+
+function audioDir() {
+  const dir = new Directory(Paths.cache, 'audio');
+  dir.create({ idempotent: true, intermediates: true });
+  return dir;
+}
+
+/** The source's own link for a song at the given quality. */
+export async function streamUrl(song: Song, quality: Quality): Promise<string> {
+  return (await getStream(toTrack(song), quality)).url;
+}
+
 /** Something the native player can open. JioSaavn links stream; YouTube audio is cached first. */
 export async function resolvePlayableUri(song: Song): Promise<string> {
+  if (song.source === 'local') return localUriOf(song);
   if (song.localUri) return song.localUri;
-  if (song.source === 'jiosaavn') return (await getStream(toTrack(song))).url;
-  return cacheAudio(song);
+  if (song.source === 'jiosaavn') return streamUrl(song, streamQuality());
+  // A better copy already on the phone costs no data.
+  const best = new File(audioDir(), `${song.id}.m4a`);
+  return best.exists ? best.uri : cacheAudio(song);
 }
 
 export function prefetchAudio(song: Song) {
-  if (song.localUri || song.source === 'jiosaavn') return;
-  cacheAudio(song).catch(() => {});
+  if (song.localUri || song.source === 'jiosaavn' || song.source === 'local') return;
+  resolvePlayableUri(song).catch(() => {});
 }
 
-export function cacheAudio(song: Song): Promise<string> {
-  let job = pending.get(song.id);
+export function cacheAudio(song: Song, quality: Quality = streamQuality()): Promise<string> {
+  const name = cacheName(song, quality);
+  let job = pending.get(name);
   if (!job) {
-    job = download(song).finally(() => pending.delete(song.id));
-    pending.set(song.id, job);
+    job = download(song, quality, name).finally(() => pending.delete(name));
+    pending.set(name, job);
   }
   return job;
 }
 
-async function download(song: Song): Promise<string> {
-  const dir = new Directory(Paths.cache, 'audio');
-  dir.create({ idempotent: true, intermediates: true });
-  const done = new File(dir, `${song.id}.m4a`);
+async function download(song: Song, quality: Quality, name: string): Promise<string> {
+  const dir = audioDir();
+  const done = new File(dir, `${name}.m4a`);
   if (done.exists) return done.uri;
 
   // Write to a .part file so an interrupted download is never played.
-  const part = new File(dir, `${song.id}.part`);
+  const part = new File(dir, `${name}.part`);
   part.create({ overwrite: true });
   const handle = part.open();
   try {
-    await fetchAudio(
-      toTrack(song),
-      'high',
-      (chunk) => handle.writeBytes(chunk),
-    );
+    await fetchAudio(toTrack(song), quality, (chunk) => handle.writeBytes(chunk));
   } catch (error) {
     handle.close();
     part.delete();
