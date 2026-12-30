@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -37,6 +37,21 @@ export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps
   const dark = tone === 'dark';
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
+
+  // Lift the sheet by however much the keyboard covers it (nothing, if Android already resized).
+  const [rootHeight, setRootHeight] = useState(0);
+  const [keyboardTop, setKeyboardTop] = useState<number>();
+  useEffect(() => {
+    if (!mounted) return;
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboardTop(e.endCoordinates.screenY));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardTop(undefined));
+    return () => {
+      shown.remove();
+      hidden.remove();
+      setKeyboardTop(undefined);
+    };
+  }, [mounted]);
+  const covered = keyboardTop === undefined ? 0 : Math.max(0, rootHeight - keyboardTop);
 
   const height = useSharedValue(0); // 0 until the panel has been measured
   const translateY = useSharedValue(windowHeight);
@@ -119,7 +134,9 @@ export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <GestureHandlerRootView style={styles.root}>
+      <GestureHandlerRootView
+        style={[styles.root, { paddingBottom: covered }]}
+        onLayout={(e) => setRootHeight(e.nativeEvent.layout.height)}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>

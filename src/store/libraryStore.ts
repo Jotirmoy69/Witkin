@@ -24,8 +24,10 @@ function ensureDownloadedPlaylist(playlists: Playlist[]): Playlist[] {
   const existing = playlists.find((p) => p.id === DOWNLOADED_PLAYLIST_ID);
   if (!existing) return [downloadedPlaylist(), ...playlists];
 
+  // Only downloaded songs belong here; earlier versions let any song be added by hand.
+  const songs = existing.songs.filter((song) => song.localUri);
   return [
-    { ...downloadedPlaylist(existing.songs), ...existing, id: DOWNLOADED_PLAYLIST_ID, name: 'downloaded' },
+    { ...downloadedPlaylist(), ...existing, songs, id: DOWNLOADED_PLAYLIST_ID, name: 'downloaded' },
     ...playlists.filter((p) => p.id !== DOWNLOADED_PLAYLIST_ID),
   ];
 }
@@ -103,7 +105,7 @@ export const useLibraryStore = create<LibraryState>()(
       addToPlaylist: (playlistId, song) =>
         set((state) => ({
           playlists: state.playlists.map((p) =>
-            p.id === playlistId && !p.songs.some((s) => s.id === song.id)
+            p.id === playlistId && playlistId !== DOWNLOADED_PLAYLIST_ID && !p.songs.some((s) => s.id === song.id)
               ? { ...p, songs: [...p.songs, song] }
               : p,
           ),
