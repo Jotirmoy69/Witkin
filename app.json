@@ -22,6 +22,7 @@
       }
     },
     "android": {
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#EBE7E4",
         "backgroundImage": "./assets/images/android-icon-background.png",
@@ -43,6 +44,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }],
       "expo-router",
       [
         "expo-media-library",

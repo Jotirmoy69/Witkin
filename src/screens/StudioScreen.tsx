@@ -20,7 +20,9 @@ import { SettingRow } from '@/components/ui/SettingRow';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { installedVersion } from '@/lib/appUpdate';
+import { accountsAvailable } from '@/lib/supabase';
 import type { ImportKind } from '@/sources/playlistImport';
+import { useAccountStore } from '@/store/accountStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 import { useUpdateStore } from '@/store/updateStore';
@@ -83,6 +85,11 @@ export function StudioScreen() {
   const checking = useUpdateStore((s) => s.checking);
   const checkForUpdate = useUpdateStore((s) => s.check);
 
+  const email = useAccountStore((s) => s.email);
+  const busy = useAccountStore((s) => s.busy);
+  const signIn = useAccountStore((s) => s.signIn);
+  const signOut = useAccountStore((s) => s.signOut);
+
   const [username, setUsername] = useState(profile.username);
   const [importing, setImporting] = useState<ImportKind | null>(null);
 
@@ -127,6 +134,22 @@ export function StudioScreen() {
         </View>
         <Button label="Save profile" variant="secondary" onPress={() => updateProfile(username)} style={{ marginVertical: spacing.sm }} />
       </Section>
+
+      {accountsAvailable ? (
+        <Section title="Account">
+          <Text variant="bodySm" color="body" style={{ marginTop: spacing.sm }}>
+            {email ? `Playlists and likes are saved to ${email}` : 'Sign in to keep your playlists and likes on any phone.'}
+          </Text>
+          <Button
+            label={busy ? 'Please wait...' : email ? 'Sign out' : 'Continue with Google'}
+            variant="secondary"
+            onPress={() => {
+              if (!busy) void (email ? signOut() : signIn());
+            }}
+            style={{ marginVertical: spacing.sm }}
+          />
+        </Section>
+      ) : null}
 
       <Section title="Listening">
         <ImportRow label="Listening stats" description="Your time, top songs and top artists" onPress={() => router.navigate('/stats')} />

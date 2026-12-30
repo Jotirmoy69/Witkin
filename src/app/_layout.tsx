@@ -15,7 +15,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -24,8 +24,11 @@ import '@/global.css';
 // Applies the saved equalizer from launch, before Studio is ever opened.
 import '@/store/equalizerStore';
 import { AppChrome } from '@/components/layout/AppChrome';
+import { WelcomeGate } from '@/components/layout/WelcomeGate';
 import { colors, sizes } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
+import { accountsAvailable } from '@/lib/supabase';
+import { startLibrarySync, useAccountStore } from '@/store/accountStore';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -71,6 +74,7 @@ function AppShell() {
 
       {/* Global player + navigation overlay (floats above all routes). */}
       <AppChrome />
+      <WelcomeGate />
     </View>
   );
 }
@@ -84,13 +88,25 @@ export default function RootLayout() {
     'SFProDisplay-Bold': require('../../assets/fonts/SF-Pro-Display-Bold.otf'),
   });
 
+  // Wait to know who is signed in, so the welcome page never flashes past someone who is.
+  const [accountRead, setAccountRead] = useState(() => !accountsAvailable || useAccountStore.persist.hasHydrated());
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if (useAccountStore.persist.hasHydrated()) setAccountRead(true);
+    return useAccountStore.persist.onFinishHydration(() => setAccountRead(true));
+  }, []);
+  const ready = (fontsLoaded || !!fontError) && accountRead;
+
+  useEffect(() => {
+    if (ready) {
       void SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [ready]);
 
-  if (!fontsLoaded && !fontError) {
+  useEffect(() => {
+    void startLibrarySync();
+  }, []);
+
+  if (!ready) {
     return null;
   }
 

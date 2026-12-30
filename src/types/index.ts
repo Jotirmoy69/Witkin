@@ -33,6 +33,8 @@ export interface Playlist {
   id: string;
   name: string;
   description?: string;
+  /** A picture the listener chose, as a small data URI so it travels with the playlist. */
+  cover?: string;
   songs: Song[];
   /** Created timestamp (ms epoch) for stable ordering. */
   createdAt: number;

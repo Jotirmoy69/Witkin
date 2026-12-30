@@ -41,6 +41,8 @@ interface LibraryState {
   deletePlaylist: (playlistId: string) => void;
   renamePlaylist: (playlistId: string, name: string) => void;
   updatePlaylistDescription: (playlistId: string, description: string) => void;
+  /** `undefined` goes back to the first song's poster. */
+  setPlaylistCover: (playlistId: string, cover: string | undefined) => void;
   addToPlaylist: (playlistId: string, song: Song) => void;
   addToDownloaded: (song: Song) => void;
   removeFromPlaylist: (playlistId: string, songId: string) => void;
@@ -100,6 +102,11 @@ export const useLibraryStore = create<LibraryState>()(
       updatePlaylistDescription: (playlistId, description) =>
         set((state) => ({
           playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, description } : p)),
+        })),
+
+      setPlaylistCover: (playlistId, cover) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, cover } : p)),
         })),
 
       addToPlaylist: (playlistId, song) =>

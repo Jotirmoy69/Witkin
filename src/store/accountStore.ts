@@ -1,0 +1,220 @@
+/**
+ * accountStore — the signed-in listener and keeping their library in the cloud.
+ *
+ * `owner` is whose library is on this phone, and `dirty` says it has changes the
+ * cloud has not seen. Together they decide which copy wins:
+ *  · first sign-in on this phone: both are combined
+ *  · same listener, unsaved changes: the phone's copy is saved
+ *  · otherwise: the cloud's copy is taken
+ */
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
+import { AppState } from 'react-native';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { mergeLibraries, toCloud, type CloudLibrary } from '@/lib/cloudLibrary';
+import { accountsAvailable, GOOGLE_WEB_CLIENT_ID, supabase } from '@/lib/supabase';
+import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
+import { useLikesStore } from '@/store/likesStore';
+import { toast } from '@/store/toastStore';
+
+interface AccountState {
+  email: string | null;
+  owner: string | null;
+  dirty: boolean;
+  busy: boolean;
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const phoneLibrary = (): CloudLibrary => ({
+  playlists: useLibraryStore.getState().playlists,
+  likedSongs: useLikesStore.getState().songs,
+  likedArtists: useLikesStore.getState().artists,
+});
+
+const fingerprint = () => JSON.stringify(toCloud(phoneLibrary()));
+
+/** The library as last looked at, to tell real changes from downloads and the like. */
+let seen = '';
+let applying = false;
+
+function applyToPhone(library: CloudLibrary) {
+  applying = true;
+  const current = useLibraryStore.getState().playlists;
+  const downloaded = current.filter((p) => p.id === DOWNLOADED_PLAYLIST_ID);
+  // Keep the downloaded file of any song that already has one.
+  const files = new Map(current.flatMap((p) => p.songs).map((s) => [s.id, s.localUri]));
+  // Songs that are files on this phone never go to the cloud, so carry them over.
+  const onlyHere = new Map(current.map((p) => [p.id, p.songs.filter((s) => s.source === 'local')]));
+  const playlists = library.playlists.map((p) => ({
+    ...p,
+    songs: [
+      ...p.songs.map((s) => (files.get(s.id) ? { ...s, localUri: files.get(s.id) } : s)),
+      ...(onlyHere.get(p.id) ?? []),
+    ],
+  }));
+  useLibraryStore.setState({ playlists: [...downloaded, ...playlists] });
+  useLikesStore.setState({ songs: library.likedSongs, artists: library.likedArtists });
+  seen = fingerprint();
+  applying = false;
+}
+
+export const useAccountStore = create<AccountState>()(
+  persist(
+    (set) => ({
+      email: null,
+      owner: null,
+      dirty: false,
+      busy: false,
+
+      signIn: async () => {
+        set({ busy: true });
+        try {
+          await GoogleSignin.hasPlayServices();
+          const response = await GoogleSignin.signIn();
+          if (!isSuccessResponse(response) || !response.data.idToken) return;
+          const { data, error } = await supabase.auth.signInWithIdToken({
+            provider: 'google',
+            token: response.data.idToken,
+          });
+          if (error) throw error;
+          set({ email: data.user?.email ?? 'your Google account' });
+          await syncLibrary();
+        } catch (error) {
+          console.warn('Google sign-in failed', error);
+          toast.error('Could not sign in. Try again.');
+        } finally {
+          set({ busy: false });
+        }
+      },
+
+      signOut: async () => {
+        set({ busy: true });
+        try {
+          // Unsaved changes would be lost if someone else signed in next.
+          if (!(await syncLibrary())) {
+            toast.error('Could not save your library. Connect to the internet and try again.');
+            return;
+          }
+          await supabase.auth.signOut({ scope: 'local' });
+          await GoogleSignin.signOut();
+          set({ email: null });
+        } finally {
+          set({ busy: false });
+        }
+      },
+    }),
+    {
+      name: 'witkin-account',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({ email: state.email, owner: state.owner, dirty: state.dirty }),
+    },
+  ),
+);
+
+async function runSync(): Promise<boolean> {
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (!user) return false;
+
+  const before = fingerprint();
+  const { owner, dirty } = useAccountStore.getState();
+  const { data: row, error } = await supabase
+    .from('user_library')
+    .select('playlists, liked_songs, liked_artists')
+    .maybeSingle();
+  if (error) throw error;
+  // Something changed while we waited: go again with the newer copy.
+  if (fingerprint() !== before) return runSync();
+
+  const cloud: CloudLibrary = {
+    playlists: row?.playlists ?? [],
+    likedSongs: row?.liked_songs ?? [],
+    likedArtists: row?.liked_artists ?? [],
+  };
+  const sameOwner = owner === user.id;
+  let push: CloudLibrary | null = null;
+
+  if (owner === null) {
+    push = mergeLibraries(toCloud(phoneLibrary()), cloud);
+    applyToPhone(push);
+  } else if (sameOwner && (dirty || !row)) {
+    push = toCloud(phoneLibrary());
+  } else {
+    applyToPhone(cloud);
+  }
+  useAccountStore.setState({ owner: user.id, email: user.email ?? null });
+
+  if (push) {
+    const sent = fingerprint();
+    const saved = await supabase.from('user_library').upsert({
+      user_id: user.id,
+      playlists: push.playlists,
+      liked_songs: push.likedSongs,
+      liked_artists: push.likedArtists,
+    });
+    if (saved.error) {
+      useAccountStore.setState({ dirty: true });
+      throw saved.error;
+    }
+    useAccountStore.setState({ dirty: fingerprint() !== sent });
+  } else {
+    useAccountStore.setState({ dirty: false });
+  }
+  return true;
+}
+
+let queue: Promise<boolean> = Promise.resolve(true);
+
+/** One sync at a time. False when the library could not be saved. */
+function syncLibrary(): Promise<boolean> {
+  queue = queue.then(() =>
+    runSync().catch((error) => {
+      console.warn('Library sync failed', error);
+      return false;
+    }),
+  );
+  return queue;
+}
+
+function hydrated(store: { persist: { hasHydrated: () => boolean; onFinishHydration: (fn: () => void) => () => void } }) {
+  return new Promise<void>((resolve) => {
+    if (store.persist.hasHydrated()) return resolve();
+    const stop = store.persist.onFinishHydration(() => {
+      stop();
+      resolve();
+    });
+  });
+}
+
+let started = false;
+
+/** Called once from the root layout. */
+export async function startLibrarySync(): Promise<void> {
+  if (!accountsAvailable || started) return;
+  started = true;
+  GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+  // Syncing before the saved library is read would overwrite the cloud with an empty one.
+  await Promise.all([hydrated(useLibraryStore), hydrated(useLikesStore), hydrated(useAccountStore)]);
+  seen = fingerprint();
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const changed = () => {
+    if (applying) return;
+    const next = fingerprint();
+    if (next === seen) return;
+    seen = next;
+    useAccountStore.setState({ dirty: true });
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => void syncLibrary(), 3000);
+  };
+  useLibraryStore.subscribe(changed);
+  useLikesStore.subscribe(changed);
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active' || useAccountStore.getState().dirty) void syncLibrary();
+  });
+  void syncLibrary();
+}
