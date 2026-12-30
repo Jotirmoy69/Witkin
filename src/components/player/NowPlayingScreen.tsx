@@ -145,7 +145,7 @@ export function NowPlayingScreen() {
             {repeat === 'one' ? (
               <Repeat1 size={26} color={colors.ink} />
             ) : (
-              <Repeat size={26} color={repeat === 'all' ? colors.ink : colors.body} />
+              <Repeat size={26} color={repeat === 'all' ? colors.ink : colors.muted} />
             )}
           </Pressable>
 

@@ -426,7 +426,7 @@ export const usePlayerStore = create<PlayerState>()(
 
   cycleRepeat: () =>
     set((state) => ({
-      repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off',
+      repeat: state.repeat === 'off' ? 'one' : state.repeat === 'one' ? 'all' : 'off',
     })),
 
   setBuffering: (value) => set({ isBuffering: value }),
