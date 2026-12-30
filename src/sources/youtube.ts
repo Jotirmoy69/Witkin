@@ -21,7 +21,7 @@ const VISION_CLIENT = {
 /** YouTube Music search filter for "Songs". */
 const SONGS_FILTER = 'EgWKAQIIAWoKEAkQBRAKEAMQBA==';
 
-async function post(url: string, body: object, headers: Record<string, string>, signal?: AbortSignal): Promise<any> {
+export async function post(url: string, body: object, headers: Record<string, string>, signal?: AbortSignal): Promise<any> {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -35,7 +35,7 @@ async function post(url: string, body: object, headers: Record<string, string>, 
   return res.json();
 }
 
-function findAll(node: any, key: string, out: any[] = []): any[] {
+export function findAll(node: any, key: string, out: any[] = []): any[] {
   if (Array.isArray(node)) node.forEach((n) => findAll(n, key, out));
   else if (node && typeof node === 'object') {
     for (const [k, v] of Object.entries(node)) {
@@ -46,7 +46,7 @@ function findAll(node: any, key: string, out: any[] = []): any[] {
   return out;
 }
 
-const seconds = (text: string) => text.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+export const seconds = (text: string) => text.split(':').reduce((total, part) => total * 60 + Number(part), 0);
 
 function toTrack(item: any): Track | null {
   const id: string | undefined = item.playlistItemData?.videoId;
