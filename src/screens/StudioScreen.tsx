@@ -6,7 +6,7 @@
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
@@ -16,9 +16,11 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SettingRow } from '@/components/ui/SettingRow';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
+import { installedVersion } from '@/lib/appUpdate';
 import type { ImportKind } from '@/sources/playlistImport';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
+import { useUpdateStore } from '@/store/updateStore';
 
 const RATES = [0.75, 1, 1.25, 1.5];
 
@@ -78,6 +80,9 @@ export function StudioScreen() {
   const togglePoster = useStudioStore((s) => s.togglePoster);
   const playbackRate = usePlayerStore((s) => s.playbackRate);
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
+
+  const checking = useUpdateStore((s) => s.checking);
+  const checkForUpdate = useUpdateStore((s) => s.check);
 
   const [username, setUsername] = useState(profile.username);
   const [importing, setImporting] = useState<ImportKind | null>(null);
@@ -144,6 +149,20 @@ export function StudioScreen() {
         </ChipRow>
         <SettingRow label="Autoplay" description="Keep playing recommendations when the queue ends" value={autoplay} onValueChange={toggleAutoplay} />
       </Section>
+
+      {Platform.OS === 'android' ? (
+        <Section title="Updates">
+          <Text variant="bodySm" color="body" style={{ marginTop: spacing.sm }}>
+            Version {installedVersion()}
+          </Text>
+          <Button
+            label={checking ? 'Checking...' : 'Check for updates'}
+            variant="secondary"
+            onPress={() => void checkForUpdate(true)}
+            style={{ marginVertical: spacing.sm }}
+          />
+        </Section>
+      ) : null}
 
       <ImportPlaylistDialog kind={importing} onClose={() => setImporting(null)} />
     </Screen>

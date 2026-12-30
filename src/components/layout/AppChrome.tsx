@@ -22,6 +22,7 @@ import { NavRail } from '@/components/layout/NavRail';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlayerHost } from '@/components/player/PlayerHost';
 import { ToastHost } from '@/components/ui/ToastHost';
+import { UpdatePrompt } from '@/components/ui/UpdatePrompt';
 import { sizes, spacing } from '@/design/tokens';
 import { useAutoplay } from '@/hooks/useAutoplay';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -44,6 +45,7 @@ export function AppChrome() {
       {/* Audio player — always mounted so playback survives navigation. */}
       <PlayerHost />
       <ToastHost />
+      <UpdatePrompt />
 
       {isWide ? (
         <>

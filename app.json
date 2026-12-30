@@ -26,7 +26,8 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.witkin",
       "permissions": [
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
     },
     "web": {
