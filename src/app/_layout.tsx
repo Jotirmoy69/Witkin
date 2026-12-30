@@ -21,7 +21,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -47,6 +47,8 @@ function AppShell() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.canvas },
+            // Detail pages push in from the right with a parallax, as on iOS.
+            animation: Platform.OS === 'android' ? 'ios_from_right' : 'default',
           }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
@@ -58,13 +60,13 @@ function AppShell() {
               contentStyle: { backgroundColor: colors.canvas },
             }}
           />
+          {/* Transparent, so dragging the player down reveals the page under it. */}
           <Stack.Screen
             name="now-playing"
             options={{
-              presentation: 'modal',
+              presentation: 'transparentModal',
               animation: 'slide_from_bottom',
-              gestureEnabled: true,
-              contentStyle: { backgroundColor: colors.canvas },
+              contentStyle: { backgroundColor: 'transparent' },
             }}
           />
         </Stack>

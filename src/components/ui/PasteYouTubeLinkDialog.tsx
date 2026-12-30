@@ -6,9 +6,10 @@
  */
 
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
 import { Play } from 'lucide-react-native';
 
+import { SquircleInput } from '@/components/ui/Squircle';
 import { Dialog } from '@/components/ui/Dialog';
 import { Text } from '@/components/ui/Text';
 import { songFromYouTubeUrl } from '@/api/youtube';
@@ -58,7 +59,7 @@ export function PasteYouTubeLinkDialog({ visible, onClose }: PasteYouTubeLinkDia
         Paste a YouTube link and it plays as audio.
       </Text>
 
-      <TextInput
+      <SquircleInput
         value={url}
         onChangeText={(t) => {
           setUrl(t);

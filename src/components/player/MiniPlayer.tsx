@@ -8,13 +8,19 @@
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { EllipsisVertical, Pause, Play, Repeat, Repeat1 } from 'lucide-react-native';
 
+import { squircle } from '@/components/ui/Squircle';
+import { OutputDevice } from '@/components/player/OutputDevice';
 import { Artwork } from '@/components/ui/Artwork';
 import { IconButton } from '@/components/ui/Button';
+import { IconSwap } from '@/components/ui/IconSwap';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
+import { useBluetoothName } from '@/hooks/useBluetoothName';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -32,13 +38,11 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const device = useBluetoothName();
 
   if (!song) return null;
 
-  return (
-    <>
-      <View
-        style={{
+  const bar = squircle({
           marginHorizontal: wide ? 0 : spacing.base,
           marginBottom: wide ? 0 : spacing.xs,
           borderRadius: wide ? 0 : rounded.mini,
@@ -52,48 +56,71 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
           paddingHorizontal: spacing.sm,
           paddingVertical: spacing.xs,
           ...(wide ? {} : shadows.float),
-        }}>
-        <Pressable
+        });
+
+  return (
+    <>
+      <Animated.View
+        entering={FadeInDown.duration(300)}
+        style={bar.style}>
+        {bar.fill}
+        <PressableScale
+          scale={0.98}
           accessibilityRole="button"
           accessibilityLabel="Open now playing"
           onPress={() => router.navigate('/now-playing')}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 }}>
-          <Artwork uri={song.thumbnail} size={sizes.miniThumb - 8} tone="dark" />
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <Animated.View key={song.id} entering={FadeIn.duration(250)}>
+            <Artwork uri={song.thumbnail} size={sizes.miniThumb - 8} tone="dark" />
+          </Animated.View>
+          <Animated.View key={`text-${song.id}`} entering={FadeIn.duration(250)} style={{ flex: 1, minWidth: 0 }}>
             <Text variant="titleSm" color="ink" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
               {song.title}
             </Text>
-            <Text
-              variant="caption"
-              color="ink"
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              style={{ flexShrink: 1 }}>
-              {song.artist}
-            </Text>
-          </View>
-        </Pressable>
+            {/* While a Bluetooth device is playing, its name takes the artist's line. */}
+            {device ? (
+              <View style={{ flexDirection: 'row' }}>
+                <OutputDevice name={device} />
+              </View>
+            ) : (
+              <Text
+                variant="caption"
+                color="ink"
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={{ flexShrink: 1 }}>
+                {song.artist}
+              </Text>
+            )}
+          </Animated.View>
+        </PressableScale>
 
         <IconButton label={`Repeat ${repeat}`} onPress={cycleRepeat}>
-          {repeat === 'one' ? (
-            <Repeat1 size={20} color={colors.primary} />
-          ) : (
-            <Repeat size={20} color={repeat === 'all' ? colors.primary : colors.muted} />
-          )}
+          <IconSwap id={repeat}>
+            {repeat === 'one' ? (
+              <Repeat1 size={20} color={colors.primary} />
+            ) : (
+              <Repeat size={20} color={repeat === 'all' ? colors.primary : colors.muted} />
+            )}
+          </IconSwap>
         </IconButton>
         <IconButton label={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'} onPress={togglePlay}>
           {pendingPlay ? (
             <ActivityIndicator size="small" color={colors.primary} />
-          ) : isPlaying ? (
-            <Pause size={22} color={colors.primary} fill={colors.primary} />
           ) : (
-            <Play size={22} color={colors.primary} fill={colors.primary} />
+            <IconSwap id={isPlaying ? 'pause' : 'play'}>
+              {isPlaying ? (
+                <Pause size={22} color={colors.primary} fill={colors.primary} />
+              ) : (
+                <Play size={22} color={colors.primary} fill={colors.primary} />
+              )}
+            </IconSwap>
           )}
         </IconButton>
         <IconButton label="More options" onPress={() => setMenuOpen(true)}>
           <EllipsisVertical size={20} color={colors.primary} />
         </IconButton>
-      </View>
+      </Animated.View>
 
       <SongMenu song={song} visible={menuOpen} onClose={() => setMenuOpen(false)} />
     </>

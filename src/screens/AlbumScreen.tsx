@@ -42,7 +42,7 @@ export function AlbumScreen() {
         </IconButton>
 
         <View style={{ alignItems: 'center', gap: spacing.sm, marginVertical: spacing.base }}>
-          <Artwork uri={album.artwork} size={200} radius={16} />
+          <Artwork uri={album.artwork} size={200} />
           <Text variant="displayMd" style={{ textAlign: 'center', marginTop: spacing.sm }}>
             {album.title}
           </Text>

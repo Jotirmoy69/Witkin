@@ -52,7 +52,7 @@ export function QueueSheet() {
   const renderRow = ({ item }: { item: Row }) => {
     if ('heading' in item) {
       return (
-        <Text variant="captionUpper" color="muted" style={{ paddingHorizontal: spacing.base, paddingTop: spacing.base }}>
+        <Text variant="captionUpper" color="muted" style={{ paddingHorizontal: spacing.base + spacing.sm, paddingTop: spacing.base, paddingBottom: spacing.xs }}>
           {item.heading}
         </Text>
       );

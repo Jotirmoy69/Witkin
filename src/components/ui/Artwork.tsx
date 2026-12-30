@@ -15,10 +15,11 @@
  */
 
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { View } from 'react-native';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import { useId, useState } from 'react';
+import { Platform, View } from 'react-native';
+import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, Path } from 'react-native-svg';
 
+import { squirclePath } from '@/components/ui/Squircle';
 import { colors } from '@/design/tokens';
 import { useStudioStore } from '@/store/studioStore';
 
@@ -54,15 +55,8 @@ export function Artwork({ size, tone = 'dark', uri, radius }: ArtworkProps) {
   const comet = tone === 'dark' ? colors.vinylLabel : colors.vinylBody;
   const hole = tone === 'dark' ? colors.vinylBody : '#d9d9d9';
 
-  if (showsPoster && uri !== failedUri) {
-    return (
-      <Image
-        source={{ uri }}
-        contentFit="cover"
-        onError={() => setFailedUri(uri)}
-        style={{ width: size, height: size, borderRadius: radius ?? size * 0.12, backgroundColor: body }}
-      />
-    );
+  if (showsPoster && uri && uri !== failedUri) {
+    return <Cover uri={uri} size={size} radius={radius ?? size * 0.26} placeholder={body} onError={() => setFailedUri(uri)} />;
   }
 
   return (
@@ -81,6 +75,62 @@ export function Artwork({ size, tone = 'dark', uri, radius }: ArtworkProps) {
         {/* Spindle hole */}
         <Circle cx={52.4301} cy={53.5698} r={3.41935} fill={hole} />
       </Svg>
+    </View>
+  );
+}
+
+/**
+ * A cover with continuous corners. iOS clips that way itself. On Android the
+ * cached file is drawn again inside an SVG clip; the plain image stays on screen
+ * until that copy has loaded, so a cover can never go missing.
+ */
+function Cover({ uri, size, radius, placeholder, onError }: { uri: string; size: number; radius: number; placeholder: string; onError: () => void }) {
+  const id = useId();
+  const [cached, setCached] = useState<{ uri: string; file: string }>();
+  const [drawn, setDrawn] = useState<string>();
+  const file = cached?.uri === uri ? cached.file : undefined;
+  const path = squirclePath(size, size, { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius });
+
+  const findCached = () => {
+    if (Platform.OS !== 'android') return;
+    void Image.getCachePathAsync(uri).then((found) => {
+      if (found) setCached({ uri, file: found.startsWith('file://') ? found : `file://${found}` });
+    });
+  };
+
+  return (
+    <View style={{ width: size, height: size }}>
+      <Image
+        source={{ uri }}
+        contentFit="cover"
+        onLoad={findCached}
+        onError={onError}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          backgroundColor: placeholder,
+          opacity: file && drawn === file ? 0 : 1,
+          ...({ borderCurve: 'continuous' } as object),
+        }}
+      />
+      {file ? (
+        <Svg width={size} height={size} style={{ position: 'absolute' }}>
+          <Defs>
+            <ClipPath id={id}>
+              <Path d={path} />
+            </ClipPath>
+          </Defs>
+          <SvgImage
+            href={{ uri: file }}
+            width={size}
+            height={size}
+            preserveAspectRatio="xMidYMid slice"
+            clipPath={`url(#${id})`}
+            onLoad={() => setDrawn(file)}
+          />
+        </Svg>
+      ) : null}
     </View>
   );
 }

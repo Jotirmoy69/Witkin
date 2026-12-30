@@ -4,8 +4,8 @@
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { TextInput } from 'react-native';
 
+import { SquircleInput } from '@/components/ui/Squircle';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
@@ -29,7 +29,7 @@ export function CreatePlaylistDialog({ visible, onClose }: CreatePlaylistDialogP
 
   return (
     <Dialog visible={visible} onClose={onClose} title="New playlist">
-      <TextInput
+      <SquircleInput
         value={name}
         onChangeText={setName}
         placeholder="Playlist name"

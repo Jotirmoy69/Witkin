@@ -16,7 +16,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={() => null}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.canvas } }}>
+      screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: colors.canvas } }}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="search" />
       <Tabs.Screen name="library" />

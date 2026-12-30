@@ -1,8 +1,11 @@
 import { EllipsisVertical } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { squircle } from '@/components/ui/Squircle';
 import { Artwork } from '@/components/ui/Artwork';
+import { PressableScale, usePressScale } from '@/components/ui/PressableScale';
 import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
@@ -30,12 +33,10 @@ export function SongRow({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const active = currentId === song.id;
+  // The whole card sinks, though only its text area takes the tap.
+  const press = usePressScale({ scale: 0.97, dim: 0.92 });
 
-  return (
-    <>
-      {/* OUTER ROW */}
-      <View
-        style={{
+  const card = squircle({
           marginHorizontal: spacing.base,
           marginBottom: spacing.xs,
 
@@ -54,8 +55,15 @@ export function SongRow({
           overflow: 'hidden',
 
           ...shadows.float,
-        }}
+        });
+
+  return (
+    <>
+      {/* OUTER ROW */}
+      <Animated.View
+        style={[card.style, press.animatedStyle]}
       >
+        {card.fill}
         <Artwork
                 uri={song.thumbnail}
                 size={sizes.miniThumb - 8}
@@ -66,16 +74,17 @@ export function SongRow({
           <Pressable
             onPress={onPress ?? (() => play(song, context))}
             onLongPress={() => setMenuOpen(true)}
+            onPressIn={press.pressIn}
+            onPressOut={press.pressOut}
             accessibilityRole="button"
             accessibilityLabel={`Play ${song.title} by ${song.artist}`}
-            style={(state) => ({
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
               flex: 1,
               minWidth: 0,
               gap: spacing.sm,
-              opacity: state.pressed ? 0.7 : 1,
-            })}
+            }}
           >
 
 
@@ -130,20 +139,21 @@ export function SongRow({
         ) : null}
 
         {/* MENU */}
-        <Pressable
+        <PressableScale
           onPress={() => setMenuOpen(true)}
           hitSlop={10}
+          scale={0.85}
+          dim={0.6}
           accessibilityRole="button"
           accessibilityLabel={`More options for ${song.title}`}
-          style={(state) => ({
+          style={{
             padding: 4,
             marginLeft: spacing.sm,
-            opacity: state.pressed ? 0.6 : 1,
-          })}
+          }}
         >
           <EllipsisVertical size={20} color={colors.onDarkSoft} />
-        </Pressable>
-      </View>
+        </PressableScale>
+      </Animated.View>
 
       <SongMenu
         song={song}

@@ -10,12 +10,17 @@
 
 import { router, usePathname } from 'expo-router';
 import { ListMusic } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Squircle } from '@/components/ui/Squircle';
 import { activeHref } from '@/components/layout/navItems';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
+import { springs, timings } from '@/design/motion';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 import SvgHome from '@/assets/home.svg';
@@ -30,10 +35,41 @@ const LEFT: Side[] = [
 ];
 const RIGHT: Side[] = [
   { href: '/library', label: 'Your Library', Icon: SvgLibrary },
-  { href: '/queue', label: 'Queue', Icon: ({ color }) => <ListMusic color={color} size={24} /> },
+  { href: '/queue', label: 'Queue', Icon: ({ color }) => <ListMusic color={color} size={24} strokeWidth={1.5} /> },
 ];
 
 const TAB_INDICATOR = 40;
+
+/** The dark circle behind the current tab grows in as the old one fades. */
+function TabCircle({ active }: { active: boolean }) {
+  const shown = useSharedValue(active ? 1 : 0);
+  const size = useSharedValue(1);
+
+  useEffect(() => {
+    if (active && shown.value === 0) size.value = 0.6;
+    if (active) size.value = withSpring(1, springs.release);
+    shown.value = withTiming(active ? 1 : 0, timings.fade);
+  }, [active, shown, size]);
+
+  const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ scale: size.value }] }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          position: 'absolute',
+          width: TAB_INDICATOR,
+          height: TAB_INDICATOR,
+          borderRadius: TAB_INDICATOR / 2,
+          // iOS defaults to `continuous` (squircle); force a true circle.
+          borderCurve: 'circular',
+          backgroundColor: colors.surfaceDarkElevated,
+        },
+        style,
+      ]}
+    />
+  );
+}
 
 export function BottomTabBar() {
   const pathname = usePathname();
@@ -53,7 +89,9 @@ export function BottomTabBar() {
     const isActive = active === item.href;
     const Icon = item.Icon;
     return (
-      <Pressable
+      <PressableScale
+        scale={0.82}
+        dim={0.8}
         key={item.href}
         accessibilityRole="tab"
         accessibilityState={{ selected: isActive }}
@@ -64,26 +102,22 @@ export function BottomTabBar() {
           style={{
             width: TAB_INDICATOR,
             height: TAB_INDICATOR,
-            borderRadius: TAB_INDICATOR / 2,
-            // iOS defaults to `continuous` (squircle); force a true circle.
-            borderCurve: 'circular',
-            overflow: 'hidden',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: isActive ? colors.surfaceDarkElevated : 'transparent',
           }}>
+          <TabCircle active={isActive} />
           <Icon
-            color={colors.body}
+            color={isActive ? colors.onPrimary : colors.onDarkSoft}
             width={24}
             height={24}
           />
         </View>
-      </Pressable>
+      </PressableScale>
     );
   };
 
   return (
-    <View
+    <Squircle
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -110,7 +144,7 @@ export function BottomTabBar() {
       </View>
 
       {RIGHT.map(renderTab)}
-    </View>
+    </Squircle>
   );
 }
 

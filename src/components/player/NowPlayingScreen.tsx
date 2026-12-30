@@ -6,14 +6,16 @@
  */
 
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
+  FadeIn,
   cancelAnimation,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSpring,
@@ -22,12 +24,17 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, EllipsisVertical, Pause, Play, Repeat, Repeat1, SkipForward } from 'lucide-react-native';
 
+import { OutputDevice } from '@/components/player/OutputDevice';
 import { Artwork, useShowsPoster } from '@/components/ui/Artwork';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { IconSwap } from '@/components/ui/IconSwap';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
+import { project, rubberband, springs } from '@/design/motion';
+import { useBluetoothName } from '@/hooks/useBluetoothName';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -46,31 +53,62 @@ export function NowPlayingScreen() {
   const next = usePlayerStore((s) => s.next);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const device = useBluetoothName();
   const rotation = useSharedValue(0);
 
   useEffect(() => {
     if (isPlaying) {
-      rotation.value = withRepeat(withTiming(1, { duration: 12000, easing: Easing.linear }), -1, false);
+      // Carry on from the angle it stopped at, one full turn per loop.
+      rotation.value %= 1;
+      rotation.value = withRepeat(withTiming(rotation.value + 1, { duration: 12000, easing: Easing.linear }), -1, false);
     } else {
       cancelAnimation(rotation);
     }
     return () => cancelAnimation(rotation);
   }, [isPlaying, rotation]);
 
+  const { height: windowHeight } = useWindowDimensions();
+  const reduced = useReducedMotion();
+
+  // The artwork sits back while paused and comes forward when music plays.
+  const lifted = isPlaying || pendingPlay;
+  const artScale = useSharedValue(lifted ? 1 : 0.84);
+  useEffect(() => {
+    artScale.value = withSpring(lifted ? 1 : 0.84, springs.sheet);
+  }, [lifted, artScale]);
+  const artStyle = useAnimatedStyle(() => ({ transform: [{ scale: reduced ? 1 : artScale.value }] }));
+
+  const dismiss = useCallback(() => router.back(), []);
   const translateY = useSharedValue(0);
+  const dragStart = useSharedValue(0);
   const pan = Gesture.Pan()
     .activeOffsetY(12)
+    .onStart(() => {
+      cancelAnimation(translateY);
+      dragStart.value = translateY.value;
+    })
     .onUpdate((e) => {
-      translateY.value = Math.max(0, e.translationY);
+      const y = dragStart.value + e.translationY;
+      translateY.value = y < 0 ? rubberband(y, windowHeight) * 0.3 : y;
     })
     .onEnd((e) => {
-      if (e.translationY > 140 || e.velocityY > 800) {
-        translateY.value = withTiming(800, { duration: 180 }, () => runOnJS(router.back)());
+      if (translateY.value + project(e.velocityY) > windowHeight * 0.35) {
+        translateY.value = withSpring(
+          windowHeight,
+          { ...springs.smooth, velocity: e.velocityY, overshootClamping: true },
+          (finished) => {
+            'worklet';
+            if (finished) runOnJS(dismiss)();
+          },
+        );
       } else {
-        translateY.value = withSpring(0);
+        translateY.value = withSpring(0, { ...springs.sheet, velocity: e.velocityY });
       }
     });
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
+  const sheetStyle = useAnimatedStyle(() => {
+    const radius = Math.max(0, Math.min(32, translateY.value));
+    return { borderTopLeftRadius: radius, borderTopRightRadius: radius, transform: [{ translateY: translateY.value }] };
+  });
   const showsPoster = useShowsPoster(song?.thumbnail);
   const diskStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value * 360}deg` }] }));
 
@@ -86,31 +124,35 @@ export function NowPlayingScreen() {
       <Animated.View style={[{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + spacing.xs }, sheetStyle]}>
         {/* Top bar — back on the left, ⋮ on the right */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, height: 48 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
+          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
             <ChevronLeft size={26} color={colors.ink} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="More options" hitSlop={10} onPress={() => setMenuOpen(true)}>
+          </PressableScale>
+          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="More options" hitSlop={10} onPress={() => setMenuOpen(true)}>
             <EllipsisVertical size={24} color={colors.ink} />
-          </Pressable>
+          </PressableScale>
         </View>
 
         {/* Artwork — large vinyl, vertically centred in the upper area */}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           {/* A vinyl spins; a cover stays still. */}
-          <Animated.View style={showsPoster ? undefined : diskStyle}>
-            <Artwork uri={song.thumbnail} size={270} />
+          <Animated.View style={artStyle}>
+            <Animated.View key={song.id} entering={FadeIn.duration(300)}>
+              <Animated.View style={showsPoster ? undefined : diskStyle}>
+                <Artwork uri={song.thumbnail} size={270} />
+              </Animated.View>
+            </Animated.View>
           </Animated.View>
         </View>
 
         {/* Title + artist (left-aligned) */}
-        <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
+        <Animated.View key={`title-${song.id}`} entering={FadeIn.duration(300)} style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
           <Text variant="displayLg" numberOfLines={1}>
             {song.title}
           </Text>
           <Text variant="titleMd" color="muted" numberOfLines={1} style={{ fontSize: 18, marginTop: 2 }}>
             {song.artist}
           </Text>
-        </View>
+        </Animated.View>
 
         {/* Progress */}
         <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
@@ -139,17 +181,19 @@ export function NowPlayingScreen() {
             alignItems: 'center',
             justifyContent: 'space-between',
             paddingHorizontal: spacing.xl,
-            paddingBottom: insets.bottom + spacing.xl,
+            paddingBottom: spacing.base,
           }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Repeat ${repeat}`} hitSlop={10} onPress={cycleRepeat}>
-            {repeat === 'one' ? (
-              <Repeat1 size={26} color={colors.ink} />
-            ) : (
-              <Repeat size={26} color={repeat === 'all' ? colors.ink : colors.muted} />
-            )}
-          </Pressable>
+          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel={`Repeat ${repeat}`} hitSlop={10} onPress={cycleRepeat}>
+            <IconSwap id={repeat}>
+              {repeat === 'one' ? (
+                <Repeat1 size={26} color={colors.ink} />
+              ) : (
+                <Repeat size={26} color={repeat === 'all' ? colors.ink : colors.muted} />
+              )}
+            </IconSwap>
+          </PressableScale>
 
-          <Pressable
+          <PressableScale scale={0.86} dim={0.7}
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'}
             onPress={togglePlay}
@@ -163,16 +207,25 @@ export function NowPlayingScreen() {
             }}>
             {pendingPlay ? (
               <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : isPlaying ? (
-              <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
             ) : (
-              <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 3 }} />
+              <IconSwap id={isPlaying ? 'pause' : 'play'}>
+                {isPlaying ? (
+                  <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
+                ) : (
+                  <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 3 }} />
+                )}
+              </IconSwap>
             )}
-          </Pressable>
+          </PressableScale>
 
-          <Pressable accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={next}>
+          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={next}>
             <SkipForward size={28} color={colors.ink} fill={colors.ink} />
-          </Pressable>
+          </PressableScale>
+        </View>
+
+        {/* Where the sound is going. The row keeps its height, so nothing jumps. */}
+        <View style={{ height: 20, flexDirection: 'row', justifyContent: 'center', paddingHorizontal: spacing.xl, marginBottom: insets.bottom + spacing.base }}>
+          {device ? <OutputDevice name={device} size={14} /> : null}
         </View>
 
         <SongMenu song={song} visible={menuOpen} onClose={() => setMenuOpen(false)} />

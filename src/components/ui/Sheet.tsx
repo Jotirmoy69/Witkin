@@ -1,24 +1,26 @@
 /**
- * Sheet — a bottom sheet modal with ease-in-out slide from the bottom.
- * Keeps the modal mounted until the exit animation finishes so dismiss feels smooth.
+ * Sheet — a bottom sheet modal that springs up, follows the finger on its
+ * grabber, and is thrown away by a flick. Stays mounted until the exit
+ * animation finishes, and can be caught mid-flight.
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
-  Easing,
+  cancelAnimation,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { squircle } from '@/components/ui/Squircle';
+import { project, rubberband, springs, timings } from '@/design/motion';
 import { colors, rounded, spacing } from '@/design/tokens';
-
-const ENTER_MS = 320;
-const EXIT_MS = 280;
-const EASE = Easing.inOut(Easing.ease);
 
 export interface SheetProps {
   visible: boolean;
@@ -30,77 +32,120 @@ export interface SheetProps {
 
 export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const reduced = useReducedMotion();
   const dark = tone === 'dark';
-  const [hasClosed, setHasClosed] = useState(!visible);
-  const mounted = visible || !hasClosed;
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
 
-  const scrimOpacity = useSharedValue(0);
-  const translateY = useSharedValue(400);
+  const height = useSharedValue(0); // 0 until the panel has been measured
+  const translateY = useSharedValue(windowHeight);
+  const fade = useSharedValue(0);
+  const dragStart = useSharedValue(0);
+  const releaseVelocity = useSharedValue(0);
 
-  const finishClose = useCallback(() => {
-    setHasClosed(true);
-  }, []);
+  const unmount = useCallback(() => {
+    height.value = 0;
+    translateY.value = windowHeight;
+    setMounted(false);
+  }, [height, translateY, windowHeight]);
+
+  const enter = useCallback(() => {
+    fade.value = withTiming(1, timings.fade);
+    translateY.value = reduced ? 0 : withSpring(0, springs.smooth);
+  }, [fade, translateY, reduced]);
 
   useEffect(() => {
+    if (!mounted) return;
     if (visible) {
-
-      scrimOpacity.value = withTiming(1, { duration: ENTER_MS, easing: EASE });
-      translateY.value = withTiming(0, { duration: ENTER_MS, easing: EASE });
+      // A first open waits for onLayout; this catches a reopen mid-close.
+      if (height.value > 0) enter();
       return;
     }
 
-    if (!mounted) return;
+    const done = (finished?: boolean) => {
+      'worklet';
+      if (finished) runOnJS(unmount)();
+    };
+    fade.value = withTiming(0, timings.fade, reduced ? done : undefined);
+    if (reduced) return;
+    const target = height.value || windowHeight;
+    translateY.value =
+      releaseVelocity.value > 0
+        ? withSpring(target, { ...springs.smooth, velocity: releaseVelocity.value, overshootClamping: true }, done)
+        : withTiming(target, timings.exit, done);
+    releaseVelocity.value = 0;
+  }, [visible, mounted, enter, unmount, fade, translateY, height, releaseVelocity, reduced, windowHeight]);
 
-    scrimOpacity.value = withTiming(0, { duration: EXIT_MS, easing: EASE });
-    translateY.value = withTiming(400, { duration: EXIT_MS, easing: EASE }, (finished) => {
-      if (finished) runOnJS(finishClose)();
+  const pan = Gesture.Pan()
+    .onStart(() => {
+      cancelAnimation(translateY);
+      dragStart.value = translateY.value;
+    })
+    .onUpdate((e) => {
+      const y = dragStart.value + e.translationY;
+      translateY.value = y < 0 ? rubberband(y, height.value) : y;
+    })
+    .onEnd((e) => {
+      if (translateY.value + project(e.velocityY) > height.value / 2) {
+        releaseVelocity.value = Math.max(e.velocityY, 1);
+        runOnJS(onClose)();
+      } else {
+        translateY.value = withSpring(0, { ...springs.sheet, velocity: e.velocityY });
+      }
     });
-  }, [visible, mounted, scrimOpacity, translateY, finishClose]);
 
+  // The scrim follows the sheet, so it lightens as the sheet is dragged down.
   const scrimStyle = useAnimatedStyle(() => ({
-    opacity: scrimOpacity.value,
+    opacity: fade.value * (height.value > 0 ? 1 - Math.max(0, Math.min(1, translateY.value / height.value)) * 0.6 : 1),
   }));
 
   const sheetStyle = useAnimatedStyle(() => ({
+    opacity: reduced ? fade.value : 1,
     transform: [{ translateY: translateY.value }],
   }));
 
   if (!mounted) return null;
 
-  return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
-        </Animated.View>
-
-        <Animated.View
-          style={[
-            sheetStyle,
-            {
+  const panel = squircle({
               backgroundColor: dark ? colors.canvasDeep : colors.surfaceCard,
               borderTopLeftRadius: rounded.xxl,
               borderTopRightRadius: rounded.xxl,
               borderWidth: 1,
               borderColor: dark ? colors.surfaceDarkElevated : colors.hairline,
-              paddingTop: spacing.sm,
               paddingBottom: Math.max(insets.bottom, spacing.base),
               maxHeight: '82%',
-            },
+            });
+
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <GestureHandlerRootView style={styles.root}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+        </Animated.View>
+
+        <Animated.View
+          onLayout={(e) => {
+            const first = height.value === 0;
+            height.value = e.nativeEvent.layout.height;
+            if (first && visible) {
+              if (!reduced) translateY.value = e.nativeEvent.layout.height;
+              enter();
+            }
+          }}
+          style={[
+            sheetStyle,
+            panel.style,
           ]}>
-          <View
-            style={{
-              alignSelf: 'center',
-              width: 36,
-              height: 4,
-              borderRadius: rounded.pill,
-              backgroundColor: dark ? 'rgba(255,255,255,0.22)' : colors.hairlineStrong,
-              marginBottom: spacing.sm,
-            }}
-          />
+          {panel.fill}
+          <GestureDetector gesture={pan}>
+            <View style={styles.grabArea}>
+              <View style={[styles.grabber, { backgroundColor: dark ? 'rgba(255,255,255,0.22)' : colors.hairlineStrong }]} />
+            </View>
+          </GestureDetector>
           {children}
         </Animated.View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -112,6 +157,17 @@ const styles = StyleSheet.create({
   },
   scrim: {
     backgroundColor: colors.scrim,
+  },
+  grabArea: {
+    alignItems: 'center',
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.base,
+    marginBottom: -spacing.xs,
+  },
+  grabber: {
+    width: 36,
+    height: 4,
+    borderRadius: rounded.pill,
   },
 });
 

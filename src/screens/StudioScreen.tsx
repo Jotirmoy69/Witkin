@@ -6,8 +6,9 @@
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
+import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -28,7 +29,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   return (
     <View style={{ marginBottom: spacing.xl }}>
       <SectionHeader title={title} subtitle={subtitle} />
-      <View
+      <Squircle
         style={{
           backgroundColor: colors.surfaceCard,
           borderRadius: rounded.lg,
@@ -38,7 +39,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
           paddingVertical: spacing.xs,
         }}>
         {children}
-      </View>
+      </Squircle>
     </View>
   );
 }
@@ -109,7 +110,7 @@ export function StudioScreen() {
           <Text variant="captionUpper" color="muted">
             Username
           </Text>
-          <TextInput
+          <SquircleInput
             value={username}
             onChangeText={setUsername}
             autoCorrect={false}

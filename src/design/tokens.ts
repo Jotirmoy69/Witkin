@@ -206,14 +206,14 @@ export const rounded = {
   none: 0,
   xs: 4,
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  md: 16,
+  lg: 22,
+  xl: 28,
+  xxl: 30,
   // Figma-specific radii
-  card: 15, // song-row / list cards
-  feature: 32, // home feature cards
-  bottomBar: 30, // floating dark tab bar (top corners)
+  card: 20, // song-row / list cards
+  feature: 40, // home feature cards
+  bottomBar: 36, // floating dark tab bar (top corners)
   mini: 24, // mini-player pill
   pill: 9999,
   full: 9999,

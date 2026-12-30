@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { TextInput } from 'react-native';
 
+import { SquircleInput } from '@/components/ui/Squircle';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
@@ -24,7 +24,7 @@ export function EditPlaylistDialog({ visible, initialName, onClose, onSave }: Ed
 
   return (
     <Dialog visible={visible} onClose={onClose} title="Rename playlist">
-      <TextInput
+      <SquircleInput
         value={name}
         onChangeText={setName}
         accessibilityLabel="Playlist name"

@@ -1,6 +1,7 @@
 import { FolderOpen, MoreVertical, Pencil, Play, Trash2 } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
+import { Squircle } from '@/components/ui/Squircle';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
@@ -34,9 +35,9 @@ export function PlaylistActionsSheet({
     <Sheet visible={visible} onClose={onClose} tone="dark">
       <View style={{ paddingHorizontal: spacing.base, paddingBottom: spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <View style={{ width: 40, height: 40, borderRadius: rounded.md, backgroundColor: colors.surfaceDarkElevated, alignItems: 'center', justifyContent: 'center' }}>
+          <Squircle style={{ width: 40, height: 40, borderRadius: rounded.md, backgroundColor: colors.surfaceDarkElevated, alignItems: 'center', justifyContent: 'center' }}>
             <MoreVertical size={20} color={colors.onDark} />
-          </View>
+          </Squircle>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text variant="titleMd" color="onDark" numberOfLines={1}>{playlist.name}</Text>
             <Text variant="caption" color="onDarkSoft">

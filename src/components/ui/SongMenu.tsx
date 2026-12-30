@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { Squircle } from '@/components/ui/Squircle';
 import { AddToPlaylistPanel } from '@/components/ui/AddToPlaylistPanel';
 import { Artwork } from '@/components/ui/Artwork';
 import { Sheet } from '@/components/ui/Sheet';
@@ -129,7 +130,7 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
               marginBottom: spacing.sm,
             }}
           >
-            <View
+            <Squircle
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -154,7 +155,7 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
               </View>
 
               <EllipsisVertical size={20} color={colors.body} />
-            </View>
+            </Squircle>
           </View>
 
           <ScrollView
@@ -167,13 +168,14 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
                 accessibilityRole="button"
                 accessibilityLabel={r.label}
                 onPress={r.onPress}
-                style={{
+                style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: spacing.sm,
                   paddingVertical: spacing.sm,
                   paddingHorizontal: spacing.lg,
-                }}
+                  backgroundColor: pressed ? colors.surfaceDarkElevated : 'transparent',
+                })}
               >
                 {r.icon}
                 <Text variant="titleSm" color="onDark">

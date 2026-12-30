@@ -3,8 +3,9 @@
  * platforms; NativeWind handles hover/active states on web.
  */
 
-import { ActivityIndicator, Pressable, View, type PressableProps } from 'react-native';
+import { ActivityIndicator, View, type PressableProps } from 'react-native';
 
+import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, sizes } from '@/design/tokens';
 
@@ -36,7 +37,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled || loading}
@@ -52,7 +53,7 @@ export function Button({
           backgroundColor: VARIANT_BG[variant],
           borderWidth: variant === 'outline' ? 1 : 0,
           borderColor: colors.hairlineStrong,
-          opacity: disabled ? 0.45 : state.pressed ? 0.85 : 1,
+          opacity: disabled ? 0.45 : 1,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
         typeof style === 'function' ? style(state) : style,
@@ -68,7 +69,7 @@ export function Button({
           </Text>
         </>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -81,10 +82,12 @@ export interface IconButtonProps extends Omit<PressableProps, 'children'> {
 
 export function IconButton({ children, size = sizes.iconButton, active, label, style, ...rest }: IconButtonProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
+      scale={0.86}
+      dim={0.7}
       style={(state) => [
         {
           width: size,
@@ -93,13 +96,12 @@ export function IconButton({ children, size = sizes.iconButton, active, label, s
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: active ? colors.accentFaint : 'transparent',
-          opacity: state.pressed ? 0.7 : 1,
         },
         typeof style === 'function' ? style(state) : style,
       ]}
       {...rest}>
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -116,10 +118,11 @@ export interface HeaderActionButtonProps extends Omit<PressableProps, 'children'
  */
 export function HeaderActionButton({ children, label, size = 46, style, ...rest }: HeaderActionButtonProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={10}
+      scale={0.9}
       style={(state) => [
         {
           width: size,
@@ -129,13 +132,12 @@ export function HeaderActionButton({ children, label, size = 46, style, ...rest 
           justifyContent: 'center',
           backgroundColor: colors.surfaceStrong,
           ...shadows.card,
-          opacity: state.pressed ? 0.82 : 1,
         },
         typeof style === 'function' ? style(state) : style,
       ]}
       {...rest}>
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -5,8 +5,9 @@
 
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, TextInput, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
+import { SquircleInput } from '@/components/ui/Squircle';
 import { toSong } from '@/api/youtube';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -124,7 +125,7 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
           <Text variant="bodySm" color="body">
             {COPY[kind].help}
           </Text>
-          <TextInput
+          <SquircleInput
             value={link}
             onChangeText={(text) => {
               setLink(text);

@@ -2,8 +2,9 @@
  * Chip — pill used for trending/search suggestions, genre filters, settings.
  */
 
-import { Pressable, type PressableProps } from 'react-native';
+import { type PressableProps } from 'react-native';
 
+import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded } from '@/design/tokens';
 
@@ -15,7 +16,7 @@ export interface ChipProps extends Omit<PressableProps, 'children'> {
 
 export function Chip({ label, active, icon, style, ...rest }: ChipProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       style={(state) => [
@@ -29,7 +30,6 @@ export function Chip({ label, active, icon, style, ...rest }: ChipProps) {
           backgroundColor: active ? colors.ink : colors.surfaceCard,
           borderWidth: 1,
           borderColor: active ? colors.ink : colors.hairline,
-          opacity: state.pressed ? 0.8 : 1,
         },
         typeof style === 'function' ? style(state) : style,
       ]}
@@ -38,7 +38,7 @@ export function Chip({ label, active, icon, style, ...rest }: ChipProps) {
       <Text variant="bodySm" color={active ? 'onPrimary' : 'bodyStrong'}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 

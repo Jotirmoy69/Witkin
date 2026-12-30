@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Check, ChevronLeft, Plus } from 'lucide-react-native';
 
+import { SquircleInput } from '@/components/ui/Squircle';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
@@ -60,12 +61,13 @@ export function AddToPlaylistPanel({ song, onBack, onDone }: AddToPlaylistPanelP
                   addToPlaylist(pl.id, song);
                   onDone();
                 }}
-                style={{
+                style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   paddingVertical: spacing.sm,
-                }}
+                  opacity: pressed ? 0.6 : 1,
+                })}
               >
                 <Text variant="titleSm" color="onDark" numberOfLines={1} style={{ flex: 1 }}>
                   {pl.name}
@@ -81,7 +83,7 @@ export function AddToPlaylistPanel({ song, onBack, onDone }: AddToPlaylistPanelP
       <View style={{ paddingHorizontal: spacing.base, gap: spacing.sm }}>
         {creating ? (
           <>
-            <TextInput
+            <SquircleInput
               value={name}
               onChangeText={setName}
               placeholder="Playlist name"

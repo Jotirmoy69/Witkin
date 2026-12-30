@@ -11,13 +11,15 @@
 import { router } from 'expo-router';
 import { Clock, EllipsisVertical, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { Squircle } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
 import { Artwork } from '@/components/ui/Artwork';
 import { HeaderActionButton } from '@/components/ui/Button';
 import { PasteYouTubeLinkDialog } from '@/components/ui/PasteYouTubeLinkDialog';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
@@ -145,7 +147,7 @@ function ProfileProgress({ progress, label, children }: { progress: number; labe
 
 function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
   return (
-    <View
+    <Squircle
       style={{
         flex: 1,
         minHeight: 190,
@@ -169,7 +171,7 @@ function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
         <View style={{ height: 1, backgroundColor: colors.hairlineStrong, marginVertical: 5 }} />
         <StatLine value={seconds} unit="S" />
       </View>
-    </View>
+    </Squircle>
   );
 }
 
@@ -188,7 +190,7 @@ function StatLine({ value, unit }: { value: number; unit: string }) {
 
 function FeatureCard({ song, onPress, onMenu }: { song?: Song; onPress: () => void; onMenu: () => void }) {
   return (
-    <View
+    <Squircle
       style={{
         width: 120,
         flexShrink: 0,
@@ -201,9 +203,9 @@ function FeatureCard({ song, onPress, onMenu }: { song?: Song; onPress: () => vo
         justifyContent: 'space-between',
         ...shadows.card,
       }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={song?.title ?? 'Play from YouTube link'} onPress={onPress} style={{ alignItems: 'center' }}>
+      <PressableScale accessibilityRole="button" accessibilityLabel={song?.title ?? 'Play from YouTube link'} onPress={onPress} style={{ alignItems: 'center' }}>
         <Artwork uri={song?.thumbnail ?? ''} size={90} />
-      </Pressable>
+      </PressableScale>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text
           variant="caption"
@@ -213,11 +215,11 @@ function FeatureCard({ song, onPress, onMenu }: { song?: Song; onPress: () => vo
           style={{ flex: 1, minWidth: 0, paddingRight: spacing.xs, textAlignVertical: 'center' }}>
           {song?.artist ?? 'Paste link'}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Play from YouTube link" hitSlop={10} onPress={onMenu}>
+        <PressableScale accessibilityRole="button" accessibilityLabel="Play from YouTube link" hitSlop={10} onPress={onMenu}>
           <EllipsisVertical size={28} color={colors.ink} />
-        </Pressable>
+        </PressableScale>
       </View>
-    </View>
+    </Squircle>
   );
 }
 

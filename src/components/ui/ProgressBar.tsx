@@ -4,10 +4,12 @@
  * and web. Uses state (not refs) for width, so handlers always see fresh values.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { Text } from '@/components/ui/Text';
+import { springs } from '@/design/motion';
 import { colors, rounded } from '@/design/tokens';
 
 export interface ProgressBarProps {
@@ -52,6 +54,14 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
     onPanResponderTerminate: () => setDragFraction(null),
   });
 
+  // The thumb swells while a finger is on it.
+  const held = dragFraction !== null;
+  const thumbScale = useSharedValue(1);
+  useEffect(() => {
+    thumbScale.value = withSpring(held ? 1.3 : 1, springs.release);
+  }, [held, thumbScale]);
+  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ scale: thumbScale.value }] }));
+
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const shown = dragFraction ?? Math.max(0, Math.min(1, progress));
 
@@ -65,9 +75,9 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
         <View style={{ width: `${shown * 100}%`, height: '100%', backgroundColor: color, borderRadius: rounded.pill }} />
       </View>
       {showThumb && thumbLabel ? (
-        <View
+        <Animated.View
           pointerEvents="none"
-          style={{
+          style={[thumbStyle, {
             position: 'absolute',
             left: `${shown * 100}%`,
             marginLeft: -18,
@@ -80,15 +90,15 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
             borderColor: colors.hairlineStrong,
             alignItems: 'center',
             boxShadow: '0px 1px 3px rgba(0,0,0,0.2)',
-          }}>
+          }]}>
           <Text variant="caption" color="muted" style={{ fontSize: 9, lineHeight: 12 }}>
             {thumbLabel}
           </Text>
-        </View>
+        </Animated.View>
       ) : showThumb ? (
-        <View
+        <Animated.View
           pointerEvents="none"
-          style={{
+          style={[thumbStyle, {
             position: 'absolute',
             left: `${shown * 100}%`,
             marginLeft: -7,
@@ -96,7 +106,7 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
             height: 14,
             borderRadius: rounded.full,
             backgroundColor: color,
-          }}
+          }]}
         />
       ) : null}
     </View>

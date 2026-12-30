@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react-native';
 
 import { IconButton } from '@/components/ui/Button';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { colors, rounded, sizes } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -36,11 +37,13 @@ export function PlayerControls() {
         size={sizes.playButton}
         onPress={togglePlay}
         style={{ backgroundColor: colors.ink, borderRadius: rounded.full }}>
-        {isPlaying ? (
-          <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
-        ) : (
-          <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 2 }} />
-        )}
+        <IconSwap id={isPlaying ? 'pause' : 'play'}>
+          {isPlaying ? (
+            <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
+          ) : (
+            <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 2 }} />
+          )}
+        </IconSwap>
       </IconButton>
 
       <IconButton label="Next" onPress={next}>

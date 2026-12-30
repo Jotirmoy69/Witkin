@@ -5,9 +5,10 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, TextInput, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { ChevronLeft, Play, Settings2, Sparkles, Trash2, X } from 'lucide-react-native';
 
+import { SquircleInput } from '@/components/ui/Squircle';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Dialog } from '@/components/ui/Dialog';
@@ -97,14 +98,14 @@ export function PlaylistScreen() {
 
 {editing ? (
           <View style={{ gap: spacing.sm, marginVertical: spacing.base }}>
-            <TextInput
+            <SquircleInput
               value={playlist.name}
               onChangeText={(t) => renamePlaylist(playlist.id, t)}
               placeholder="Playlist name"
               placeholderTextColor={colors.muted}
               style={inputStyle}
             />
-            <TextInput
+            <SquircleInput
               value={playlist.description ?? ''}
               onChangeText={(t) => updateDescription(playlist.id, t)}
               placeholder="Add a description"

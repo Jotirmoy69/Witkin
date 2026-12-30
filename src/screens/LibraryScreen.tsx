@@ -7,13 +7,14 @@
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Play, Plus } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Artwork } from '@/components/ui/Artwork';
 import { IconButton } from '@/components/ui/Button';
 import { CreatePlaylistDialog } from '@/components/ui/CreatePlaylistDialog';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -75,20 +76,19 @@ function LibraryCard({ width, name, onOpen, onPlay }: { width: number; name: str
   return (
     <View style={{ width }}>
       <View style={{ position: 'relative' }}>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={name}
           onPress={onOpen}
-          style={(s) => ({
+          style={{
             borderRadius: rounded.xxl,
             backgroundColor: colors.surfaceCard,
             borderWidth: 0.5,
             borderColor: colors.hairlineStrong,
             padding: spacing.base,
             paddingBottom: spacing.lg,
-            opacity: s.pressed ? 0.92 : 1,
             ...shadows.card,
-          })}>
+          }}>
           <View style={{ alignItems: 'center', paddingVertical: spacing.xs }}>
             <Artwork size={diskSize} />
           </View>
@@ -97,12 +97,13 @@ function LibraryCard({ width, name, onOpen, onPlay }: { width: number; name: str
               {name}
             </Text>
           </View>
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Play ${name}`}
           hitSlop={8}
+          scale={0.85}
           onPress={onPlay}
           style={{
             position: 'absolute',
@@ -116,7 +117,7 @@ function LibraryCard({ width, name, onOpen, onPlay }: { width: number; name: str
             justifyContent: 'center',
           }}>
           <Play size={14} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 1 }} />
-        </Pressable>
+        </PressableScale>
       </View>
     </View>
   );

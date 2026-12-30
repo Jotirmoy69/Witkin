@@ -5,10 +5,11 @@
  */
 
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Play } from 'lucide-react-native';
 
 import { Artwork } from '@/components/ui/Artwork';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
 
@@ -35,19 +36,18 @@ export function Card({ title, subtitle, imageUri, width = sizes.shelfCard, shape
       style={{ width }}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={title}
         onPress={onPress}
-        style={(state) => ({
+        style={{
           padding: pad,
           borderRadius: rounded.feature,
           backgroundColor: colors.surfaceCard,
           borderWidth: 0.5,
           borderColor: colors.hairlineStrong,
-          opacity: state.pressed ? 0.92 : 1,
           ...shadows.card,
-        })}>
+        }}>
         <View style={{ alignItems: 'center' }}>
           <Artwork uri={imageUri} size={diskSize} />
         </View>
@@ -59,10 +59,10 @@ export function Card({ title, subtitle, imageUri, width = sizes.shelfCard, shape
             {subtitle}
           </Text>
         ) : null}
-      </Pressable>
+      </PressableScale>
 
       {onPlay ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Play ${title}`}
           onPress={onPlay}
@@ -82,7 +82,7 @@ export function Card({ title, subtitle, imageUri, width = sizes.shelfCard, shape
             elevation: 8,
           }}>
           <Play size={20} color={colors.onPrimary} fill={colors.onPrimary} />
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   );
