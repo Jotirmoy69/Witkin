@@ -41,7 +41,7 @@ export const useStudioStore = create<StudioState>()(
   persist(
     (set) => ({
       profile: { username: 'Witkins Listener', avatarSeed: 'WL' },
-      settings: { autoplay: true, showPoster: false, streamQuality: 'high', downloadQuality: 'high' },
+      settings: { autoplay: true, showPoster: true, streamQuality: 'high', downloadQuality: 'high' },
       searchHistory: [],
       likedAlbums: ['album-quiet-hours'],
       albums: seededAlbums,
@@ -80,6 +80,13 @@ export const useStudioStore = create<StudioState>()(
     }),
     {
       name: 'witkin-studio',
+      // Posters became the default in version 1: earlier installs saved "off" without choosing it.
+      version: 1,
+      migrate: (persisted, version) => {
+        const saved = persisted as { settings?: Partial<StudioSettings> } | undefined;
+        if (version < 1) delete saved?.settings?.showPoster;
+        return saved;
+      },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ settings: state.settings, profile: state.profile }),
       // Read only the known fields, so settings saved by older versions are dropped.
