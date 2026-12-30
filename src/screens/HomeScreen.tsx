@@ -18,6 +18,7 @@ import { Squircle } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
 import { Artwork } from '@/components/ui/Artwork';
 import { HeaderActionButton } from '@/components/ui/Button';
+import { HomeDiscovery } from '@/components/ui/HomeDiscovery';
 import { PasteYouTubeLinkDialog } from '@/components/ui/PasteYouTubeLinkDialog';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SongRow } from '@/components/ui/SongRow';
@@ -44,7 +45,7 @@ export function HomeScreen() {
   const heroSong: Song | undefined = recentRow[0];
 
   const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
+  const seconds = Math.floor(totalSeconds % 60);
 
   return (
     <Screen padded={false}>
@@ -74,7 +75,13 @@ export function HomeScreen() {
             gap: spacing.sm,
             marginBottom: spacing.xl,
           }}>
-          <StatCard minutes={minutes} seconds={seconds} />
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={`Time spent listening: ${minutes} minutes ${seconds} seconds. Open listening stats`}
+            onPress={() => router.navigate('/stats')}
+            style={{ flex: 1 }}>
+            <StatCard minutes={minutes} seconds={seconds} />
+          </PressableScale>
           <FeatureCard song={heroSong} onPress={() => (heroSong ? play(heroSong, recentRow) : setLinkOpen(true))} onMenu={() => setLinkOpen(true)} />
         </View>
 
@@ -88,6 +95,8 @@ export function HomeScreen() {
       {visibleRecent.map((s) => (
         <SongRow key={s.id} song={s} context={visibleRecent} />
       ))}
+
+      <HomeDiscovery />
 
       <PasteYouTubeLinkDialog visible={linkOpen} onClose={() => setLinkOpen(false)} />
     </Screen>
@@ -149,7 +158,6 @@ function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
   return (
     <Squircle
       style={{
-        flex: 1,
         minHeight: 190,
         borderRadius: rounded.feature,
         backgroundColor: colors.surfaceCard,
