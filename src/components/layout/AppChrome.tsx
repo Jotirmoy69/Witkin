@@ -63,7 +63,7 @@ export function AppChrome() {
           ) : null}
         </>
       ) : !onModal ? (
-        <View style={[styles.mobileBar, { bottom: insets.bottom }]}>
+        <View style={styles.mobileBar}>
           <MiniPlayer />
           <View style={{ height: spacing.xs }} />
           <BottomTabBar />
@@ -100,7 +100,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    // bottom is set inline via insets.bottom
+    // Flush with the screen edge: the tab bar pads itself clear of the system area.
+    bottom: 0,
     pointerEvents: 'box-none',
   },
 });

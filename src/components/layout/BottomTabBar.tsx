@@ -126,7 +126,9 @@ export function BottomTabBar() {
         borderTopRightRadius: rounded.bottomBar,
         paddingTop: spacing.sm,
         paddingHorizontal: spacing.sm,
-        paddingBottom: Math.max(insets.bottom, spacing.xs),
+        // The bar reaches the screen edge, so it covers the system area itself and
+        // keeps the icons above it (3 lower than a full double inset).
+        paddingBottom: Math.max(insets.bottom * 2 - 3, spacing.xs),
         ...shadows.float,
       }}>
       {LEFT.map(renderTab)}
