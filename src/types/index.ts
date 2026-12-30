@@ -9,6 +9,8 @@
 
 /** A playable track. `id` is the YouTube video id. */
 export interface Song {
+  /** Added by Smart Shuffle rather than picked by the listener. */
+  suggested?: boolean;
   id: string;
   /** Where the audio comes from; missing means YouTube. */
   source?: 'youtube' | 'jiosaavn';

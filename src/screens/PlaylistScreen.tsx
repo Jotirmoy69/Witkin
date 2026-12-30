@@ -16,10 +16,8 @@ import { SongRow } from '@/components/ui/SongRow';
 import { SortableHandle } from '@/components/ui/SortableHandle';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
-import { interleaveSmartShuffle } from '@/lib/recommendations';
+import { useSmartShuffle } from '@/hooks/useSmartShuffle';
 import { useLibraryStore } from '@/store/libraryStore';
-import { usePlayerStore } from '@/store/playerStore';
-import { useRecommendationStore } from '@/store/recommendationStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function PlaylistScreen() {
@@ -31,10 +29,7 @@ export function PlaylistScreen() {
   const removeFromPlaylist = useLibraryStore((s) => s.removeFromPlaylist);
   const movePlaylistSong = useLibraryStore((s) => s.movePlaylistSong);
   const deletePlaylist = useLibraryStore((s) => s.deletePlaylist);
-  const playQueue = usePlayerStore((s) => s.playQueue);
-  const smartShuffle = usePlayerStore((s) => s.smartShuffle);
-  const toggleSmartShuffle = usePlayerStore((s) => s.toggleSmartShuffle);
-  const smartShuffleRecs = useRecommendationStore((s) => s.smartShuffleRecs);
+  const smartShuffle = useSmartShuffle(playlist?.songs ?? []);
 
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -68,16 +63,6 @@ export function PlaylistScreen() {
   if (!playlist) {
     return <EmptyState title="Playlist not found" actionLabel="Go to Library" onAction={() => router.navigate('/library')} />;
   }
-
-  const play = async () => {
-    if (playlist.songs.length === 0) return;
-    if (smartShuffle) {
-      const recs = await smartShuffleRecs(playlist.songs);
-      playQueue(interleaveSmartShuffle(playlist.songs, recs), 0);
-    } else {
-      playQueue(playlist.songs, 0);
-    }
-  };
 
   const insertionLineIndex = dropIndex === null || draggingIndex === null || dropIndex === draggingIndex
     ? -1
@@ -141,12 +126,12 @@ export function PlaylistScreen() {
           </Pressable>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.base }}>
-          <Button label="Play" icon={<Play size={16} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={play} />
+          <Button label="Play" icon={<Play size={16} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={() => smartShuffle.start()} />
           <Chip
             label="Smart Shuffle"
-            active={smartShuffle}
-            icon={<Sparkles size={14} color={smartShuffle ? colors.onPrimary : colors.body} />}
-            onPress={toggleSmartShuffle}
+            active={smartShuffle.on}
+            icon={<Sparkles size={14} color={smartShuffle.on ? colors.onPrimary : colors.body} />}
+            onPress={smartShuffle.toggle}
           />
         </View>
       </View>
@@ -185,6 +170,7 @@ export function PlaylistScreen() {
               <SongRow
                 song={song}
                 context={playlist.songs}
+                onPress={smartShuffle.on ? () => smartShuffle.start(song) : undefined}
                 trailing={
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                     <SortableHandle

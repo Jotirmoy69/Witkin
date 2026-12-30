@@ -85,6 +85,8 @@ interface PlayerState {
   playNextId: string | null;
   /** Append recommended songs to the tail (autoplay). De-duped; never touches currentIndex/position. */
   appendToQueue: (songs: Song[]) => void;
+  /** Replace what comes after the current song, without interrupting it. */
+  setUpcoming: (songs: Song[]) => void;
   /** Append recommendations to the autoplay reserve. De-duped vs queue ∪ autoplayQueue ∪ recents. */
   appendToAutoplayQueue: (songs: Song[]) => void;
   /** Remove a song from the autoplay reserve. */
@@ -292,6 +294,18 @@ export const usePlayerStore = create<PlayerState>()(
       }
       if (deduped.length === 0) return state;
       return { queue: [...state.queue, ...deduped] };
+    });
+  },
+
+  setUpcoming: (songs) => {
+    set((state) => {
+      if (state.currentIndex < 0) return state;
+      const head = state.queue.slice(0, state.currentIndex + 1);
+      const seen = new Set(head.map((s) => s.id));
+      // A song picked with "Play Next" stays first.
+      const picked = state.queue.slice(state.currentIndex + 1).filter((s) => s.id === state.playNextId);
+      const rest = [...picked, ...songs].filter((s) => !seen.has(s.id) && !!seen.add(s.id));
+      return { queue: [...head, ...rest], autoplayQueue: [] };
     });
   },
 
