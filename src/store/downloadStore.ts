@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useLibraryStore } from '@/store/libraryStore';
 import { toast } from '@/store/toastStore';
 import { cacheAudio, resolvePlayableUri } from '@/lib/audioCache';
+import { addToPhoneLibrary } from '@/lib/phoneLibrary';
 import type { Song } from '@/types';
 
 export type DownloadStatus = 'idle' | 'downloading' | 'downloaded' | 'error';
@@ -15,6 +16,8 @@ export interface DownloadRecord {
   uri: string;
   bytes: number;
   downloadedAt: number;
+  /** True once a copy is in the phone's Music folder. */
+  inPhoneLibrary?: boolean;
 }
 
 interface ActiveDownload {
@@ -27,6 +30,8 @@ interface DownloadState {
   records: Record<string, DownloadRecord>;
   active: Record<string, ActiveDownload>;
   downloadSong: (song: Song) => Promise<void>;
+  /** Adds earlier downloads that are not in the phone's Music folder yet. */
+  shareDownloads: (songs: Song[]) => Promise<void>;
   getSongStatus: (song: Song) => DownloadStatus;
   getLocalSong: (song: Song) => Song;
   overallProgress: () => number;
@@ -75,6 +80,7 @@ export const useDownloadStore = create<DownloadState>()(
 
         try {
           const output = await saveDownload(song);
+          const inPhoneLibrary = await addToPhoneLibrary(song, output);
           const localSong: Song = { ...song, localUri: output.uri };
           useLibraryStore.getState().addToDownloaded(localSong);
 
@@ -90,11 +96,16 @@ export const useDownloadStore = create<DownloadState>()(
                   uri: output.uri,
                   bytes: output.size ?? state.active[song.id]?.bytesWritten ?? 0,
                   downloadedAt: Date.now(),
+                  inPhoneLibrary,
                 },
               },
             };
           });
-          toast.info('Downloaded. Find it in Library, under "downloaded".');
+          toast.info(
+            inPhoneLibrary
+              ? 'Downloaded. Your other music players can find it too.'
+              : 'Downloaded. Find it in Library, under "downloaded".',
+          );
         } catch {
           set((state) => {
             const nextActive = { ...state.active };
@@ -102,6 +113,18 @@ export const useDownloadStore = create<DownloadState>()(
             return { active: nextActive };
           });
           toast.error('Download failed. Check the connection and try again.');
+        }
+      },
+
+      shareDownloads: async (songs) => {
+        for (const song of songs) {
+          const record = get().records[song.id];
+          if (!record || record.inPhoneLibrary) continue;
+          const file = new File(record.uri);
+          if (!file.exists || !(await addToPhoneLibrary(song, file))) continue;
+          set((state) => ({
+            records: { ...state.records, [song.id]: { ...record, inPhoneLibrary: true } },
+          }));
         }
       },
 

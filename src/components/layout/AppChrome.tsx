@@ -26,6 +26,7 @@ import { UpdatePrompt } from '@/components/ui/UpdatePrompt';
 import { sizes, spacing } from '@/design/tokens';
 import { useAutoplay } from '@/hooks/useAutoplay';
 import { useResponsive } from '@/hooks/useResponsive';
+import { useShareDownloads } from '@/hooks/useShareDownloads';
 
 /** Routes presented as full-screen modals — they hide the visible chrome. */
 const MODAL_ROUTES = ['/now-playing', '/queue'];
@@ -37,6 +38,7 @@ export function AppChrome() {
 
   // Queue refill (Autoplay) runs for the whole session, regardless of route.
   useAutoplay();
+  useShareDownloads();
 
   const onModal = MODAL_ROUTES.includes(pathname);
 
