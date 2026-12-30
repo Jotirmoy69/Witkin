@@ -10,6 +10,7 @@ import { ChevronLeft, Play, Settings2, Sparkles, Trash2, X } from 'lucide-react-
 
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
 import { SortableHandle } from '@/components/ui/SortableHandle';
@@ -36,6 +37,7 @@ export function PlaylistScreen() {
   const smartShuffleRecs = useRecommendationStore((s) => s.smartShuffleRecs);
 
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [dragTranslationY, setDragTranslationY] = useState(0);
@@ -101,10 +103,7 @@ export function PlaylistScreen() {
             <HeaderActionButton
               label="Delete playlist"
               size={40}
-              onPress={() => {
-                deletePlaylist(playlist.id);
-                router.navigate('/library');
-              }}
+              onPress={() => setConfirmingDelete(true)}
               style={{ backgroundColor: 'rgba(255,255,255,0.45)' }}>
               <Trash2 size={18} color={colors.body} />
             </HeaderActionButton>
@@ -155,6 +154,7 @@ export function PlaylistScreen() {
 
   // Only the rows on screen are drawn, so long imported playlists open quickly.
   return (
+    <>
     <FlatList
       style={{ flex: 1, backgroundColor: colors.canvas }}
       contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 160 }}
@@ -209,6 +209,22 @@ export function PlaylistScreen() {
         ) : null
       }
     />
+    <Dialog visible={confirmingDelete} onClose={() => setConfirmingDelete(false)} title="Delete playlist?">
+      <Text variant="bodySm" color="body">
+        "{playlist.name}" will be removed from your library. This cannot be undone.
+      </Text>
+      <Button
+        fullWidth
+        label="Delete"
+        onPress={() => {
+          setConfirmingDelete(false);
+          deletePlaylist(playlist.id);
+          router.navigate('/library');
+        }}
+      />
+      <Button fullWidth label="Cancel" variant="secondary" onPress={() => setConfirmingDelete(false)} />
+    </Dialog>
+    </>
   );
 }
 
