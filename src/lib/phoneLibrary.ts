@@ -10,10 +10,10 @@ import { Platform } from 'react-native';
 
 import type { Song } from '@/types';
 
-const ALBUM = 'Witkin';
+export const PHONE_ALBUM = 'Witkin';
 
 /** What other players will show. Only characters that survive a file URI are kept. */
-function displayName(song: Song): string {
+export function phoneFileName(song: Song): string {
   const name = `${song.title} - ${song.artist}`
     .replace(/[^\p{L}\p{M}\p{N} ._()-]+/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -27,7 +27,7 @@ export async function addToPhoneLibrary(song: Song, source: File): Promise<boole
   // An app built before this feature has no media library; loading it would raise.
   if (Platform.OS !== 'android' || !requireOptionalNativeModule('ExpoMediaLibraryNext')) return false;
   const directory = new Directory(Paths.cache, 'export');
-  const named = new File(directory, displayName(song));
+  const named = new File(directory, phoneFileName(song));
   try {
     const { Album, requestPermissionsAsync } = await import('expo-media-library');
     // Android 10+ lets an app add its own files without asking.
@@ -36,7 +36,7 @@ export async function addToPhoneLibrary(song: Song, source: File): Promise<boole
     directory.create({ idempotent: true, intermediates: true });
     if (named.exists) named.delete();
     await source.copy(named);
-    await Album.create(ALBUM, [named.uri]);
+    await Album.create(PHONE_ALBUM, [named.uri]);
     return true;
   } catch (error) {
     console.warn('Could not add to the phone library', error);

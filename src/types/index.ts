@@ -12,8 +12,8 @@ export interface Song {
   /** Added by Smart Shuffle rather than picked by the listener. */
   suggested?: boolean;
   id: string;
-  /** Where the audio comes from; missing means YouTube. */
-  source?: 'youtube' | 'jiosaavn';
+  /** Where the audio comes from; missing means YouTube. 'local' is a file already on the phone. */
+  source?: 'youtube' | 'jiosaavn' | 'local';
   title: string;
   /** Channel title / artist name. */
   artist: string;
