@@ -1,19 +1,22 @@
 /**
- * StudioScreen — settings: your name, covers or vinyl, playback speed, Autoplay.
+ * StudioScreen — settings: your name, covers or vinyl, playback speed, Autoplay
+ * and playlist import.
  */
 
 import { router } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { ImportPlaylistDialog } from '@/components/ui/ImportPlaylistDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SettingRow } from '@/components/ui/SettingRow';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
+import type { ImportKind } from '@/sources/playlistImport';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 
@@ -42,6 +45,30 @@ function ChipRow({ children }: { children: React.ReactNode }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingVertical: spacing.sm }}>{children}</View>;
 }
 
+function ImportRow({ label, description, onPress }: { label: string; description: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        paddingVertical: spacing.sm,
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <View style={{ flex: 1 }}>
+        <Text variant="titleSm">{label}</Text>
+        <Text variant="bodySm" color="body">
+          {description}
+        </Text>
+      </View>
+      <ChevronRight size={20} color={colors.muted} />
+    </Pressable>
+  );
+}
+
 export function StudioScreen() {
   const profile = useStudioStore((s) => s.profile);
   const autoplay = useStudioStore((s) => s.settings.autoplay);
@@ -53,6 +80,7 @@ export function StudioScreen() {
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
 
   const [username, setUsername] = useState(profile.username);
+  const [importing, setImporting] = useState<ImportKind | null>(null);
 
   return (
     <Screen>
@@ -100,6 +128,11 @@ export function StudioScreen() {
         <SettingRow label="Toggle Poster" description="Show song covers instead of the vinyl disc" value={showPoster} onValueChange={togglePoster} />
       </Section>
 
+      <Section title="Import">
+        <ImportRow label="Import from Spotify" description="Copy a public playlist or album" onPress={() => setImporting('spotify')} />
+        <ImportRow label="Import from YouTube playlist" description="Copy a public or unlisted playlist" onPress={() => setImporting('youtube')} />
+      </Section>
+
       <Section title="Playback">
         <Text variant="captionUpper" color="muted" style={{ marginTop: spacing.sm }}>
           Speed
@@ -112,6 +145,7 @@ export function StudioScreen() {
         <SettingRow label="Autoplay" description="Keep playing recommendations when the queue ends" value={autoplay} onValueChange={toggleAutoplay} />
       </Section>
 
+      <ImportPlaylistDialog kind={importing} onClose={() => setImporting(null)} />
     </Screen>
   );
 }

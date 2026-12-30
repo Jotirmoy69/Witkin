@@ -34,6 +34,8 @@ interface LibraryState {
   playlists: Playlist[];
 
   createPlaylist: (name: string) => Playlist;
+  /** Create a playlist already holding `songs`, without repeats. */
+  addPlaylist: (name: string, songs: Song[]) => Playlist;
   deletePlaylist: (playlistId: string) => void;
   renamePlaylist: (playlistId: string, name: string) => void;
   updatePlaylistDescription: (playlistId: string, description: string) => void;
@@ -64,6 +66,15 @@ export const useLibraryStore = create<LibraryState>()(
           createdAt: get().playlists.length,
         };
         set((state) => ({ playlists: [playlist, ...state.playlists] }));
+        return playlist;
+      },
+
+      addPlaylist: (name, songs) => {
+        const playlist: Playlist = {
+          ...get().createPlaylist(name),
+          songs: [...new Map(songs.map((s) => [s.id, s])).values()],
+        };
+        set((state) => ({ playlists: state.playlists.map((p) => (p.id === playlist.id ? playlist : p)) }));
         return playlist;
       },
 
