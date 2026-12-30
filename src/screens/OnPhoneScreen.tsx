@@ -1,5 +1,6 @@
 /** OnPhoneScreen — the audio files already on this phone, played like any song. */
 
+import { TopFade } from '@/components/ui/TopFade';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Linking, RefreshControl, View } from 'react-native';
@@ -71,20 +72,23 @@ export function OnPhoneScreen() {
   );
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: colors.canvas }}
-      contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 160 }}
-      data={songs}
-      keyExtractor={(song) => song.id}
-      ListHeaderComponent={header}
-      ListEmptyComponent={<State music={music} onAllow={() => void load(true)} />}
-      refreshControl={
-        music?.status === 'ready' ? (
-          <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.ink]} />
-        ) : undefined
-      }
-      renderItem={({ item }) => <SongRow song={item} context={songs} />}
-    />
+    <>
+      <FlatList
+        style={{ flex: 1, backgroundColor: colors.canvas }}
+        contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 160 }}
+        data={songs}
+        keyExtractor={(song) => song.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={<State music={music} onAllow={() => void load(true)} />}
+        refreshControl={
+          music?.status === 'ready' ? (
+            <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.ink]} />
+          ) : undefined
+        }
+        renderItem={({ item }) => <SongRow song={item} context={songs} />}
+      />
+      <TopFade />
+    </>
   );
 }
 
@@ -95,14 +99,14 @@ function State({ music, onAllow }: { music: LocalMusic | undefined; onAllow: () 
       return music.blocked ? (
         <EmptyState
           title="Music access is off"
-          message="Allow Witkin to read music and audio in the phone's settings, under Permissions."
+          message="Allow Witkins to read music and audio in the phone's settings, under Permissions."
           actionLabel="Open settings"
           onAction={() => void Linking.openSettings()}
         />
       ) : (
         <EmptyState
           title="Music access is needed"
-          message="Witkin reads only the audio files on this phone, to list and play them."
+          message="Witkins reads only the audio files on this phone, to list and play them."
           actionLabel="Allow access"
           onAction={onAllow}
         />

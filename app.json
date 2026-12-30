@@ -1,16 +1,20 @@
 {
   "expo": {
-    "name": "witkin",
+    "name": "Witkins",
     "slug": "witkin",
     "owner": "jotirmoy",
     "version": "1.0",
     "orientation": "portrait",
-    "icon": "./assets/images/music-disk-icon.png",
+    "icon": "./assets/images/icon-squircle.png",
     "scheme": "witkin",
     "userInterfaceStyle": "light",
     "backgroundColor": "#f5f5f5",
     "ios": {
-      "icon": "./assets/images/music-disk-icon.png",
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/ios-icon-dark.png",
+        "tinted": "./assets/images/ios-icon-tinted.png"
+      },
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
@@ -19,9 +23,9 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#EBE7E4",
-        "foregroundImage": "./assets/images/music-disk-icon.png",
-        "monochromeImage": "./assets/images/music-disk-icon.png"
+        "backgroundColor": "#00000000",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.witkin",
@@ -52,11 +56,11 @@
         {
           "backgroundColor": "#f5f5f5",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76,
+          "imageWidth": 120,
           "android": {
             "backgroundColor": "#f5f5f5",
             "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
+            "imageWidth": 120
           }
         }
       ]

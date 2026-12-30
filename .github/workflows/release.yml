@@ -86,4 +86,4 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk "witkin-$BUILD.apk"
           gh release create "v$VERSION" "witkin-$BUILD.apk" \
-            --title "Witkin $VERSION" --target "$GITHUB_SHA" --generate-notes
+            --title "Witkins $VERSION" --target "$GITHUB_SHA" --generate-notes

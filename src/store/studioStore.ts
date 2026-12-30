@@ -40,7 +40,7 @@ interface StudioState {
 export const useStudioStore = create<StudioState>()(
   persist(
     (set) => ({
-      profile: { username: 'Witkin Listener', avatarSeed: 'WL' },
+      profile: { username: 'Witkins Listener', avatarSeed: 'WL' },
       settings: { autoplay: true, showPoster: false, streamQuality: 'high', downloadQuality: 'high' },
       searchHistory: [],
       likedAlbums: ['album-quiet-hours'],

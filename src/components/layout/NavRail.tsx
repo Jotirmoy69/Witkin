@@ -30,7 +30,7 @@ export function NavRail() {
         paddingTop: spacing.lg,
       }}>
       <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
-        <Text variant="displaySm">Witkin</Text>
+        <Text variant="displaySm">Witkins</Text>
       </View>
 
       <View style={{ paddingHorizontal: spacing.sm, gap: 2 }}>
