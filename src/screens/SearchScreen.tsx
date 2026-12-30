@@ -1,6 +1,6 @@
 /**
  * SearchScreen — Figma "Search" + "Search Results". A big title, a rounded pill
- * search field, and below it either:
+ * search field, after a search the Songs / Artists / Albums chips, and below them either:
  *   - idle:    "Recent" + recently-played tracks as vinyl rows
  *   - results: "Search Results" + the YouTube matches as vinyl rows
  *   - loading/empty/error: skeletons / typed states
@@ -9,14 +9,16 @@
  */
 
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Keyboard, ScrollView, View } from 'react-native';
 import { Search as SearchIcon, SlidersHorizontal, TriangleAlert, X } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { SmoothInput } from '@/components/ui/SmoothInput';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchBrowseResults, type BrowseKind } from '@/components/ui/SearchBrowseResults';
 import { SkeletonRow } from '@/components/ui/Skeleton';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
@@ -24,6 +26,12 @@ import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useYouTubeSearch } from '@/hooks/useYouTubeSearch';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
+
+const TABS: { id: 'songs' | BrowseKind; label: string }[] = [
+  { id: 'songs', label: 'Songs' },
+  { id: 'artists', label: 'Artists' },
+  { id: 'albums', label: 'Albums' },
+];
 
 function Heading({ children }: { children: string }) {
   return (
@@ -38,6 +46,10 @@ export function SearchScreen() {
   const pushHistory = useStudioStore((s) => s.pushSearchHistory);
   const recents = usePlayerStore((s) => s.recentlyPlayed);
   const recentRow = recents;
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('songs');
+  const searched = status !== 'idle' && submittedQuery !== '';
+  // Songs keeps its own states below; the other two load when their chip is picked.
+  const browsing = searched && tab !== 'songs' ? tab : null;
 
   useEffect(() => {
     if ((status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);
@@ -94,7 +106,17 @@ export function SearchScreen() {
           ) : null}
           <Button label="Search" variant="secondary" onPress={runSearch} style={{ height: 36, alignSelf: 'center' }} />
         </View>
+
+        {searched ? (
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {TABS.map((t) => (
+              <Chip key={t.id} label={t.label} active={tab === t.id} onPress={() => setTab(t.id)} />
+            ))}
+          </View>
+        ) : null}
      </View>
+
+      {browsing ? <SearchBrowseResults key={`${browsing}:${submittedQuery}`} kind={browsing} query={submittedQuery} /> : null}
 
       {status === 'idle' ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 160 }}>
@@ -105,7 +127,7 @@ export function SearchScreen() {
         </ScrollView>
       ) : null}
 
-      {status === 'loading' ? (
+      {!browsing && status === 'loading' ? (
         <View style={{ paddingHorizontal: spacing.base, gap: spacing.xs }}>
           {Array.from({ length: 8 }).map((_, i) => (
             <SkeletonRow key={i} />
@@ -113,7 +135,7 @@ export function SearchScreen() {
         </View>
       ) : null}
 
-      {status === 'success' ? (
+      {!browsing && status === 'success' ? (
         <FlatList
           data={results}
           keyExtractor={(item) => item.id}
@@ -124,11 +146,11 @@ export function SearchScreen() {
         />
       ) : null}
 
-      {status === 'empty' ? (
+      {!browsing && status === 'empty' ? (
         <EmptyState icon={<SearchIcon size={40} color={colors.muted} />} title="No results" message={`Nothing matched "${query}". Try a different search.`} />
       ) : null}
 
-      {status === 'error' ? (
+      {!browsing && status === 'error' ? (
         <EmptyState
           icon={<TriangleAlert size={40} color={colors.semanticError} />}
           title={errorKind === 'missingKey' ? 'API key missing' : errorKind === 'quota' ? 'Search unavailable' : 'Connection problem'}
