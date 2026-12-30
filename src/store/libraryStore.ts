@@ -44,9 +44,9 @@ interface LibraryState {
 }
 
 let playlistCounter = 0;
-function nextPlaylistId(existing: Playlist[]): string {
+function nextPlaylistId(): string {
   playlistCounter += 1;
-  return `pl_${existing.length}_${playlistCounter}`;
+  return `pl_${Date.now().toString(36)}_${playlistCounter}`;
 }
 
 export const useLibraryStore = create<LibraryState>()(
@@ -57,7 +57,7 @@ export const useLibraryStore = create<LibraryState>()(
       createPlaylist: (name) => {
         const trimmed = name.trim();
         const playlist: Playlist = {
-          id: nextPlaylistId(get().playlists),
+          id: nextPlaylistId(),
           name: trimmed.length > 0 ? trimmed : 'New Playlist',
           description: '',
           songs: [],
