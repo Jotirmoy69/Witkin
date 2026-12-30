@@ -27,6 +27,9 @@ async function post(url: string, body: object, headers: Record<string, string>, 
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
     signal,
+    // React Native keeps YouTube's cookies otherwise, and stale ones get the app
+    // answered with "Sign in to confirm you're not a bot".
+    credentials: 'omit',
   });
   if (!res.ok) throw new SourceError('youtube', `YouTube returned ${res.status}`);
   return res.json();
@@ -131,6 +134,13 @@ async function resolve(videoId: string, quality: Quality, signal?: AbortSignal):
   };
 }
 
+/** A refused request often works with a new session, so try once more. */
+const resolveWithRetry: typeof resolve = (videoId, quality, signal) =>
+  resolve(videoId, quality, signal).catch(() => {
+    visitor = null;
+    return resolve(videoId, quality, signal);
+  });
+
 export const youtube: MusicSource = {
   id: 'youtube',
 
@@ -157,7 +167,7 @@ export const youtube: MusicSource = {
       .filter((t): t is Track => t !== null);
   },
 
-  stream: resolve,
+  stream: resolveWithRetry,
 
   // YouTube can turn a session bad: its links then stop after the first 1 MB.
   reset() {

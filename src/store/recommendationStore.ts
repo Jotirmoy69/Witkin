@@ -152,18 +152,39 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
     }, AUTOPLAY_DEBOUNCE);
   },
 
-  smartShuffleRecs: async (base, count = Math.max(4, Math.floor(base.length / 3))) => {
-    const seed = base[0];
-    if (!seed) return [];
-    const profile = currentProfile();
-    const queries = generateSeedQueries(seed, profile);
-    const batches = await Promise.all(queries.map((q) => searchVideos(q).catch(() => [] as Song[])));
-    const candidates = ([] as Song[]).concat(...batches);
-    return rankAndDiversify(candidates, profile, {
-      count,
-      seedArtist: seed.artist,
-      explorationEvery: 1, // all discovery for the injected picks
-    }).map((r) => r.song);
+  smartShuffleRecs: async (base, count = Math.min(15, Math.max(3, Math.floor(base.length / 3)))) => {
+    // Songs by a few of the playlist's artists, picked at random so each run differs.
+    const artists = [...new Set(base.map((s) => s.artist.split(/,|&/)[0].trim()).filter(Boolean))]
+      .map((name) => ({ name, order: Math.random() }))
+      .sort((a, b) => a.order - b.order)
+      .slice(0, 3);
+    // A search for a name also returns other people's songs; keep only the artist's own.
+    const batches = await Promise.all(
+      artists.map(async ({ name }) => {
+        const found = await searchVideos(name).catch(() => [] as Song[]);
+        return found.filter((s) => s.artist.toLowerCase().includes(name.toLowerCase()));
+      }),
+    );
+
+    // The same song has a different id on each source, so compare titles too.
+    const title = (s: Song) => s.title.split(/ \(| - /)[0].trim().toLowerCase();
+    const seenIds = new Set(base.map((s) => s.id));
+    const seenTitles = new Set(base.map(title));
+    const picks: Song[] = [];
+    for (let i = 0; picks.length < count && batches.some((batch) => i < batch.length); i++) {
+      for (const batch of batches) {
+        const song = batch[i];
+        if (!song || picks.length >= count) continue;
+        const length = song.durationSeconds;
+        if (length !== null && (length < 60 || length > 600)) continue;
+        if (/karaoke|instrumental/i.test(`${song.title} ${song.artist}`)) continue;
+        if (seenIds.has(song.id) || seenTitles.has(title(song))) continue;
+        seenIds.add(song.id);
+        seenTitles.add(title(song));
+        picks.push(song);
+      }
+    }
+    return picks;
   },
 
   buildShelves: async () => {
