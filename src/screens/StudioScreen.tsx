@@ -3,6 +3,7 @@
  * audio quality and playlist import.
  */
 
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
@@ -11,7 +12,6 @@ import { Platform, Pressable, View } from 'react-native';
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { EqualizerSettings } from '@/components/ui/EqualizerSettings';
 import { ImportPlaylistDialog } from '@/components/ui/ImportPlaylistDialog';
 import { QualitySettings } from '@/components/ui/QualitySettings';
@@ -44,10 +44,6 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
       </Squircle>
     </View>
   );
-}
-
-function ChipRow({ children }: { children: React.ReactNode }) {
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingVertical: spacing.sm }}>{children}</View>;
 }
 
 function ImportRow({ label, description, onPress }: { label: string; description: string; onPress: () => void }) {
@@ -125,7 +121,7 @@ export function StudioScreen() {
               paddingHorizontal: spacing.sm,
               paddingVertical: spacing.sm,
               fontFamily: fonts.interRegular,
-              fontSize: 15,
+              fontSize: 15, letterSpacing: -0.23,
             }}
           />
         </View>
@@ -149,11 +145,9 @@ export function StudioScreen() {
         <Text variant="captionUpper" color="muted" style={{ marginTop: spacing.sm }}>
           Speed
         </Text>
-        <ChipRow>
-          {RATES.map((r) => (
-            <Chip key={r} label={`${r}×`} active={playbackRate === r} onPress={() => setPlaybackRate(r)} />
-          ))}
-        </ChipRow>
+        <View style={{ marginVertical: spacing.xs }}>
+          <SegmentedControl options={RATES.map((r) => ({ id: r, label: `${r}×` }))} value={playbackRate} onChange={setPlaybackRate} />
+        </View>
         <EqualizerSettings />
         <SettingRow label="Autoplay" description="Keep playing recommendations when the queue ends" value={autoplay} onValueChange={toggleAutoplay} />
       </Section>

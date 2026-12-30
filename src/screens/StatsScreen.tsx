@@ -1,5 +1,6 @@
 /** StatsScreen — how long you have listened, the last week, and what you play most. */
 
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
@@ -7,7 +8,6 @@ import { View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { IconButton } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
 import { Squircle } from '@/components/ui/Squircle';
@@ -105,9 +105,12 @@ export function StatsScreen() {
 
         {topSongs.length > 0 ? (
           <>
-            <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.lg }}>
-              <Chip label="By time" active={by === 'seconds'} onPress={() => setBy('seconds')} />
-              <Chip label="By plays" active={by === 'plays'} onPress={() => setBy('plays')} />
+            <View style={{ marginTop: spacing.lg }}>
+              <SegmentedControl
+                options={[{ id: 'seconds', label: 'By time' }, { id: 'plays', label: 'By plays' }]}
+                value={by}
+                onChange={setBy}
+              />
             </View>
             {since ? (
               <Text variant="caption" color="muted" style={{ marginTop: spacing.xs }}>

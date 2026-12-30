@@ -1,4 +1,5 @@
 import { EllipsisVertical } from 'lucide-react-native';
+import { haptics } from '@/lib/haptics';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -73,7 +74,10 @@ export function SongRow({
         <View style={{ flex: 1, minWidth: 0, overflow: 'hidden', padding: spacing.xs }}>
           <Pressable
             onPress={onPress ?? (() => play(song, context))}
-            onLongPress={() => setMenuOpen(true)}
+            onLongPress={() => {
+              haptics.longPress();
+              setMenuOpen(true);
+            }}
             onPressIn={press.pressIn}
             onPressOut={press.pressOut}
             accessibilityRole="button"

@@ -22,6 +22,8 @@ export function Text({ variant = 'bodyMd', color = 'ink', style, ...rest }: Text
   return (
     <RNText
       style={[typography[variant], { color: colors[color] }, androidTextStyle, style]}
+      // Follows the system text size, held back where big type would break a row.
+      maxFontSizeMultiplier={variant.startsWith('display') ? 1.2 : 1.4}
       {...textProps}
       ellipsizeMode={ellipsizeMode}
     />

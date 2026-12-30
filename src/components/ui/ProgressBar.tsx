@@ -10,6 +10,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { Text } from '@/components/ui/Text';
 import { springs } from '@/design/motion';
+import { haptics } from '@/lib/haptics';
 import { colors, rounded } from '@/design/tokens';
 
 export interface ProgressBarProps {
@@ -45,7 +46,11 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
       left.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
       setDragFraction(fractionAt(e.nativeEvent.pageX));
     },
-    onPanResponderMove: (e) => setDragFraction(fractionAt(e.nativeEvent.pageX)),
+    onPanResponderMove: (e) => {
+      const f = fractionAt(e.nativeEvent.pageX);
+      if ((f === 0 || f === 1) && f !== dragFraction) haptics.selection();
+      setDragFraction(f);
+    },
     onPanResponderRelease: (e) => {
       const f = fractionAt(e.nativeEvent.pageX);
       setDragFraction(null);
@@ -61,6 +66,8 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
     thumbScale.value = withSpring(held ? 1.3 : 1, springs.release);
   }, [held, thumbScale]);
   const thumbStyle = useAnimatedStyle(() => ({ transform: [{ scale: thumbScale.value }] }));
+  // Driven by the same spring as the thumb, from 1 to 1.3.
+  const trackStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 + (thumbScale.value - 1) * 3 }] }));
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const shown = dragFraction ?? Math.max(0, Math.min(1, progress));
@@ -71,9 +78,9 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
       {...(onSeek ? responder.panHandlers : {})}
       hitSlop={{ top: 12, bottom: 12 }}
       style={{ justifyContent: 'center', height: Math.max(height, showThumb ? 16 : height) }}>
-      <View pointerEvents="none" style={{ height, borderRadius: rounded.pill, backgroundColor: trackColor, overflow: 'hidden' }}>
+      <Animated.View pointerEvents="none" style={[{ height, borderRadius: rounded.pill, backgroundColor: trackColor, overflow: 'hidden' }, trackStyle]}>
         <View style={{ width: `${shown * 100}%`, height: '100%', backgroundColor: color, borderRadius: rounded.pill }} />
-      </View>
+      </Animated.View>
       {showThumb && thumbLabel ? (
         <Animated.View
           pointerEvents="none"
@@ -91,7 +98,7 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
             alignItems: 'center',
             boxShadow: '0px 1px 3px rgba(0,0,0,0.2)',
           }]}>
-          <Text variant="caption" color="muted" style={{ fontSize: 9, lineHeight: 12 }}>
+          <Text variant="caption" color="muted" style={{ fontSize: 11, lineHeight: 13, letterSpacing: 0.06 }}>
             {thumbLabel}
           </Text>
         </Animated.View>

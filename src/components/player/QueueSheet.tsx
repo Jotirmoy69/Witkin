@@ -3,13 +3,14 @@
  * with remove) and "Recently played". Save / Restore / Clear queue actions.
  */
 
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { ChevronDown, X } from 'lucide-react-native';
 
 import { Button, IconButton } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
@@ -88,16 +89,20 @@ export function QueueSheet() {
         <View style={{ width: 40 }} />
       </View>
 
-      <View style={{ flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.base, paddingVertical: spacing.sm }}>
-        <Chip label="Up Next" active={tab === 'queue'} onPress={() => setTab('queue')} />
-        <Chip label="Recently played" active={tab === 'recent'} onPress={() => setTab('recent')} />
+      <View style={{ paddingHorizontal: spacing.base, paddingVertical: spacing.sm }}>
+        <SegmentedControl
+          options={[{ id: 'queue', label: 'Up Next' }, { id: 'recent', label: 'Recently played' }]}
+          value={tab}
+          onChange={setTab}
+        />
       </View>
 
       {tab === 'queue' ? (
         queue.length === 0 ? (
           <EmptyState title="The queue is empty" message="Play a song or start a radio to fill it up." actionLabel="Browse" onAction={() => router.navigate('/')} />
         ) : (
-          <FlatList
+          <Animated.FlatList
+            itemLayoutAnimation={LinearTransition.springify().dampingRatio(1).duration(350)}
             data={rows}
             keyExtractor={(row) => row.key}
             renderItem={renderRow}

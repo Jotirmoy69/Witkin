@@ -6,6 +6,7 @@
  * Now Playing; the ⋮ opens the song context menu.
  */
 
+import { haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -104,7 +105,10 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
             )}
           </IconSwap>
         </IconButton>
-        <IconButton label={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'} onPress={togglePlay}>
+        <IconButton label={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'} onPress={() => {
+          haptics.impact();
+          togglePlay();
+        }}>
           {pendingPlay ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : (

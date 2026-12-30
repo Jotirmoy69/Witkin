@@ -8,6 +8,7 @@
  * Search itself runs through the untouched useYouTubeSearch hook.
  */
 
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Keyboard, ScrollView, View } from 'react-native';
@@ -16,7 +17,6 @@ import { Search as SearchIcon, SlidersHorizontal, TriangleAlert, X } from 'lucid
 import { Screen } from '@/components/layout/Screen';
 import { SmoothInput } from '@/components/ui/SmoothInput';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchBrowseResults, type BrowseKind } from '@/components/ui/SearchBrowseResults';
 import { SkeletonRow } from '@/components/ui/Skeleton';
@@ -97,7 +97,7 @@ export function SearchScreen() {
             placeholderTextColor={colors.muted}
             returnKeyType="search"
             onSubmitEditing={runSearch}
-            style={{ flex: 1, color: colors.ink, paddingVertical: spacing.sm, fontFamily: fonts.interRegular, fontSize: 15 }}
+            style={{ flex: 1, color: colors.ink, paddingVertical: spacing.sm, fontFamily: fonts.interRegular, fontSize: 15, letterSpacing: -0.23 }}
           />
           {query.length > 0 ? (
             <IconButton label="Clear search" size={28} onPress={() => setQuery('')}>
@@ -108,11 +108,7 @@ export function SearchScreen() {
         </View>
 
         {searched ? (
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {TABS.map((t) => (
-              <Chip key={t.id} label={t.label} active={tab === t.id} onPress={() => setTab(t.id)} />
-            ))}
-          </View>
+          <SegmentedControl options={TABS} value={tab} onChange={setTab} />
         ) : null}
      </View>
 

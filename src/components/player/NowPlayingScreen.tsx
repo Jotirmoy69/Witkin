@@ -5,6 +5,7 @@
  * next. The top-right ⋮ opens the song menu. Swipe down to dismiss.
  */
 
+import { haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
@@ -174,7 +175,7 @@ export function NowPlayingScreen() {
               hitSlop={8}
               onPress={() => openArtist(song)}
               style={{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: 2 }}>
-              <Text variant="titleMd" color="muted" numberOfLines={1} style={{ fontSize: 18 }}>
+              <Text variant="titleMd" color="muted" numberOfLines={1}>
                 {song.artist}
               </Text>
             </PressableScale>
@@ -224,7 +225,10 @@ export function NowPlayingScreen() {
           <PressableScale scale={0.86} dim={0.7}
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'}
-            onPress={togglePlay}
+            onPress={() => {
+              haptics.impact();
+              togglePlay();
+            }}
             style={{
               width: 72,
               height: 72,
@@ -246,7 +250,10 @@ export function NowPlayingScreen() {
             )}
           </PressableScale>
 
-          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={next}>
+          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={() => {
+            haptics.impact();
+            next();
+          }}>
             <SkipForward size={28} color={colors.ink} fill={colors.ink} />
           </PressableScale>
         </View>

@@ -2,10 +2,11 @@
  * SettingRow — a labelled row with a trailing Switch. Used across Studio.
  */
 
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
+import { Switch } from '@/components/ui/Switch';
 import { Text } from '@/components/ui/Text';
-import { colors, spacing } from '@/design/tokens';
+import { spacing } from '@/design/tokens';
 
 export interface SettingRowProps {
   label: string;
@@ -25,13 +26,7 @@ export function SettingRow({ label, description, value, onValueChange }: Setting
           </Text>
         ) : null}
       </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
-        thumbColor={colors.ink}
-        accessibilityLabel={label}
-      />
+      <Switch value={value} onValueChange={onValueChange} label={label} />
     </View>
   );
 }

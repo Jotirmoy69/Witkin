@@ -1,8 +1,8 @@
 /** Studio controls for the audio quality of playback and of downloads. */
 
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { View } from 'react-native';
 
-import { Chip } from '@/components/ui/Chip';
 import { Text } from '@/components/ui/Text';
 import { spacing } from '@/design/tokens';
 import type { Quality } from '@/sources/types';
@@ -25,16 +25,11 @@ export function QualitySettings() {
           <Text variant="captionUpper" color="muted">
             {title}
           </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-            {(Object.keys(LABELS) as Quality[]).map((quality) => (
-              <Chip
-                key={quality}
-                label={LABELS[quality]}
-                active={settings[key] === quality}
-                onPress={() => setQuality(key, quality)}
-              />
-            ))}
-          </View>
+          <SegmentedControl
+            options={(Object.keys(LABELS) as Quality[]).map((id) => ({ id, label: LABELS[id] }))}
+            value={settings[key]}
+            onChange={(quality) => setQuality(key, quality)}
+          />
         </View>
       ))}
       <Text variant="bodySm" color="body">

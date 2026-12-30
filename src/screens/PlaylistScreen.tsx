@@ -3,6 +3,7 @@
  * Shuffle, per-track remove, and delete. Reached from the library + nav rail.
  */
 
+import { TopFade } from '@/components/ui/TopFade';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
@@ -196,6 +197,7 @@ export function PlaylistScreen() {
         ) : null
       }
     />
+    <TopFade />
     <Dialog visible={confirmingDelete} onClose={() => setConfirmingDelete(false)} title="Delete playlist?">
       <Text variant="bodySm" color="body">
         "{playlist.name}" will be removed from your library. This cannot be undone.
@@ -233,7 +235,7 @@ const inputStyle = {
   paddingHorizontal: spacing.sm,
   paddingVertical: spacing.sm,
   fontFamily: fonts.interRegular,
-  fontSize: 15,
+  fontSize: 15, letterSpacing: -0.23,
 } as const;
 
 export default PlaylistScreen;

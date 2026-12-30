@@ -1,5 +1,7 @@
 /** LikedScreen — hearted songs (play or shuffle them) and hearted artists. */
 
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { TopFade } from '@/components/ui/TopFade';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
@@ -8,7 +10,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Artwork } from '@/components/ui/Artwork';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HeartPop } from '@/components/ui/HeartPop';
 import { LikeButton } from '@/components/ui/LikeButton';
@@ -45,9 +46,12 @@ export function LikedScreen() {
       <Text variant="caption" color="muted">
         {count} {count === 1 ? noun : `${noun}s`}
       </Text>
-      <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.base }}>
-        <Chip label="Songs" active={tab === 'songs'} onPress={() => setTab('songs')} />
-        <Chip label="Artists" active={tab === 'artists'} onPress={() => setTab('artists')} />
+      <View style={{ marginTop: spacing.base }}>
+        <SegmentedControl
+          options={[{ id: 'songs', label: 'Songs' }, { id: 'artists', label: 'Artists' }]}
+          value={tab}
+          onChange={setTab}
+        />
       </View>
       {tab === 'songs' && songs.length > 0 ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.base }}>
@@ -63,37 +67,43 @@ export function LikedScreen() {
 
   if (tab === 'artists') {
     return (
-      <FlatList
-        key="artists"
-        style={listStyle}
-        contentContainerStyle={contentStyle}
-        data={artists}
-        keyExtractor={(artist) => artist.id}
-        ListHeaderComponent={header}
-        ListEmptyComponent={<EmptyState title="No liked artists yet" message="Follow an artist from their page and they will show up here." />}
-        renderItem={({ item }) => <ArtistRow artist={item} />}
-      />
+      <>
+        <FlatList
+          key="artists"
+          style={listStyle}
+          contentContainerStyle={contentStyle}
+          data={artists}
+          keyExtractor={(artist) => artist.id}
+          ListHeaderComponent={header}
+          ListEmptyComponent={<EmptyState title="No liked artists yet" message="Follow an artist from their page and they will show up here." />}
+          renderItem={({ item }) => <ArtistRow artist={item} />}
+        />
+        <TopFade />
+      </>
     );
   }
 
   return (
-    <FlatList
-      key="songs"
-      style={listStyle}
-      contentContainerStyle={contentStyle}
-      data={songs}
-      keyExtractor={(song) => song.id}
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        <EmptyState
-          title="No liked songs yet"
-          message="Tap the heart on the player, or in any song's ⋮ menu."
-          actionLabel="Find songs"
-          onAction={() => router.navigate('/search')}
-        />
-      }
-      renderItem={({ item }) => <SongRow song={item} context={songs} trailing={<LikeButton song={item} size={18} onDark />} />}
-    />
+    <>
+      <FlatList
+        key="songs"
+        style={listStyle}
+        contentContainerStyle={contentStyle}
+        data={songs}
+        keyExtractor={(song) => song.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <EmptyState
+            title="No liked songs yet"
+            message="Tap the heart on the player, or in any song's ⋮ menu."
+            actionLabel="Find songs"
+            onAction={() => router.navigate('/search')}
+          />
+        }
+        renderItem={({ item }) => <SongRow song={item} context={songs} trailing={<LikeButton song={item} size={18} onDark />} />}
+      />
+      <TopFade />
+    </>
   );
 }
 

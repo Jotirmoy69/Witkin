@@ -7,6 +7,7 @@
 import { Platform, ScrollView, StatusBar, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TopFade } from '@/components/ui/TopFade';
 import { colors, sizes, spacing } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
 
@@ -41,14 +42,17 @@ export function Screen({ children, scroll = true, padded = true, scrollProps }: 
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.canvas }}
-      contentContainerStyle={{ paddingTop: topPad, paddingBottom: bottomPad }}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      {...scrollProps}>
-      {inner}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingTop: topPad, paddingBottom: bottomPad }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        {...scrollProps}>
+        {inner}
+      </ScrollView>
+      <TopFade />
+    </View>
   );
 }
 
