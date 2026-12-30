@@ -31,7 +31,11 @@ interface ActiveDownload {
 interface DownloadState {
   records: Record<string, DownloadRecord>;
   active: Record<string, ActiveDownload>;
-  downloadSong: (song: Song) => Promise<void>;
+  /** Playlists being downloaded right now. */
+  batches: Record<string, boolean>;
+  downloadSong: (song: Song, quiet?: boolean) => Promise<void>;
+  /** Downloads, one after another, every song not yet on the phone. */
+  downloadPlaylist: (playlistId: string, songs: Song[]) => Promise<void>;
   /** Adds earlier downloads that are not in the phone's Music folder yet. */
   shareDownloads: (songs: Song[]) => Promise<void>;
   getSongStatus: (song: Song) => DownloadStatus;
@@ -40,6 +44,11 @@ interface DownloadState {
 }
 
 const DOWNLOAD_DIR = 'downloads';
+
+/** How many of these songs can be played without a connection. */
+export function downloadedCount(songs: Song[], records: Record<string, DownloadRecord>): number {
+  return songs.filter((song) => song.source === 'local' || records[song.id]).length;
+}
 
 function safeFileName(song: Song, extension: string): string {
   const base = `${song.artist}-${song.title}-${song.id}`
@@ -69,8 +78,29 @@ export const useDownloadStore = create<DownloadState>()(
     (set, get) => ({
       records: {},
       active: {},
+      batches: {},
 
-      downloadSong: async (song) => {
+      downloadPlaylist: async (playlistId, songs) => {
+        if (get().batches[playlistId]) return;
+        const missing = songs.filter((song) => song.source !== 'local' && !get().records[song.id]);
+        if (missing.length === 0) return;
+        set((state) => ({ batches: { ...state.batches, [playlistId]: true } }));
+        toast.info(`Downloading ${missing.length} ${missing.length === 1 ? 'song' : 'songs'}...`);
+        try {
+          for (const song of missing) await get().downloadSong(song, true);
+        } finally {
+          set((state) => {
+            const batches = { ...state.batches };
+            delete batches[playlistId];
+            return { batches };
+          });
+        }
+        const failed = missing.filter((song) => !get().records[song.id]).length;
+        if (failed > 0) toast.error(`${failed} of ${missing.length} songs did not download. Tap Download to retry.`);
+        else toast.info('Playlist downloaded.');
+      },
+
+      downloadSong: async (song, quiet = false) => {
         if (song.source === 'local') {
           toast.info('This song is already on your phone.');
           return;
@@ -80,7 +110,7 @@ export const useDownloadStore = create<DownloadState>()(
           return;
         }
         if (get().active[song.id]) return;
-        toast.info('Downloading...');
+        if (!quiet) toast.info('Downloading...');
         set((state) => ({
           active: { ...state.active, [song.id]: { songId: song.id, bytesWritten: 0, totalBytes: 0 } },
         }));
@@ -110,6 +140,7 @@ export const useDownloadStore = create<DownloadState>()(
               },
             };
           });
+          if (quiet) return;
           toast.info(
             inPhoneLibrary
               ? 'Downloaded. Your other music players can find it too.'
@@ -121,7 +152,7 @@ export const useDownloadStore = create<DownloadState>()(
             delete nextActive[song.id];
             return { active: nextActive };
           });
-          toast.error('Download failed. Check the connection and try again.');
+          if (!quiet) toast.error('Download failed. Check the connection and try again.');
         }
       },
 
@@ -168,6 +199,7 @@ export const useDownloadStore = create<DownloadState>()(
           ...current,
           records: saved?.records ?? current.records,
           active: {},
+          batches: {},
         };
       },
     },

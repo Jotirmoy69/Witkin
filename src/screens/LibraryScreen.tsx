@@ -8,7 +8,7 @@
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Heart, Play, Plus } from 'lucide-react-native';
+import { ArrowDownCircle, Heart, Play, Plus } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Artwork } from '@/components/ui/Artwork';
@@ -20,7 +20,8 @@ import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useSongActions } from '@/hooks/useSongActions';
-import { useLibraryStore } from '@/store/libraryStore';
+import { downloadedCount, useDownloadStore } from '@/store/downloadStore';
+import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
 import { useLikesStore } from '@/store/likesStore';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -30,6 +31,8 @@ interface CardModel {
   onOpen: () => void;
   onPlay: () => void;
   art?: React.ReactNode;
+  cover?: string;
+  downloaded?: boolean;
 }
 
 export function LibraryScreen() {
@@ -40,6 +43,7 @@ export function LibraryScreen() {
   const playQueue = usePlayerStore((s) => s.playQueue);
   const likedSongs = useLikesStore((s) => s.songs);
   const { play } = useSongActions();
+  const records = useDownloadStore((s) => s.records);
 
   const cols = isWide ? 3 : 2;
   const horizontalPad = spacing.base * 2;
@@ -58,6 +62,9 @@ export function LibraryScreen() {
     ...playlists.map((pl) => ({
       key: pl.id,
       name: pl.name,
+      cover: pl.cover ?? pl.songs[0]?.thumbnail,
+      downloaded:
+        pl.id !== DOWNLOADED_PLAYLIST_ID && pl.songs.length > 0 && downloadedCount(pl.songs, records) === pl.songs.length,
       onOpen: () => router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } }),
       onPlay: () => pl.songs.length > 0 && playQueue(pl.songs, 0),
     })),
@@ -77,7 +84,7 @@ export function LibraryScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.base, paddingBottom: 160 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
           {cards.map((c) => (
-            <LibraryCard key={c.key} width={cardWidth} name={c.name} onOpen={c.onOpen} onPlay={c.onPlay} art={c.art} />
+            <LibraryCard key={c.key} width={cardWidth} name={c.name} onOpen={c.onOpen} onPlay={c.onPlay} art={c.art} cover={c.cover} downloaded={c.downloaded} />
           ))}
         </View>
         <OnPhoneRow />
@@ -88,14 +95,14 @@ export function LibraryScreen() {
   );
 }
 
-function LibraryCard({ width, name, onOpen, onPlay, art }: { width: number; name: string; onOpen: () => void; onPlay: () => void; art?: React.ReactNode }) {
+function LibraryCard({ width, name, onOpen, onPlay, art, cover, downloaded }: Omit<CardModel, 'key'> & { width: number }) {
   const diskSize = width * 0.6;
   return (
     <View style={{ width }}>
       <View style={{ position: 'relative' }}>
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={name}
+          accessibilityLabel={downloaded ? `${name}, downloaded` : name}
           onPress={onOpen}
           style={{
             borderRadius: rounded.xxl,
@@ -107,10 +114,11 @@ function LibraryCard({ width, name, onOpen, onPlay, art }: { width: number; name
             ...shadows.card,
           }}>
           <View style={{ alignItems: 'center', paddingVertical: spacing.xs }}>
-            {art ? <View style={{ height: diskSize, justifyContent: 'center' }}>{art}</View> : <Artwork size={diskSize} />}
+            {art ? <View style={{ height: diskSize, justifyContent: 'center' }}>{art}</View> : <Artwork size={diskSize} uri={cover} />}
           </View>
-          <View style={{ paddingRight: 36, marginTop: spacing.sm }}>
-            <Text variant="titleSm" color="ink" numberOfLines={1}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 36, marginTop: spacing.sm }}>
+            {downloaded ? <ArrowDownCircle size={14} color={colors.accent} /> : null}
+            <Text variant="titleSm" color="ink" numberOfLines={1} style={{ flexShrink: 1 }}>
               {name}
             </Text>
           </View>

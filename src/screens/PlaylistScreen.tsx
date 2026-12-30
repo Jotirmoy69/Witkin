@@ -3,12 +3,15 @@
  * Shuffle, per-track remove, and delete. Reached from the library + nav rail.
  */
 
+import SvgGear from '@/assets/gear.svg';
 import { TopFade } from '@/components/ui/TopFade';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { ChevronLeft, Play, Settings2, Sparkles, Trash2, X } from 'lucide-react-native';
+import { Camera, Check, ChevronLeft, Download, Play, Sparkles, Trash2, X } from 'lucide-react-native';
 
+import { Artwork } from '@/components/ui/Artwork';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { SquircleInput } from '@/components/ui/Squircle';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -19,7 +22,11 @@ import { SortableHandle } from '@/components/ui/SortableHandle';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useSmartShuffle } from '@/hooks/useSmartShuffle';
-import { useLibraryStore } from '@/store/libraryStore';
+import { pickPlaylistCover } from '@/lib/playlistCover';
+import { downloadedCount, useDownloadStore } from '@/store/downloadStore';
+import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
+import { useStudioStore } from '@/store/studioStore';
+import { toast } from '@/store/toastStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function PlaylistScreen() {
@@ -32,6 +39,11 @@ export function PlaylistScreen() {
   const movePlaylistSong = useLibraryStore((s) => s.movePlaylistSong);
   const deletePlaylist = useLibraryStore((s) => s.deletePlaylist);
   const smartShuffle = useSmartShuffle(playlist?.songs ?? []);
+  const setPlaylistCover = useLibraryStore((s) => s.setPlaylistCover);
+  const showPoster = useStudioStore((s) => s.settings.showPoster);
+  const records = useDownloadStore((s) => s.records);
+  const downloading = useDownloadStore((s) => !!s.batches[id]);
+  const downloadPlaylist = useDownloadStore((s) => s.downloadPlaylist);
 
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -66,6 +78,18 @@ export function PlaylistScreen() {
     return <EmptyState title="Playlist not found" actionLabel="Go to Library" onAction={() => router.navigate('/library')} />;
   }
 
+  const saved = downloadedCount(playlist.songs, records);
+  const allSaved = playlist.songs.length > 0 && saved === playlist.songs.length;
+
+  const changeCover = async () => {
+    try {
+      const cover = await pickPlaylistCover();
+      if (cover) setPlaylistCover(playlist.id, cover);
+    } catch {
+      toast.error('Could not use that picture. Try another one.');
+    }
+  };
+
   const insertionLineIndex = dropIndex === null || draggingIndex === null || dropIndex === draggingIndex
     ? -1
     : dropIndex > draggingIndex
@@ -85,7 +109,7 @@ export function PlaylistScreen() {
               size={40}
               onPress={() => router.navigate('/studio')}
               style={{ backgroundColor: 'rgba(255,255,255,0.45)' }}>
-              <Settings2 size={20} color={colors.body} />
+              <SvgGear color={colors.body} width={22} height={22} />
             </HeaderActionButton>
             <HeaderActionButton
               label="Delete playlist"
@@ -96,6 +120,17 @@ export function PlaylistScreen() {
             </HeaderActionButton>
           </View>
         </View>
+
+        {showPoster ? (
+          <View style={{ alignSelf: 'center', marginTop: spacing.sm }}>
+            <PressableScale accessibilityRole="button" accessibilityLabel="Change playlist picture" scale={0.97} onPress={() => void changeCover()}>
+              <Artwork size={180} uri={playlist.cover ?? playlist.songs[0]?.thumbnail} />
+              <View style={styles.coverBadge}>
+                <Camera size={16} color={colors.onPrimary} />
+              </View>
+            </PressableScale>
+          </View>
+        ) : null}
 
 {editing ? (
           <View style={{ gap: spacing.sm, marginVertical: spacing.base }}>
@@ -114,6 +149,9 @@ export function PlaylistScreen() {
               multiline
               style={[inputStyle, { minHeight: 64 }]}
             />
+            {showPoster && playlist.cover ? (
+              <Button label="Remove my picture" variant="ghost" onPress={() => setPlaylistCover(playlist.id, undefined)} />
+            ) : null}
             <Button label="Done" variant="secondary" onPress={() => setEditing(false)} />
           </View>
         ) : (
@@ -127,7 +165,7 @@ export function PlaylistScreen() {
             </Text>
           </Pressable>
         )}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.base }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.base }}>
           <Button label="Play" icon={<Play size={16} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={() => smartShuffle.start()} />
           <Chip
             label="Smart Shuffle"
@@ -135,6 +173,23 @@ export function PlaylistScreen() {
             icon={<Sparkles size={14} color={smartShuffle.on ? colors.onPrimary : colors.body} />}
             onPress={smartShuffle.toggle}
           />
+          {playlist.id !== DOWNLOADED_PLAYLIST_ID && playlist.songs.length > 0 ? (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={downloading ? `Downloading, ${saved} of ${playlist.songs.length}` : allSaved ? 'Playlist downloaded' : 'Download playlist'}
+              hitSlop={6}
+              scale={0.9}
+              onPress={() => void downloadPlaylist(playlist.id, playlist.songs)}
+              style={[styles.download, allSaved && { backgroundColor: colors.accent }]}>
+              {downloading ? (
+                <Text variant="caption" color="body">{`${saved}/${playlist.songs.length}`}</Text>
+              ) : allSaved ? (
+                <Check size={20} color={colors.onPrimary} />
+              ) : (
+                <Download size={20} color={colors.body} />
+              )}
+            </PressableScale>
+          ) : null}
         </View>
       </View>
   );
@@ -218,6 +273,28 @@ export function PlaylistScreen() {
 }
 
 const styles = {
+  download: {
+    minWidth: 44,
+    height: 44,
+    paddingHorizontal: 6,
+    borderRadius: rounded.full,
+    backgroundColor: colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  coverBadge: {
+    position: 'absolute' as const,
+    right: 8,
+    bottom: 8,
+    width: 32,
+    height: 32,
+    borderRadius: rounded.full,
+    backgroundColor: colors.accent,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
   insertionLine: {
     height: 3,
     marginHorizontal: spacing.base,
