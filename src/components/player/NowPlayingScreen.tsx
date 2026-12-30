@@ -22,7 +22,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, EllipsisVertical, Pause, Play, Repeat, Repeat1, SkipForward } from 'lucide-react-native';
 
-import { Artwork } from '@/components/ui/Artwork';
+import { Artwork, useShowsPoster } from '@/components/ui/Artwork';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SongMenu } from '@/components/ui/SongMenu';
@@ -71,6 +71,7 @@ export function NowPlayingScreen() {
       }
     });
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
+  const showsPoster = useShowsPoster(song?.thumbnail);
   const diskStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value * 360}deg` }] }));
 
   if (!song) {
@@ -95,7 +96,8 @@ export function NowPlayingScreen() {
 
         {/* Artwork — large vinyl, vertically centred in the upper area */}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Animated.View style={diskStyle}>
+          {/* A vinyl spins; a cover stays still. */}
+          <Animated.View style={showsPoster ? undefined : diskStyle}>
             <Artwork uri={song.thumbnail} size={270} />
           </Animated.View>
         </View>

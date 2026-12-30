@@ -12,6 +12,8 @@ export interface StudioProfile {
 export interface StudioSettings {
   /** Keep playing recommendations after the queue ends. */
   autoplay: boolean;
+  /** Show song covers where the vinyl disc would be. */
+  showPoster: boolean;
 }
 
 interface StudioState {
@@ -25,6 +27,7 @@ interface StudioState {
 
   updateProfile: (username: string) => void;
   toggleAutoplay: () => void;
+  togglePoster: () => void;
   pushSearchHistory: (term: string) => void;
   clearSearchHistory: () => void;
   toggleAlbumLike: (albumId: string) => void;
@@ -35,7 +38,7 @@ export const useStudioStore = create<StudioState>()(
   persist(
     (set) => ({
       profile: { username: 'Witkin Listener', avatarSeed: 'WL' },
-      settings: { autoplay: true },
+      settings: { autoplay: true, showPoster: false },
       searchHistory: ['lofi sunrise', 'late night drive', 'acoustic session'],
       likedAlbums: ['album-quiet-hours'],
       followedArtists: ['artist-ludovico-einaudi', 'artist-avicii'],
@@ -51,6 +54,8 @@ export const useStudioStore = create<StudioState>()(
         }),
 
       toggleAutoplay: () => set((state) => ({ settings: { ...state.settings, autoplay: !state.settings.autoplay } })),
+
+      togglePoster: () => set((state) => ({ settings: { ...state.settings, showPoster: !state.settings.showPoster } })),
 
       pushSearchHistory: (term) =>
         set((state) => {
@@ -87,6 +92,7 @@ export const useStudioStore = create<StudioState>()(
           ...current,
           settings: {
             autoplay: saved?.settings?.autoplay ?? current.settings.autoplay,
+            showPoster: saved?.settings?.showPoster ?? current.settings.showPoster,
           },
           profile: {
             username: saved?.profile?.username ?? current.profile.username,

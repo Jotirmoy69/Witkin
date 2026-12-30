@@ -1,5 +1,5 @@
 /**
- * StudioScreen — settings: your name, playback speed, Autoplay.
+ * StudioScreen — settings: your name, covers or vinyl, playback speed, Autoplay.
  */
 
 import { useState } from 'react';
@@ -45,6 +45,8 @@ export function StudioScreen() {
   const autoplay = useStudioStore((s) => s.settings.autoplay);
   const updateProfile = useStudioStore((s) => s.updateProfile);
   const toggleAutoplay = useStudioStore((s) => s.toggleAutoplay);
+  const showPoster = useStudioStore((s) => s.settings.showPoster);
+  const togglePoster = useStudioStore((s) => s.togglePoster);
   const playbackRate = usePlayerStore((s) => s.playbackRate);
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
 
@@ -87,6 +89,10 @@ export function StudioScreen() {
           />
         </View>
         <Button label="Save profile" variant="secondary" onPress={() => updateProfile(username)} style={{ marginVertical: spacing.sm }} />
+      </Section>
+
+      <Section title="Appearance">
+        <SettingRow label="Toggle Poster" description="Show song covers instead of the vinyl disc" value={showPoster} onValueChange={togglePoster} />
       </Section>
 
       <Section title="Playback">

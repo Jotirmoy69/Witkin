@@ -1,5 +1,5 @@
 /**
- * Artwork — the Witkin "vinyl" record disk, a pixel-faithful reproduction of the
+ * Artwork — the song's cover when "Toggle Poster" is on, otherwise the Witkin "vinyl" record disk, a pixel-faithful reproduction of the
  * Figma `Music Disk` component (assets/Music Disk.svg). Every song, album, and
  * playlist renders as this stylized record instead of a cover image.
  *
@@ -11,22 +11,23 @@
  *  - tone="light"           → cream body + dark label/grooves. For DARK surfaces
  *    (the charcoal mini-player).
  *
- * The `uri` prop is kept for API compatibility with every call site but is no
- * longer used to fetch an image. `radius` is accepted and ignored (a disk is
- * always round).
+ * The vinyl is also shown when there is no `uri` or the cover fails to load.
  */
 
+import { Image } from 'expo-image';
+import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { colors } from '@/design/tokens';
+import { useStudioStore } from '@/store/studioStore';
 
 export type ArtworkTone = 'dark' | 'light';
 
 export interface ArtworkProps {
   uri?: string;
   size: number;
-  /** Accepted for API compatibility; a vinyl disk is always circular. */
+  /** Corner radius of the cover; the vinyl disk is always circular. */
   radius?: number;
   /** Surface the disk sits on. 'dark' = dark vinyl (default); 'light' = cream vinyl. */
   tone?: ArtworkTone;
@@ -40,11 +41,29 @@ const COMET_PATHS = [
   'M68.3847 27.8861C65.2625 25.8762 62.2108 24.5848 58.56 23.9354C67.8804 25.9551 75.2448 35.9476 75.2448 35.9476C75.2448 35.9476 82.1504 45.4968 80.5018 56.7803C81.1572 53.0961 81.5214 49.3974 80.7297 45.7452C79.938 42.093 78.4403 38.6361 76.3222 35.5718C74.204 32.5075 71.5068 29.8959 68.3847 27.8861Z',
 ] as const;
 
-export function Artwork({ size, tone = 'dark', uri: _uri, radius: _radius }: ArtworkProps) {
+/** True when a cover, not the vinyl, is what `Artwork` will draw for `uri`. */
+export function useShowsPoster(uri?: string) {
+  return useStudioStore((s) => s.settings.showPoster) && !!uri;
+}
+
+export function Artwork({ size, tone = 'dark', uri, radius }: ArtworkProps) {
+  const showsPoster = useShowsPoster(uri);
+  const [failedUri, setFailedUri] = useState<string>();
   const body = tone === 'dark' ? colors.vinylBody : colors.vinylLabel;
   const label = tone === 'dark' ? colors.vinylLabel : colors.vinylBody;
   const comet = tone === 'dark' ? colors.vinylLabel : colors.vinylBody;
   const hole = tone === 'dark' ? colors.vinylBody : '#d9d9d9';
+
+  if (showsPoster && uri !== failedUri) {
+    return (
+      <Image
+        source={{ uri }}
+        contentFit="cover"
+        onError={() => setFailedUri(uri)}
+        style={{ width: size, height: size, borderRadius: radius ?? size * 0.12, backgroundColor: body }}
+      />
+    );
+  }
 
   return (
     <View style={{ width: size, height: size }}>
