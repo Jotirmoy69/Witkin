@@ -559,7 +559,7 @@ export const usePlayerStore = create<PlayerState>()(
 
   confirmPlay: () => {
     if (get().pendingPlay) {
-      set({ isPlaying: true, pendingPlay: false });
+      set({ isPlaying: true, pendingPlay: false, isBuffering: false });
     }
   },
 

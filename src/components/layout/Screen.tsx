@@ -29,7 +29,7 @@ export function Screen({ children, scroll = true, padded = true, scrollProps }: 
   const maxWidth = isWide ? sizes.webMaxContent : undefined;
 
   const inner = (
-    <View style={{ width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: padded ? spacing.base : 0 }}>
+    <View style={{ width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: padded ? spacing.base : 0, flex: scroll ? undefined : 1 }}>
       {children}
     </View>
   );
