@@ -83,6 +83,10 @@ interface PlayerState {
   addToQueue: (song: Song, playNext?: boolean) => void;
   /** The song picked with "Play Next"; it wins over shuffle. */
   playNextId: string | null;
+  /** Songs already queued in the native player, so shuffle keeps to its picks. */
+  upNextIds: string[];
+  /** The native player moved to this song by itself; follow it without reloading. */
+  arrive: (songId: string, playing: boolean) => void;
   /** Append recommended songs to the tail (autoplay). De-duped; never touches currentIndex/position. */
   appendToQueue: (songs: Song[]) => void;
   /** Replace what comes after the current song, without interrupting it. */
@@ -149,6 +153,49 @@ function computeNextIndex(
   return linearNext;
 }
 
+/** The songs that follow the current one, in the order `advance` will play them. */
+export function planUpcoming(state: PlayerState, count: number): Song[] {
+  const { queue, autoplayQueue, currentIndex, shuffle, repeat, playNextId, upNextIds } = state;
+  const current = queue[currentIndex];
+  if (!current) return [];
+
+  const plan: Song[] = [];
+  const used = new Set([current.id]);
+  let index = currentIndex;
+  const take = (song: Song) => {
+    used.add(song.id);
+    plan.push(song);
+    index = queue.indexOf(song);
+  };
+
+  const picked = queue.find((song) => song.id === playNextId);
+  if (picked && !used.has(picked.id)) take(picked);
+
+  while (plan.length < count) {
+    if (shuffle) {
+      const kept = upNextIds.map((id) => queue.find((s) => s.id === id)).find((s) => s && !used.has(s.id));
+      const unused = queue.filter((s) => !used.has(s.id));
+      const song = kept ?? unused[Math.floor(Math.random() * unused.length)];
+      if (!song) break;
+      take(song);
+      continue;
+    }
+    let nextIndex = index + 1;
+    if (nextIndex >= queue.length && repeat === 'all') nextIndex = 0;
+    const song = queue[nextIndex];
+    if (!song || used.has(song.id)) break;
+    take(song);
+  }
+
+  if (!shuffle && repeat === 'off' && useStudioStore.getState().settings.autoplay) {
+    for (const song of autoplayQueue) {
+      if (plan.length >= count) break;
+      if (!used.has(song.id)) plan.push(song);
+    }
+  }
+  return plan;
+}
+
 /**
  * True when linear playback has reached the end of `queue` with nothing more to
  * play from it. `repeat` ('all' loops, 'one' repeats) and `shuffle` (keeps
@@ -185,6 +232,34 @@ export const usePlayerStore = create<PlayerState>()(
   seekToken: 0,
   seekTarget: 0,
   playNextId: null,
+  upNextIds: [],
+
+  arrive: (songId, playing) =>
+    set((state) => {
+      let { queue, autoplayQueue } = state;
+      let index = queue.findIndex((s) => s.id === songId);
+      if (index < 0) {
+        const reserved = autoplayQueue.find((s) => s.id === songId);
+        if (!reserved) return state;
+        queue = [...queue, reserved];
+        autoplayQueue = autoplayQueue.filter((s) => s.id !== songId);
+        index = queue.length - 1;
+      }
+      const song = queue[index];
+      return {
+        queue,
+        autoplayQueue,
+        currentIndex: index,
+        position: 0,
+        duration: song.durationSeconds ?? 0,
+        isPlaying: playing,
+        pendingPlay: false,
+        isBuffering: false,
+        playNextId: state.playNextId === songId ? null : state.playNextId,
+        upNextIds: state.upNextIds.filter((id) => id !== songId),
+        recentlyPlayed: pushRecent(state.recentlyPlayed, song),
+      };
+    }),
 
   currentSong: () => {
     const { queue, currentIndex } = get();
@@ -538,6 +613,16 @@ function advance(get: Get, set: Set, isAutoAdvance: boolean): void {
     set({ playNextId: null });
     goTo(picked, queue);
     return;
+  }
+
+  // Go to the song that is already queued in the native player: it is the
+  // shuffle pick, and it skips any song that could not be fetched.
+  if (!(isAutoAdvance && repeat === 'one')) {
+    const planned = queue.findIndex((song) => song.id === get().upNextIds[0]);
+    if (planned >= 0 && planned !== currentIndex) {
+      goTo(planned, queue);
+      return;
+    }
   }
 
   if (isExhausted(currentIndex, queue.length, shuffle, repeat)) {
