@@ -42,6 +42,14 @@ export function decryptMediaUrl(encrypted: string): string {
   return plain.replace(/^http:/, 'https:');
 }
 
+/** The song's public page. Its address cannot be built from the ID, so it is asked for. */
+export async function jiosaavnPage(trackId: string, signal?: AbortSignal): Promise<string> {
+  const data = await call({ __call: 'song.getDetails', pids: trackId }, signal);
+  const url: unknown = data.songs?.[0]?.perma_url;
+  if (typeof url !== 'string' || !url.startsWith('https://')) throw new SourceError('jiosaavn', 'Song has no page');
+  return url;
+}
+
 export const jiosaavn: MusicSource = {
   id: 'jiosaavn',
 
