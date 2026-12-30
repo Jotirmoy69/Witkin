@@ -8,11 +8,12 @@
  * Search itself runs through the untouched useYouTubeSearch hook.
  */
 
+import SvgGear from '@/assets/gear.svg';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Keyboard, ScrollView, View } from 'react-native';
-import { Search as SearchIcon, SlidersHorizontal, TriangleAlert, X } from 'lucide-react-native';
+import { Search as SearchIcon, TriangleAlert, X } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { SmoothInput } from '@/components/ui/SmoothInput';
@@ -66,7 +67,7 @@ export function SearchScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text variant="displayLg">Search</Text>
           <HeaderActionButton label="Open settings" onPress={() => router.navigate('/studio')}>
-            <SlidersHorizontal size={22} color={colors.body} />
+            <SvgGear color={colors.body} width={22} height={22} />
           </HeaderActionButton>
         </View>
 

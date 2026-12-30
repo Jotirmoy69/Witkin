@@ -8,8 +8,9 @@
  * useSongActions, catalog seeds, the persisted listening store).
  */
 
-import { router } from 'expo-router';
-import { Clock, EllipsisVertical, SlidersHorizontal } from 'lucide-react-native';
+import SvgGear from '@/assets/gear.svg';
+import { router, type Href } from 'expo-router';
+import { Clock, EllipsisVertical, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -64,9 +65,14 @@ export function HomeScreen() {
             </Text>
           </ProfileProgress>
 
-          <HeaderActionButton label="Open settings" onPress={() => router.navigate('/studio')}>
-            <SlidersHorizontal size={22} color={colors.body} />
-          </HeaderActionButton>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <HeaderActionButton label="Jam: listen together" onPress={() => router.navigate('/jam' as Href)}>
+              <Users size={22} color={colors.body} strokeWidth={1.5} />
+            </HeaderActionButton>
+            <HeaderActionButton label="Open settings" onPress={() => router.navigate('/studio')}>
+              <SvgGear color={colors.body} width={22} height={22} />
+            </HeaderActionButton>
+          </View>
         </View>
 
         <View
