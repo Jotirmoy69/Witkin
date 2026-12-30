@@ -1,8 +1,22 @@
 diff --git a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt b/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
-index 759b0b0..386c110 100644
+index 759b0b0..c87394d 100644
 --- a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
 +++ b/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
-@@ -709,6 +709,9 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+@@ -337,6 +337,13 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+       .build()
+     exoPlayer = built
+ 
++    // Witkin: tell the equalizer module (same process) which audio session to attach to.
++    fun shareAudioSession(id: Int) { System.setProperty("witkin.audioSessionId", id.toString()) }
++    shareAudioSession(built.audioSessionId)
++    built.addListener(object : Player.Listener {
++      override fun onAudioSessionIdChanged(audioSessionId: Int) = shareAudioSession(audioSessionId)
++    })
++
+     if (config.preloadWindow > 0 && config.cacheMaxSizeBytes != null) {
+       built.preloadConfiguration = ExoPlayer.PreloadConfiguration(
+         /* targetPreloadDurationUs= */ Long.MAX_VALUE  // Full file for auto preloading
+@@ -709,6 +716,9 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
        || player.mediaItemCount == 0
        || player.playbackState == Player.STATE_ENDED) {
        pauseAllPlayersAndStopSelf()
