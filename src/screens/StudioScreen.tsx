@@ -12,6 +12,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
+import { CommunitySettings } from '@/components/ui/CommunitySettings';
 import { EqualizerSettings } from '@/components/ui/EqualizerSettings';
 import { ImportPlaylistDialog } from '@/components/ui/ImportPlaylistDialog';
 import { ProfilePhoto, useProfile } from '@/components/ui/ProfilePhoto';
@@ -204,6 +205,8 @@ export function StudioScreen() {
           />
         </Section>
       ) : null}
+
+      {email ? <CommunitySettings /> : null}
 
       <ImportPlaylistDialog kind={importing} onClose={() => setImporting(null)} />
     </Screen>
