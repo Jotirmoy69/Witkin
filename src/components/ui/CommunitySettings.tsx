@@ -1,16 +1,20 @@
 /**
  * CommunitySettings — how many people use the app. The database also sends who
- * they are, but only to an admin; everyone else gets the number alone.
+ * they are and how long they have listened, but only to an admin; everyone else
+ * gets the number alone.
  */
 
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { PersonStatsSheet } from '@/components/ui/PersonStatsSheet';
 import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
+import { formatListened } from '@/lib/listeningStats';
 import { supabase } from '@/lib/supabase';
 
 interface Person {
@@ -18,19 +22,32 @@ interface Person {
   email: string | null;
   name: string | null;
   photo: string | null;
+  seconds?: number;
 }
 
 interface Community {
   count: number;
   users: Person[] | null;
+  /** Everyone's listening added up; admins only. */
+  seconds?: number | null;
 }
 
 const FIRST = 10;
 const AVATAR = 40;
 
-function PersonRow({ person }: { person: Person }) {
+function PersonRow({ person, onPress }: { person: Person; onPress: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Shows their listening statistics"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        paddingVertical: spacing.xs,
+        opacity: pressed ? 0.5 : 1,
+      })}>
       <View
         style={{
           width: AVATAR,
@@ -56,13 +73,18 @@ function PersonRow({ person }: { person: Person }) {
           {person.email}
         </Text>
       </View>
-    </View>
+      <Text variant="bodySm" color="body">
+        {formatListened(person.seconds ?? 0)}
+      </Text>
+      <ChevronRight size={18} color={colors.mutedSoft} />
+    </Pressable>
   );
 }
 
 export function CommunitySettings() {
   const [data, setData] = useState<Community | null>(null);
   const [all, setAll] = useState(false);
+  const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -89,9 +111,14 @@ export function CommunitySettings() {
         <Text variant="displayLg">{data.count.toLocaleString()}</Text>
         <Text variant="bodySm" color="body" style={{ marginBottom: people.length ? spacing.sm : 0 }}>
           {data.count === 1 ? 'person uses Witkins' : 'people use Witkins'}
+          {typeof data.seconds === 'number' ? ` · ${formatListened(data.seconds)} listened in all` : ''}
         </Text>
         {(all ? people : people.slice(0, FIRST)).map((person) => (
-          <PersonRow key={person.id} person={person} />
+          <PersonRow
+            key={person.id}
+            person={person}
+            onPress={() => setPicked({ id: person.id, title: person.name || person.email || 'No name' })}
+          />
         ))}
         {people.length > FIRST ? (
           <Pressable accessibilityRole="button" onPress={() => setAll(!all)} style={{ paddingVertical: spacing.sm, alignItems: 'center' }}>
@@ -99,6 +126,7 @@ export function CommunitySettings() {
           </Pressable>
         ) : null}
       </Squircle>
+      <PersonStatsSheet person={picked} onClose={() => setPicked(null)} />
     </View>
   );
 }
