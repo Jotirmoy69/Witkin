@@ -1,13 +1,13 @@
 /**
- * StudioScreen — settings: your name, covers or vinyl, playback speed, Autoplay,
- * audio quality and playlist import.
+ * StudioScreen — settings, laid out as grouped lists: profile, listening,
+ * playback, audio quality, import, updates and account.
  */
 
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChartColumn, ChevronLeft, Gauge, Image as ImageIcon, Infinity as InfinityIcon, Info, ListMusic, RefreshCw, SquarePlay } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
@@ -15,14 +15,16 @@ import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { CommunitySettings } from '@/components/ui/CommunitySettings';
 import { EqualizerSettings } from '@/components/ui/EqualizerSettings';
 import { ImportPlaylistDialog } from '@/components/ui/ImportPlaylistDialog';
+import { InstagramMark } from '@/components/ui/InstagramMark';
 import { ProfilePhoto, useProfile } from '@/components/ui/ProfilePhoto';
 import { QualitySettings } from '@/components/ui/QualitySettings';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import { SettingRow } from '@/components/ui/SettingRow';
+import { Group, Row } from '@/components/ui/SettingsGroup';
+import { Switch } from '@/components/ui/Switch';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { installedVersion } from '@/lib/appUpdate';
 import { accountsAvailable } from '@/lib/supabase';
+import { equalizerBands } from '@/store/equalizerStore';
 import type { ImportKind } from '@/sources/playlistImport';
 import { useAccountStore } from '@/store/accountStore';
 import { usePlayerStore } from '@/store/playerStore';
@@ -30,49 +32,6 @@ import { useStudioStore } from '@/store/studioStore';
 import { useUpdateStore } from '@/store/updateStore';
 
 const RATES = [0.75, 1, 1.25, 1.5];
-
-function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
-  return (
-    <View style={{ marginBottom: spacing.xl }}>
-      <SectionHeader title={title} subtitle={subtitle} />
-      <Squircle
-        style={{
-          backgroundColor: colors.surfaceCard,
-          borderRadius: rounded.lg,
-          borderWidth: 1,
-          borderColor: colors.hairline,
-          paddingHorizontal: spacing.base,
-          paddingVertical: spacing.xs,
-        }}>
-        {children}
-      </Squircle>
-    </View>
-  );
-}
-
-function ImportRow({ label, description, onPress }: { label: string; description: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-        paddingVertical: spacing.sm,
-        opacity: pressed ? 0.6 : 1,
-      })}>
-      <View style={{ flex: 1 }}>
-        <Text variant="titleSm">{label}</Text>
-        <Text variant="bodySm" color="body">
-          {description}
-        </Text>
-      </View>
-      <ChevronRight size={20} color={colors.muted} />
-    </Pressable>
-  );
-}
 
 export function StudioScreen() {
   const profile = useStudioStore((s) => s.profile);
@@ -105,9 +64,15 @@ export function StudioScreen() {
         <Text variant="displayLg">Studio</Text>
       </View>
 
-      <Section title="Profile">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base, paddingVertical: spacing.sm }}>
-          <ProfilePhoto size={56} background={colors.accent} />
+      <Squircle
+        style={{
+          backgroundColor: colors.surfaceCard,
+          borderRadius: 22,
+          padding: spacing.base,
+          marginBottom: spacing.lg,
+        }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base }}>
+          <ProfilePhoto size={60} background={colors.accent} />
           <View style={{ flex: 1 }}>
             <Text variant="titleMd" numberOfLines={1}>
               {shown.name}
@@ -121,92 +86,90 @@ export function StudioScreen() {
         </View>
         {/* Signed in, the name comes from Google. */}
         {email ? null : (
-          <>
-        <View style={{ paddingVertical: spacing.sm, gap: 6 }}>
-          <Text variant="captionUpper" color="muted">
-            Username
-          </Text>
-          <SquircleInput
-            value={username}
-            onChangeText={setUsername}
-            autoCorrect={false}
-            style={{
-              color: colors.ink,
-              backgroundColor: colors.canvas,
-              borderRadius: rounded.md,
-              borderWidth: 1,
-              borderColor: colors.hairline,
-              paddingHorizontal: spacing.sm,
-              paddingVertical: spacing.sm,
-              fontFamily: fonts.interRegular,
-              fontSize: 15, letterSpacing: -0.23,
-            }}
-          />
-        </View>
-        <Button label="Save profile" variant="secondary" onPress={() => updateProfile(username)} style={{ marginVertical: spacing.sm }} />
-          </>
+          <View style={{ marginTop: spacing.sm, gap: spacing.sm }}>
+            <SquircleInput
+              accessibilityLabel="Username"
+              value={username}
+              onChangeText={setUsername}
+              autoCorrect={false}
+              style={{
+                color: colors.ink,
+                backgroundColor: colors.canvas,
+                borderRadius: rounded.md,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: spacing.sm,
+                fontFamily: fonts.interRegular,
+                fontSize: 15,
+                letterSpacing: -0.23,
+              }}
+            />
+            <Button label="Save profile" variant="secondary" onPress={() => updateProfile(username)} />
+          </View>
         )}
-      </Section>
+      </Squircle>
 
-      {accountsAvailable ? (
-        <Section title="Account">
-          <Text variant="bodySm" color="body" style={{ marginTop: spacing.sm }}>
-            {email ? `Playlists and likes are saved to ${email}` : 'Sign in to keep your playlists and likes on any phone.'}
-          </Text>
-          <Button
-            label={busy ? 'Please wait...' : email ? 'Sign out' : 'Continue with Google'}
-            variant="secondary"
-            onPress={() => {
-              if (!busy) void (email ? signOut() : signIn());
-            }}
-            style={{ marginVertical: spacing.sm }}
-          />
-        </Section>
-      ) : null}
+      <Group title="Your music">
+        <Row icon={ChartColumn} label="Listening stats" onPress={() => router.navigate('/stats')} />
+        <Row icon={ListMusic} label="Import from Spotify" onPress={() => setImporting('spotify')} />
+        <Row icon={SquarePlay} label="Import from YouTube playlist" onPress={() => setImporting('youtube')} />
+      </Group>
 
-      <Section title="Listening">
-        <ImportRow label="Listening stats" description="Your time, top songs and top artists" onPress={() => router.navigate('/stats')} />
-      </Section>
+      <Group title="Appearance" footer="Show song covers instead of the vinyl disc.">
+        <Row icon={ImageIcon} label="Toggle Poster" accessory={<Switch value={showPoster} onValueChange={togglePoster} label="Toggle Poster" />} />
+      </Group>
 
-      <Section title="Appearance">
-        <SettingRow label="Toggle Poster" description="Show song covers instead of the vinyl disc" value={showPoster} onValueChange={togglePoster} />
-      </Section>
-
-      <Section title="Import">
-        <ImportRow label="Import from Spotify" description="Copy a public playlist or album" onPress={() => setImporting('spotify')} />
-        <ImportRow label="Import from YouTube playlist" description="Copy a public or unlisted playlist" onPress={() => setImporting('youtube')} />
-      </Section>
-
-      <Section title="Playback">
-        <Text variant="captionUpper" color="muted" style={{ marginTop: spacing.sm }}>
-          Speed
-        </Text>
-        <View style={{ marginVertical: spacing.xs }}>
+      <Group title="Playback" footer="Autoplay keeps playing recommendations when the queue ends.">
+        <Row icon={Gauge} label="Speed">
           <SegmentedControl options={RATES.map((r) => ({ id: r, label: `${r}×` }))} value={playbackRate} onChange={setPlaybackRate} />
-        </View>
-        <EqualizerSettings />
-        <SettingRow label="Autoplay" description="Keep playing recommendations when the queue ends" value={autoplay} onValueChange={toggleAutoplay} />
-      </Section>
+        </Row>
+        {equalizerBands ? <EqualizerSettings /> : null}
+        <Row icon={InfinityIcon} label="Autoplay" accessory={<Switch value={autoplay} onValueChange={toggleAutoplay} label="Autoplay" />} />
+      </Group>
 
-      <Section title="Audio quality">
-        <QualitySettings />
-      </Section>
+      <QualitySettings />
 
       {Platform.OS === 'android' ? (
-        <Section title="Updates">
-          <Text variant="bodySm" color="body" style={{ marginTop: spacing.sm }}>
-            Version {installedVersion()}
-          </Text>
-          <Button
-            label={checking ? 'Checking...' : 'Check for updates'}
-            variant="secondary"
-            onPress={() => void checkForUpdate(true)}
-            style={{ marginVertical: spacing.sm }}
-          />
-        </Section>
+        <Group title="Updates">
+          <Row icon={Info} label="Version" value={installedVersion()} />
+          <Row icon={RefreshCw} label={checking ? 'Checking...' : 'Check for updates'} onPress={() => void checkForUpdate(true)} />
+        </Group>
       ) : null}
 
       {email ? <CommunitySettings /> : null}
+
+      {accountsAvailable ? (
+        <Group footer={email ? `Playlists and likes are saved to ${email}.` : 'Sign in to keep your playlists and likes on any phone.'}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy }}
+            onPress={() => {
+              if (!busy) void (email ? signOut() : signIn());
+            }}
+            style={({ pressed }) => ({ minHeight: 52, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+            <Text variant="titleSm" style={email ? { color: colors.semanticError } : undefined}>
+              {busy ? 'Please wait...' : email ? 'Sign out' : 'Continue with Google'}
+            </Text>
+          </Pressable>
+        </Group>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Made by @wizard.sense on Instagram"
+        onPress={() => void Linking.openURL('https://www.instagram.com/wizard.sense/')}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 7,
+          paddingVertical: spacing.base,
+          opacity: pressed ? 0.5 : 1,
+        })}>
+        <InstagramMark color={colors.body} />
+        <Text variant="bodySm" color="muted">
+          Made by <Text variant="bodySm">@wizard.sense</Text>
+        </Text>
+      </Pressable>
 
       <ImportPlaylistDialog kind={importing} onClose={() => setImporting(null)} />
     </Screen>

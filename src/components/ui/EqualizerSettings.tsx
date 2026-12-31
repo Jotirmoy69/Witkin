@@ -1,16 +1,16 @@
 /** Studio row and sheet for the equalizer. Renders nothing where there is none. */
 
-import { ChevronRight } from 'lucide-react-native';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Chip } from '@/components/ui/Chip';
-import { PressableScale } from '@/components/ui/PressableScale';
 import { SettingRow } from '@/components/ui/SettingRow';
+import { Row } from '@/components/ui/SettingsGroup';
 import { Sheet } from '@/components/ui/Sheet';
 import { Slider } from '@/components/ui/Slider';
 import { Text } from '@/components/ui/Text';
-import { colors, spacing } from '@/design/tokens';
+import { spacing } from '@/design/tokens';
 import { levelsFor, PRESETS } from '@/lib/equalizerPresets';
 import { equalizerBands, useEqualizerStore } from '@/store/equalizerStore';
 
@@ -29,19 +29,7 @@ export function EqualizerSettings() {
 
   return (
     <>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="Equalizer"
-        onPress={() => setOpen(true)}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="titleSm">Equalizer</Text>
-          <Text variant="bodySm" color="body">
-            {enabled ? current : 'Off'}
-          </Text>
-        </View>
-        <ChevronRight size={20} color={colors.muted} />
-      </PressableScale>
+      <Row icon={SlidersHorizontal} label="Equalizer" value={enabled ? current : 'Off'} onPress={() => setOpen(true)} />
 
       <Sheet visible={open} onClose={() => setOpen(false)}>
         <ScrollView

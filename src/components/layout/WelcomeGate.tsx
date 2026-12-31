@@ -21,8 +21,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
+import { InstagramMark } from '@/components/ui/InstagramMark';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Squircle, squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
@@ -133,16 +134,6 @@ function Wall() {
   );
 }
 
-function InstagramMark() {
-  return (
-    <Svg width={15} height={15} viewBox="0 0 187 187">
-      <Rect x={8} y={8} width={171} height={171} rx={50} stroke={MUTED} strokeWidth={15} fill="none" />
-      <Circle cx={93.5} cy={93.5} r={39} stroke={MUTED} strokeWidth={15} fill="none" />
-      <Circle cx={144} cy={44} r={12} fill={MUTED} />
-    </Svg>
-  );
-}
-
 function GoogleMark() {
   return (
     <Svg width={18} height={18} viewBox="0 0 48 48">
@@ -196,7 +187,7 @@ function Welcome() {
           )}
         </PressableScale>
         <View style={styles.credit}>
-          <InstagramMark />
+          <InstagramMark color={MUTED} />
           <Text style={styles.made}>
             Made by <Text style={styles.handle}>@wizard.sense</Text>
           </Text>

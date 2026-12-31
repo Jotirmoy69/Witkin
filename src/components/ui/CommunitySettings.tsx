@@ -8,10 +8,9 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, spacing } from '@/design/tokens';
 import { supabase } from '@/lib/supabase';
 
 interface Person {
@@ -82,17 +81,11 @@ export function CommunitySettings() {
   const people = data.users ?? [];
 
   return (
-    <View style={{ marginBottom: spacing.xl }}>
-      <SectionHeader title="Community" />
-      <Squircle
-        style={{
-          backgroundColor: colors.surfaceCard,
-          borderRadius: rounded.lg,
-          borderWidth: 1,
-          borderColor: colors.hairline,
-          paddingHorizontal: spacing.base,
-          paddingVertical: spacing.sm,
-        }}>
+    <View style={{ marginBottom: spacing.lg }}>
+      <Text variant="bodySm" color="muted" accessibilityRole="header" style={{ marginLeft: 16, marginBottom: 7 }}>
+        Community
+      </Text>
+      <Squircle style={{ backgroundColor: colors.surfaceCard, borderRadius: 22, paddingHorizontal: 16, paddingVertical: spacing.sm }}>
         <Text variant="displayLg">{data.count.toLocaleString()}</Text>
         <Text variant="bodySm" color="body" style={{ marginBottom: people.length ? spacing.sm : 0 }}>
           {data.count === 1 ? 'person uses Witkins' : 'people use Witkins'}
