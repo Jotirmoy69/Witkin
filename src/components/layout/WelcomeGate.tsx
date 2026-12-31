@@ -2,27 +2,30 @@
  * WelcomeGate — what the app opens on until the listener is signed in. It lies
  * over the whole app and fades away once Google has answered.
  *
- * Three cards say what an account is for, above a sheet with the sign-in button
- * and the developer credit. Animations only move things: nothing here starts out
- * invisible, so it all shows even if an animation never runs.
+ * Four big words on black, lit one after another, above a sheet with the sign-in
+ * button and the developer credit. Nothing here starts out invisible, so it all
+ * shows even if an animation never runs.
  */
 
-import { Heart } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeOut,
+  interpolateColor,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Artwork } from '@/components/ui/Artwork';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -34,62 +37,70 @@ import { useAccountStore } from '@/store/accountStore';
 
 const INK = '#111111';
 const MUTED = '#6b6b70';
-const PAPER = '#ebe7e4';
-const FRIENDS = ['#e8a18a', '#8fa9c4', '#a8bf8f'];
-const WAVE = [12, 24, 16, 30, 18];
-/** Soft colour behind the cards: centre (as shares of the screen) and tint. */
-const GLOWS = [
-  { id: 'peach', cx: '15%', cy: '15%', color: '#f3c9b5' },
-  { id: 'lilac', cx: '90%', cy: '30%', color: '#c7cceb' },
-  { id: 'butter', cx: '40%', cy: '65%', color: '#e9ddb8' },
+const NIGHT = '#141414';
+const LIT = '#f6f4f2';
+/** Each word and how dim it rests, as drawn: the third starts lit. */
+const WORDS = [
+  { text: 'Play.', rest: '#4a4644' },
+  { text: 'Save.', rest: '#6f6966' },
+  { text: 'Jam.', rest: '#565250' },
+  { text: 'Repeat.', rest: '#2f2c2b' },
 ];
+const FIRST_LIT = 2;
+/** How long the light stays on a word, and takes to move on. */
+const HOLD_MS = 900;
+const MOVE_MS = 450;
 
-function Glows() {
+function Word({ index, light, size }: { index: number; light: SharedValue<number>; size: number }) {
+  const { text, rest } = WORDS[index];
+  const style = useAnimatedStyle(() => {
+    // How near the light is, going round from the last word to the first.
+    const away = Math.abs(light.value - index) % WORDS.length;
+    const near = Math.max(0, 1 - Math.min(away, WORDS.length - away));
+    return { color: interpolateColor(near, [0, 1], [rest, LIT]) };
+  });
   return (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-      <Defs>
-        {GLOWS.map((g) => (
-          <RadialGradient key={g.id} id={g.id} cx={g.cx} cy={g.cy} rx="90%" ry="42%" fx={g.cx} fy={g.cy} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor={g.color} stopOpacity={1} />
-            <Stop offset="1" stopColor={g.color} stopOpacity={0} />
-          </RadialGradient>
-        ))}
-      </Defs>
-      {GLOWS.map((g) => (
-        <Rect key={g.id} width="100%" height="100%" fill={`url(#${g.id})`} />
-      ))}
-    </Svg>
+    <Animated.Text allowFontScaling={false} style={[styles.word, { fontSize: size, lineHeight: size * 1.08 }, style]}>
+      {text}
+    </Animated.Text>
   );
 }
 
-/** Slides in from where it starts, then drifts a few points up and down. */
-function Floating({ from, delay, tilt, shift, children }: { from: number; delay: number; tilt: number; shift: number; children: React.ReactNode }) {
+function Words() {
   const still = useReducedMotion();
-  const enter = useSharedValue(still ? 0 : from);
-  const drift = useSharedValue(0);
+  const { height } = useWindowDimensions();
+  const light = useSharedValue(FIRST_LIT);
+  const turn = useSharedValue(0);
+  // Smaller on a short screen, so all four stay above the sheet.
+  const size = Math.max(44, Math.min(76, (height - 400) / 4.6));
 
   useEffect(() => {
     if (still) return;
-    enter.value = withDelay(delay, withSpring(0, { damping: 18, stiffness: 120 }));
-    drift.value = withDelay(delay + 600, withRepeat(withTiming(-7, { duration: 2400, easing: Easing.inOut(Easing.sin) }), -1, true));
-  }, [delay, drift, enter, still]);
+    const step = (to: number) => withDelay(HOLD_MS, withTiming(to, { duration: MOVE_MS }));
+    light.value = withRepeat(
+      withSequence(
+        step(3),
+        step(4),
+        // Four is the first word again; drop back without showing it.
+        withTiming(0, { duration: 0 }),
+        step(1),
+        step(2),
+      ),
+      -1,
+    );
+    turn.value = withRepeat(withTiming(360, { duration: 9000, easing: Easing.linear }), -1);
+  }, [light, still, turn]);
 
-  const style = useAnimatedStyle(() => ({
-    transform: [{ translateX: shift + enter.value }, { translateY: drift.value }, { rotate: `${tilt}deg` }],
-  }));
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
 
-  return <Animated.View style={[styles.card, style]}>{children}</Animated.View>;
-}
-
-function CardText({ title, detail }: { title: string; detail: string }) {
   return (
-    <View style={{ flex: 1 }}>
-      <Text style={styles.cardTitle} numberOfLines={1}>
-        {title}
-      </Text>
-      <Text style={styles.cardDetail} numberOfLines={1}>
-        {detail}
-      </Text>
+    <View>
+      {WORDS.map((word, i) => (
+        <Word key={word.text} index={i} light={light} size={size} />
+      ))}
+      <Animated.View style={[styles.record, spin]}>
+        <Artwork size={size * 1.25} tone="light" />
+      </Animated.View>
     </View>
   );
 }
@@ -130,32 +141,10 @@ function Welcome() {
 
   return (
     <Animated.View exiting={FadeOut.duration(320)} style={styles.page} accessibilityViewIsModal>
-      <Glows />
+      <StatusBar style="light" />
 
-      <View style={[styles.cards, { paddingTop: insets.top }]}>
-        <Floating from={-420} delay={120} tilt={-4} shift={-10}>
-          <Artwork size={48} />
-          <CardText title="Now playing" detail="Your favourite song" />
-          <View style={styles.wave}>
-            {WAVE.map((h, i) => (
-              <View key={i} style={[styles.bar, { height: h }]} />
-            ))}
-          </View>
-        </Floating>
-        <Floating from={420} delay={240} tilt={3} shift={16}>
-          <CardText title="Jam" detail="Listen with friends" />
-          <View style={styles.friends}>
-            {FRIENDS.map((color) => (
-              <View key={color} style={[styles.friend, { backgroundColor: color }]} />
-            ))}
-          </View>
-        </Floating>
-        <Floating from={-420} delay={360} tilt={-2} shift={-4}>
-          <View style={styles.liked}>
-            <Heart size={22} color="#ffffff" fill="#ffffff" />
-          </View>
-          <CardText title="Liked songs" detail="Saved to your account" />
-        </Floating>
+      <View style={[styles.top, { paddingTop: insets.top }]} accessible accessibilityLabel="Play. Save. Jam. Repeat.">
+        <Words />
       </View>
 
       <Animated.View style={[styles.sheet, { marginBottom: insets.bottom + 10 }, sheet]}>
@@ -198,31 +187,10 @@ export function WelcomeGate() {
 }
 
 const styles = StyleSheet.create({
-  page: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: PAPER, zIndex: 200 },
-  cards: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 26, overflow: 'hidden' },
-  card: {
-    width: '76%',
-    maxWidth: 320,
-    height: 76,
-    borderRadius: 22,
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 16,
-    elevation: 8,
-    shadowColor: '#3c281e',
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 12 },
-  },
-  cardTitle: { fontFamily: fonts.interMedium, fontSize: 15, lineHeight: 20, letterSpacing: -0.23, color: INK },
-  cardDetail: { fontFamily: fonts.interRegular, fontSize: 13, lineHeight: 18, letterSpacing: -0.08, color: MUTED },
-  wave: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bar: { width: 4, borderRadius: 2, backgroundColor: INK },
-  friends: { flexDirection: 'row', paddingLeft: 9 },
-  friend: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#ffffff', marginLeft: -9 },
-  liked: { width: 48, height: 48, borderRadius: 13, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' },
+  page: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: NIGHT, zIndex: 200 },
+  top: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, overflow: 'hidden' },
+  word: { fontFamily: fonts.displayBold, letterSpacing: -2.5 },
+  record: { position: 'absolute', right: 4, top: 8 },
   sheet: {
     marginHorizontal: 10,
     paddingTop: 28,
