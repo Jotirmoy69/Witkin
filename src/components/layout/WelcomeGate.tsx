@@ -3,8 +3,9 @@
  * over the whole app and fades away once Google has answered.
  */
 
+import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeOut, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect } from 'react-native-svg';
 
@@ -34,8 +35,17 @@ function InstagramMark() {
   );
 }
 
-/** Each part rises into place a little after the one before. */
-const rise = (delay: number) => FadeInDown.delay(delay).springify().damping(20).stiffness(160);
+/**
+ * Each part rises into place a little after the one before. Only the position
+ * moves: the name and the mark are visible even if an animation never runs.
+ */
+function useRise(delay: number) {
+  const offset = useSharedValue(24);
+  useEffect(() => {
+    offset.value = withDelay(delay, withSpring(0, { damping: 20, stiffness: 160 }));
+  }, [delay, offset]);
+  return useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
+}
 
 export function WelcomeGate() {
   const email = useAccountStore((s) => s.email);
@@ -43,21 +53,24 @@ export function WelcomeGate() {
   const signIn = useAccountStore((s) => s.signIn);
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const markRise = useRise(80);
+  const nameRise = useRise(180);
+  const footerRise = useRise(300);
 
   if (!accountsAvailable || email) return null;
 
   return (
     <Animated.View exiting={FadeOut.duration(320)} style={styles.page} accessibilityViewIsModal>
       <View style={[styles.group, { top: height * GROUP_CENTRE - GROUP_HEIGHT / 2 }]}>
-        <Animated.View entering={rise(80)}>
+        <Animated.View style={markRise}>
           <InstagramMark />
         </Animated.View>
-        <Animated.View entering={rise(180)}>
+        <Animated.View style={nameRise}>
           <Text style={styles.handle}>@wizard.sense</Text>
         </Animated.View>
       </View>
 
-      <Animated.View entering={rise(300)} style={[styles.footer, { bottom: insets.bottom + 24 }]}>
+      <Animated.View style={[styles.footer, { bottom: insets.bottom + 24 }, footerRise]}>
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Sign up or log in with Google"

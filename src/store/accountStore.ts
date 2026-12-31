@@ -85,7 +85,9 @@ export const useAccountStore = create<AccountState>()(
           await syncLibrary();
         } catch (error) {
           console.warn('Google sign-in failed', error);
-          toast.error('Could not sign in. Try again.');
+          // The code says which side refused: '10' is a Google client set up wrongly.
+          const { code, message } = error as { code?: string | number; message?: string };
+          toast.error(`Could not sign in (${code ?? message ?? 'unknown'}).`);
         } finally {
           set({ busy: false });
         }
