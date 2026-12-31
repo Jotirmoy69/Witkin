@@ -2,12 +2,12 @@
  * WelcomeGate — what the app opens on until the listener is signed in. It lies
  * over the whole app and fades away once Google has answered.
  *
- * Four big words on black, lit one after another, above a sheet with the sign-in
- * button and the developer credit. The words are vector outlines in a fixed
- * colour; only a bright copy on top of each is animated, so they cannot go missing.
+ * A tilted wall of covers made from the app's own shapes, above a sheet with the
+ * sign-in button and the developer credit. The covers only drift: all of them
+ * are there even if nothing animates.
  */
 
-import { StatusBar } from 'expo-status-bar';
+import { Music } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -16,21 +16,17 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
-  withSequence,
   withSpring,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Artwork } from '@/components/ui/Artwork';
-import { WORD_HEIGHT, WORDS } from '@/components/layout/welcomeWords';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { squircle } from '@/components/ui/Squircle';
+import { Squircle, squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
+import { TopFade } from '@/components/ui/TopFade';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { fonts } from '@/design/tokens';
 import { accountsAvailable } from '@/lib/supabase';
@@ -38,75 +34,101 @@ import { useAccountStore } from '@/store/accountStore';
 
 const INK = '#111111';
 const MUTED = '#6b6b70';
-const NIGHT = '#141414';
-const LIT = '#f6f4f2';
-const DIM = '#6f6a66';
-const FIRST_LIT = 2;
-/** How long the light stays on a word, and takes to move on. */
-const HOLD_MS = 900;
-const MOVE_MS = 450;
+const PAPER = '#ebe7e4';
+/** Cover colour, and the colour of the shape on it. */
+const TONES = [
+  ['#141414', '#ebe7e4'],
+  ['#c9bfb6', '#141414'],
+  ['#f6f4f2', '#141414'],
+  ['#5b5450', '#ebe7e4'],
+  ['#a89c92', '#f6f4f2'],
+  ['#2b2725', '#c9bfb6'],
+];
+/** Sizes as designed for a 360-wide screen. */
+const TILE_W = 136;
+const TILE_H = 150;
+const GAP = 14;
+/** Each column: how far it starts above the others, and its covers. */
+const COLUMNS = [
+  { top: 0, tiles: [0, 1, 2, 3, 4, 5] },
+  { top: -70, tiles: [5, 2, 0, 4, 1, 3] },
+  { top: -30, tiles: [3, 4, 5, 1, 0, 2] },
+];
+const BARS = [26, 52, 70, 38, 58];
+const GROOVES =
+  'M37.5909 91.3052C42.8725 93.4818 47.8531 94.6021 53.5699 94.6021C38.8777 94.0607 25.0017 81.0671 25.0017 81.0671C25.0017 81.0671 11.942 68.615 11.3978 51.2903C11.3978 56.978 11.8436 62.6101 14.0313 67.865C16.219 73.1198 19.4256 77.8945 23.468 81.9163C27.5103 85.9382 32.3093 89.1285 37.5909 91.3052ZM72.8902 17.4421C68.0714 14.3741 63.364 12.3989 57.7356 11.3977C72.1059 14.5038 83.4919 29.7266 83.4919 29.7266C83.4919 29.7266 94.1691 44.2734 91.6708 61.4257C92.6669 55.8258 93.2143 50.2027 91.9807 44.646C90.747 39.0892 88.4262 33.8268 85.1507 29.1591C81.8751 24.4915 77.709 20.51 72.8902 17.4421ZM38.646 79.8954C42.0719 81.3274 45.3026 82.0644 49.0107 82.0644C39.4806 81.7083 30.48 73.1599 30.48 73.1599C30.48 73.1599 22.0088 64.9677 21.6559 53.5698C21.6559 57.3118 21.945 61.0171 23.3641 64.4742C24.7832 67.9314 26.8631 71.0726 29.4852 73.7186C32.1072 76.3645 35.2201 78.4634 38.646 79.8954ZM68.3847 27.8861C65.2625 25.8762 62.2108 24.5848 58.56 23.9354C67.8804 25.9551 75.2448 35.9476 75.2448 35.9476C75.2448 35.9476 82.1504 45.4968 80.5018 56.7803C81.1572 53.0961 81.5214 49.3974 80.7297 45.7452C79.938 42.093 78.4403 38.6361 76.3222 35.5718C74.204 32.5075 71.5068 29.8959 68.3847 27.8861Z';
 
-/** One word, `scale` times its drawn size. */
-function Outline({ index, scale, color }: { index: number; scale: number; color: string }) {
-  const { width, d } = WORDS[index];
+function Shape({ kind, color, back, scale }: { kind: number; color: string; back: string; scale: number }) {
+  if (kind === 0) {
+    return (
+      <Svg width={96 * scale} height={96 * scale} viewBox="0 0 106 106">
+        <Circle cx={53} cy={53} r={53} fill={color} />
+        <Circle cx={52.43} cy={53.57} r={19.38} fill={back} />
+        <Path d={GROOVES} fill={back} />
+        <Circle cx={52.43} cy={53.57} r={3.42} fill={color} />
+      </Svg>
+    );
+  }
+  if (kind === 1) return <Music size={44 * scale} color={color} strokeWidth={1.5} />;
+  if (kind === 2) return <View style={{ width: 64 * scale, height: 64 * scale, borderRadius: 32 * scale, backgroundColor: color }} />;
   return (
-    <Svg width={width * scale} height={WORD_HEIGHT * scale} viewBox={`0 0 ${width} ${WORD_HEIGHT}`}>
-      <Path d={d} fill={color} />
-    </Svg>
-  );
-}
-
-function Word({ index, light, scale }: { index: number; light: SharedValue<number>; scale: number }) {
-  const bright = useAnimatedStyle(() => {
-    // How near the light is, going round from the last word to the first.
-    const away = Math.abs(light.value - index) % WORDS.length;
-    return { opacity: Math.max(0, 1 - Math.min(away, WORDS.length - away)) };
-  });
-  return (
-    <View>
-      <Outline index={index} scale={scale} color={DIM} />
-      <Animated.View style={[StyleSheet.absoluteFill, bright]}>
-        <Outline index={index} scale={scale} color={LIT} />
-      </Animated.View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 * scale }}>
+      {BARS.map((height) => (
+        <View key={height} style={{ width: 8 * scale, height: height * scale, borderRadius: 4 * scale, backgroundColor: color }} />
+      ))}
     </View>
   );
 }
 
-function Words() {
+function Cover({ index, scale }: { index: number; scale: number }) {
+  const [back, color] = TONES[index % TONES.length];
+  return (
+    <Squircle
+      style={{
+        width: TILE_W * scale,
+        height: TILE_H * scale,
+        borderRadius: 26 * scale,
+        backgroundColor: back,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      <Shape kind={(index * 3 + Math.floor(index / 3)) % 4} color={color} back={back} scale={scale} />
+    </Squircle>
+  );
+}
+
+function Column({ top, tiles, scale, up }: { top: number; tiles: number[]; scale: number; up: boolean }) {
   const still = useReducedMotion();
-  const { height } = useWindowDimensions();
-  const light = useSharedValue(FIRST_LIT);
-  const turn = useSharedValue(0);
-  // Smaller on a short screen, so all four stay above the sheet.
-  const size = Math.max(44, Math.min(76, (height - 400) / 4.6));
+  const drift = useSharedValue(0);
 
   useEffect(() => {
     if (still) return;
-    const step = (to: number) => withDelay(HOLD_MS, withTiming(to, { duration: MOVE_MS }));
-    light.value = withRepeat(
-      withSequence(
-        step(3),
-        step(4),
-        // Four is the first word again; drop back without showing it.
-        withTiming(0, { duration: 0 }),
-        step(1),
-        step(2),
-      ),
-      -1,
-    );
-    turn.value = withRepeat(withTiming(360, { duration: 9000, easing: Easing.linear }), -1);
-  }, [light, still, turn]);
+    drift.value = withRepeat(withTiming(1, { duration: 7000, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [drift, still]);
 
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: (up ? -28 : 28) * drift.value }] }));
 
   return (
-    <View>
-      {WORDS.map((word, i) => (
-        <Word key={word.text} index={i} light={light} scale={size / 76} />
+    <Animated.View style={[{ gap: GAP * scale, marginTop: top * scale }, style]}>
+      {tiles.map((index, i) => (
+        <Cover key={i} index={index} scale={scale} />
       ))}
-      <Animated.View style={[styles.record, spin]}>
-        <Artwork size={size * 1.25} tone="light" />
-      </Animated.View>
+    </Animated.View>
+  );
+}
+
+function Wall() {
+  const { width } = useWindowDimensions();
+  const scale = width / 360;
+  return (
+    <View
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[styles.wall, { left: -55 * scale, top: -60 * scale, gap: GAP * scale }]}>
+      {COLUMNS.map((column, i) => (
+        <Column key={i} {...column} scale={scale} up={i !== 1} />
+      ))}
     </View>
   );
 }
@@ -149,11 +171,8 @@ function Welcome() {
 
   return (
     <Animated.View exiting={FadeOut.duration(320)} style={styles.page} accessibilityViewIsModal>
-      <StatusBar style="light" />
-
-      <View style={[styles.top, { paddingTop: insets.top }]} accessible accessibilityLabel="Play. Save. Jam. Repeat.">
-        <Words />
-      </View>
+      <Wall />
+      <TopFade />
 
       <Animated.View style={[box.style, { marginBottom: insets.bottom + 10 }, sheet]}>
         {box.fill}
@@ -196,9 +215,8 @@ export function WelcomeGate() {
 }
 
 const styles = StyleSheet.create({
-  page: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: NIGHT, zIndex: 200 },
-  top: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, overflow: 'hidden' },
-  record: { position: 'absolute', right: 4, top: 8 },
+  page: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: PAPER, zIndex: 200, justifyContent: 'flex-end', overflow: 'hidden' },
+  wall: { position: 'absolute', flexDirection: 'row', transform: [{ rotate: '-9deg' }] },
   sheet: {
     marginHorizontal: 10,
     paddingTop: 28,
