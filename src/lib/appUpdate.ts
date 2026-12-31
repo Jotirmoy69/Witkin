@@ -1,14 +1,18 @@
 /**
  * appUpdate - finds a newer APK on GitHub Releases, downloads it and hands it to
- * Android's installer. The release workflow names each APK `witkin-<build>.apk`.
+ * Android's installer.
+ *
+ * It reads the release web page, not GitHub's API: the API turns a connection
+ * away after 60 requests an hour, which shared Wi-Fi and mobile data reach.
+ * The release workflow tags each release `v1.0.<run>` and names its APK
+ * `witkin-<100 + run>.apk`; change both places together.
  */
 
 import * as Application from 'expo-application';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
 
-const LATEST_RELEASE =
-  process.env.EXPO_PUBLIC_UPDATE_URL ?? 'https://api.github.com/repos/Jotirmoy69/Witkin/releases/latest';
+const RELEASES = 'https://github.com/Jotirmoy69/Witkin/releases';
 
 export interface Update {
   version: string;
@@ -21,17 +25,13 @@ export const installedVersion = () =>
 
 /** The newest release if it is newer than this install, otherwise null. */
 export async function findUpdate(): Promise<Update | null> {
-  const res = await fetch(LATEST_RELEASE, { headers: { Accept: 'application/vnd.github+json' } });
-  if (res.status === 404) return null; // Nothing released yet.
+  // "latest" redirects to the page of the newest release, which names its tag.
+  const res = await fetch(`${RELEASES}/latest`, { method: 'HEAD', cache: 'no-store' });
   if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
-  const release = await res.json();
-  for (const asset of release.assets ?? []) {
-    const build = Number(/^witkin-(\d+)\.apk$/.exec(asset.name)?.[1]);
-    if (build > Number(Application.nativeBuildVersion)) {
-      return { build, version: String(release.tag_name).replace(/^v/, ''), url: asset.browser_download_url };
-    }
-  }
-  return null;
+  const run = Number(/\/releases\/tag\/v1\.0\.(\d+)$/.exec(res.url)?.[1]);
+  const build = 100 + run;
+  if (!(build > Number(Application.nativeBuildVersion))) return null; // Also when nothing is released yet.
+  return { build, version: `1.0.${run}`, url: `${RELEASES}/download/v1.0.${run}/witkin-${build}.apk` };
 }
 
 /** Download the APK, unless this build is already on disk. */
