@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Witkins playlist</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #eae7e2; color: #111; font: 17px/1.4 system-ui, sans-serif; text-align: center }
+  main { padding: 28px; max-width: 320px }
+  a { display: block; margin-top: 12px; padding: 15px; border-radius: 16px; text-decoration: none; color: #111 }
+  #open { background: #141414; color: #fff }
+  code { font-size: 22px; letter-spacing: 3px; user-select: all }
+  [hidden] { display: none }
+</style>
+<main>
+  <h1>Witkins</h1>
+  <p id="lead">A friend shared a playlist with you.</p>
+  <p id="box" hidden><code id="code"></code></p>
+  <a id="open" hidden>Open in Witkins</a>
+  <a href="https://github.com/Jotirmoy69/Witkin/releases/latest">Get the app</a>
+</main>
+<script>
+  const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
+  if (/^[A-Z0-9]{10}$/.test(code)) {
+    document.getElementById('code').textContent = code;
+    document.getElementById('box').hidden = false;
+    const open = document.getElementById('open');
+    open.href = 'witkin://shared/' + code;
+    open.hidden = false;
+  } else {
+    document.getElementById('lead').textContent = 'Get Witkins for Android.';
+  }
+</script>

@@ -35,6 +35,12 @@ export interface Playlist {
   description?: string;
   /** A picture the listener chose, as a small data URI so it travels with the playlist. */
   cover?: string;
+  /** Kept at the top of Library. */
+  pinned?: boolean;
+  /** The code this playlist was last shared under. */
+  shareCode?: string;
+  /** The code it was copied from, when a friend shared it. */
+  sharedFrom?: string;
   songs: Song[];
   /** Created timestamp (ms epoch) for stable ordering. */
   createdAt: number;

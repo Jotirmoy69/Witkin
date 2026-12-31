@@ -8,7 +8,7 @@ import { TopFade } from '@/components/ui/TopFade';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { Camera, Check, ChevronLeft, Download, Play, Sparkles, Trash2, X } from 'lucide-react-native';
+import { Camera, Check, ChevronLeft, Download, Pin, Play, Share2, Sparkles, Trash2, X } from 'lucide-react-native';
 
 import { Artwork } from '@/components/ui/Artwork';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -22,7 +22,10 @@ import { SortableHandle } from '@/components/ui/SortableHandle';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useSmartShuffle } from '@/hooks/useSmartShuffle';
+import { haptics } from '@/lib/haptics';
 import { pickPlaylistCover } from '@/lib/playlistCover';
+import { sharePlaylist } from '@/lib/sharePlaylist';
+import { accountsAvailable } from '@/lib/supabase';
 import { downloadedCount, useDownloadStore } from '@/store/downloadStore';
 import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
 import { useStudioStore } from '@/store/studioStore';
@@ -45,7 +48,10 @@ export function PlaylistScreen() {
   const downloading = useDownloadStore((s) => !!s.batches[id]);
   const downloadPlaylist = useDownloadStore((s) => s.downloadPlaylist);
 
+  const togglePinned = useLibraryStore((s) => s.togglePinned);
+
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
@@ -90,6 +96,18 @@ export function PlaylistScreen() {
     }
   };
 
+  const share = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      await sharePlaylist(playlist);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not share this playlist.');
+    } finally {
+      setSharing(false);
+    }
+  };
+
   const insertionLineIndex = dropIndex === null || draggingIndex === null || dropIndex === draggingIndex
     ? -1
     : dropIndex > draggingIndex
@@ -104,6 +122,29 @@ export function PlaylistScreen() {
           </IconButton>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            {playlist.id !== DOWNLOADED_PLAYLIST_ID ? (
+              <>
+                <HeaderActionButton
+                  label={playlist.pinned ? 'Unpin playlist' : 'Pin playlist'}
+                  size={40}
+                  onPress={() => {
+                    haptics.toggle(!playlist.pinned);
+                    togglePinned(playlist.id);
+                  }}
+                  style={{ backgroundColor: playlist.pinned ? colors.accent : 'rgba(255,255,255,0.45)' }}>
+                  <Pin size={18} color={playlist.pinned ? colors.onPrimary : colors.body} />
+                </HeaderActionButton>
+                {accountsAvailable ? (
+                  <HeaderActionButton
+                    label="Share playlist"
+                    size={40}
+                    onPress={() => void share()}
+                    style={{ backgroundColor: 'rgba(255,255,255,0.45)', opacity: sharing ? 0.4 : 1 }}>
+                    <Share2 size={18} color={colors.body} />
+                  </HeaderActionButton>
+                ) : null}
+              </>
+            ) : null}
             <HeaderActionButton
               label="Open settings"
               size={40}

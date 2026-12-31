@@ -43,6 +43,9 @@ interface LibraryState {
   updatePlaylistDescription: (playlistId: string, description: string) => void;
   /** `undefined` goes back to the first song's poster. */
   setPlaylistCover: (playlistId: string, cover: string | undefined) => void;
+  togglePinned: (playlistId: string) => void;
+  setShareCode: (playlistId: string, shareCode: string) => void;
+  setSharedFrom: (playlistId: string, sharedFrom: string) => void;
   addToPlaylist: (playlistId: string, song: Song) => void;
   addToDownloaded: (song: Song) => void;
   removeFromPlaylist: (playlistId: string, songId: string) => void;
@@ -107,6 +110,21 @@ export const useLibraryStore = create<LibraryState>()(
       setPlaylistCover: (playlistId, cover) =>
         set((state) => ({
           playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, cover } : p)),
+        })),
+
+      togglePinned: (playlistId) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, pinned: !p.pinned } : p)),
+        })),
+
+      setShareCode: (playlistId, shareCode) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, shareCode } : p)),
+        })),
+
+      setSharedFrom: (playlistId, sharedFrom) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, sharedFrom } : p)),
         })),
 
       addToPlaylist: (playlistId, song) =>
