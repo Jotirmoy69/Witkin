@@ -1,7 +1,7 @@
 /**
- * LibraryScreen — Figma "Library". A title with a "+" to create a playlist, then
- * a two-column grid of vinyl cards (dark disk on a cream tile, name + a small
- * dark play button) for the user's playlists.
+ * LibraryScreen — a title with a "+" to create a playlist, then a two-column
+ * grid of the listener's playlists: a large cover (or the vinyl on a cream tile)
+ * with a play button on it, and the name underneath.
 
  */
 
@@ -17,6 +17,7 @@ import { IconButton } from '@/components/ui/Button';
 import { CreatePlaylistDialog } from '@/components/ui/CreatePlaylistDialog';
 import { OnPhoneRow } from '@/components/ui/OnPhoneRow';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -34,6 +35,7 @@ interface CardModel {
   onPlay: () => void;
   art?: React.ReactNode;
   cover?: string;
+  count: number;
   downloaded?: boolean;
   pinned?: boolean;
   /** Long press. */
@@ -58,10 +60,12 @@ export function LibraryScreen() {
   const horizontalPad = spacing.base * 2;
   const gap = spacing.base;
   const contentWidth = Math.min(width, isWide ? 1100 : width) - horizontalPad;
-  const cardWidth = (contentWidth - gap * (cols - 1)) / cols;
+  // Rounded down, or a fraction of a pixel pushes the second card to a new row.
+  const cardWidth = Math.floor((contentWidth - gap * (cols - 1)) / cols);
   const liked: CardModel = {
     key: 'liked',
     name: 'Liked',
+    count: likedSongs.length,
     onOpen: () => router.navigate('/liked' as Href),
     onPlay: () => likedSongs.length > 0 && play(likedSongs[0], likedSongs),
     cover: likedCover,
@@ -73,6 +77,7 @@ export function LibraryScreen() {
     ...[...playlists].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)).map((pl) => ({
       key: pl.id,
       name: pl.name,
+      count: pl.songs.length,
       cover: pl.cover ?? pl.songs.find((s) => s.thumbnail)?.thumbnail,
       pinned: pl.pinned,
       onPin: () => {
@@ -105,7 +110,7 @@ export function LibraryScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.base, paddingBottom: 160 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
           {cards.map((c) => (
-            <LibraryCard key={c.key} width={cardWidth} name={c.name} onOpen={c.onOpen} onPlay={c.onPlay} art={c.art} cover={c.cover} downloaded={c.downloaded} pinned={c.pinned} onPin={c.onPin} />
+            <LibraryCard {...c} key={c.key} width={cardWidth} />
           ))}
         </View>
         <OnPhoneRow />
@@ -117,57 +122,65 @@ export function LibraryScreen() {
   );
 }
 
-function LibraryCard({ width, name, onOpen, onPlay, art, cover, downloaded, pinned, onPin }: Omit<CardModel, 'key'> & { width: number }) {
-  const diskSize = width * 0.6;
+function LibraryCard({ width, name, count, onOpen, onPlay, art, cover, downloaded, pinned, onPin }: Omit<CardModel, 'key'> & { width: number }) {
+  const poster = useShowsPoster(cover) && !art;
+  const radius = Math.round(width * 0.14);
   return (
     <View style={{ width }}>
-      <View style={{ position: 'relative' }}>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={[name, pinned && 'pinned', downloaded && 'downloaded'].filter(Boolean).join(', ')}
-          onPress={onOpen}
-          onLongPress={onPin}
-          style={{
-            borderRadius: rounded.xxl,
-            backgroundColor: colors.surfaceCard,
-            borderWidth: 0.5,
-            borderColor: colors.hairlineStrong,
-            padding: spacing.base,
-            paddingBottom: spacing.lg,
-            ...shadows.card,
-          }}>
-          <View style={{ alignItems: 'center', paddingVertical: spacing.xs }}>
-            {art ? <View style={{ height: diskSize, justifyContent: 'center' }}>{art}</View> : <Artwork size={diskSize} uri={cover} />}
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 36, marginTop: spacing.sm }}>
-            {pinned ? <Pin size={14} color={colors.accent} fill={colors.accent} /> : null}
-            {downloaded ? <ArrowDownCircle size={14} color={colors.accent} /> : null}
-            <Text variant="titleSm" color="ink" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {name}
-            </Text>
-          </View>
-        </PressableScale>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={[name, pinned && 'pinned', downloaded && 'downloaded'].filter(Boolean).join(', ')}
+        onPress={onOpen}
+        onLongPress={onPin}>
+        {poster ? (
+          <Artwork size={width} radius={radius} uri={cover} />
+        ) : (
+          <Squircle
+            style={{
+              width,
+              height: width,
+              borderRadius: radius,
+              backgroundColor: colors.surfaceCard,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            {art ?? <Artwork size={width * 0.74} uri={cover} />}
+          </Squircle>
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.sm }}>
+          {pinned ? <Pin size={13} color={colors.accent} fill={colors.accent} /> : null}
+          <Text variant="titleSm" color="ink" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {name}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {downloaded ? <ArrowDownCircle size={13} color={colors.body} /> : null}
+          <Text variant="bodySm" color="muted">
+            {count} {count === 1 ? 'song' : 'songs'}
+          </Text>
+        </View>
+      </PressableScale>
 
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={`Play ${name}`}
-          hitSlop={8}
-          scale={0.85}
-          onPress={onPlay}
-          style={{
-            position: 'absolute',
-            right: 12,
-            bottom: 12,
-            width: 28,
-            height: 28,
-            borderRadius: rounded.full,
-            backgroundColor: colors.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Play size={14} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 1 }} />
-        </PressableScale>
-      </View>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`Play ${name}`}
+        hitSlop={8}
+        scale={0.85}
+        onPress={onPlay}
+        style={{
+          position: 'absolute',
+          right: 10,
+          top: width - 46,
+          width: 36,
+          height: 36,
+          borderRadius: rounded.full,
+          backgroundColor: 'rgba(255,255,255,0.94)',
+          alignItems: 'center',
+          justifyContent: 'center',
+          ...shadows.card,
+        }}>
+        <Play size={16} color={colors.ink} fill={colors.ink} style={{ marginLeft: 2 }} />
+      </PressableScale>
     </View>
   );
 }
