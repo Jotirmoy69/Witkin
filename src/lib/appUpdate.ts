@@ -5,7 +5,8 @@
  * It reads the release web page, not GitHub's API: the API turns a connection
  * away after 60 requests an hour, which shared Wi-Fi and mobile data reach.
  * The release workflow tags each release `v1.0.<run>` and names its APK
- * `witkin-<100 + run>.apk`; change both places together.
+ * `witkin-<100 + run>.apk`; change both places together. The tag only counts
+ * releases: the version people see is the digits of the build number.
  */
 
 import * as Application from 'expo-application';
@@ -31,7 +32,8 @@ export async function findUpdate(): Promise<Update | null> {
   const run = Number(/\/releases\/tag\/v1\.0\.(\d+)$/.exec(res.url)?.[1]);
   const build = 100 + run;
   if (!(build > Number(Application.nativeBuildVersion))) return null; // Also when nothing is released yet.
-  return { build, version: `1.0.${run}`, url: `${RELEASES}/download/v1.0.${run}/witkin-${build}.apk` };
+  const version = `${Math.floor(build / 100)}.${Math.floor(build / 10) % 10}.${build % 10}`;
+  return { build, version, url: `${RELEASES}/download/v1.0.${run}/witkin-${build}.apk` };
 }
 
 /** Download the APK, unless this build is already on disk. */

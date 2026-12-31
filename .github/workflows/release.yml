@@ -55,13 +55,16 @@ jobs:
 
       - name: Set the version number
         run: |
-          # The build number must rise with every release.
-          echo "BUILD=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-          echo "VERSION=1.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          # The build number must rise with every release, and the version is its
+          # digits: 109 is 1.0.9, 110 is 1.1.0, 199 is 1.9.9, 200 is 2.0.0.
+          BUILD=$((100 + GITHUB_RUN_NUMBER))
+          export VERSION="$((BUILD / 100)).$((BUILD / 10 % 10)).$((BUILD % 10))"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           node -e '
             const fs = require("fs");
             const config = JSON.parse(fs.readFileSync("app.json"));
-            config.expo.version = "1.0." + process.env.GITHUB_RUN_NUMBER;
+            config.expo.version = process.env.VERSION;
             config.expo.android.versionCode = 100 + Number(process.env.GITHUB_RUN_NUMBER);
             fs.writeFileSync("app.json", JSON.stringify(config, null, 2));
           '
@@ -85,5 +88,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk "witkin-$BUILD.apk"
-          gh release create "v$VERSION" "witkin-$BUILD.apk" \
+          # Installed apps find updates by this tag, so it keeps counting runs.
+          gh release create "v1.0.$GITHUB_RUN_NUMBER" "witkin-$BUILD.apk" \
             --title "Witkins $VERSION" --target "$GITHUB_SHA" --generate-notes
