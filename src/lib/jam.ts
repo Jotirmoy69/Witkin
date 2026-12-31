@@ -31,8 +31,24 @@ export interface JamPlayer {
   seek: (seconds: number) => void;
 }
 
+/** What someone did, for the room's activity feed. */
+export type JamDid = 'song' | 'play' | 'pause' | 'seek' | 'queue';
+
 export type JamMessage =
-  | { type: 'state'; queue: Song[]; songId: string; playing: boolean; position: number; loading: boolean; at: number; beat: boolean }
+  | {
+      type: 'state';
+      queue: Song[];
+      songId: string;
+      playing: boolean;
+      position: number;
+      loading: boolean;
+      at: number;
+      beat: boolean;
+      fromHost: boolean;
+      by?: string;
+      did?: JamDid;
+    }
+  | { type: 'react'; emoji: string; by: string }
   | { type: 'hello' }
   | { type: 'ping'; from: string; t0: number }
   | { type: 'pong'; to: string; t0: number; host: number };
@@ -64,6 +80,14 @@ export class JamSync {
   private changedAt = 0;
   /** Seconds to run ahead, to make up for slow earbuds. */
   nudge = 0;
+  /** This listener's name, sent with what they do. */
+  name = '';
+  /** Only the host's controls count. */
+  locked = false;
+  onNews?: (by: string, did: JamDid, title: string) => void;
+  onReact?: (by: string, emoji: string) => void;
+  /** A guest tried something while the host has the controls. */
+  onBlocked?: () => void;
 
   constructor(
     private readonly id: string,
@@ -93,7 +117,7 @@ export class JamSync {
     if (this.isHost) this.publish(this.player.view(), true);
   }
 
-  private publish(view: PlayerView, beat: boolean) {
+  private publish(view: PlayerView, beat: boolean, did?: JamDid) {
     const song = view.queue.find((s) => s.id === view.songId);
     // A file on this phone cannot be played on anyone else's.
     if (!view.songId || !song || song.source === 'local') return;
@@ -106,7 +130,14 @@ export class JamSync {
       loading: view.loading,
       at: this.hostNow(),
       beat,
+      fromHost: this.isHost,
+      by: beat ? undefined : this.name,
+      did,
     });
+  }
+
+  react(emoji: string) {
+    this.send({ type: 'react', emoji, by: this.name });
   }
 
   /** Call whenever the local player changes. */
@@ -126,8 +157,18 @@ export class JamSync {
     // A song running out happens on every phone; only the host's next song counts.
     if (!this.isHost && skipped && before.duration > 0 && before.duration - before.position < 3) return;
 
+    const did: JamDid = skipped
+      ? 'song'
+      : view.playing !== before.playing
+        ? view.playing ? 'play' : 'pause'
+        : view.seekToken !== before.seekToken ? 'seek' : 'queue';
+    if (!this.isHost && this.locked) {
+      // The next correction from the host puts this phone back.
+      if (did !== 'queue') this.onBlocked?.();
+      return;
+    }
     this.changedAt = this.hostNow();
-    this.publish(view, false);
+    this.publish(view, false, did);
   }
 
   receive(message: JamMessage) {
@@ -149,10 +190,18 @@ export class JamSync {
       this.beat();
       return;
     }
+    if (message.type === 'react') {
+      this.onReact?.(message.by, message.emoji);
+      return;
+    }
+    if (this.locked && !message.fromHost) return;
     // A correction sent before our own change reached the host must not undo it.
     if (message.beat && message.at < this.changedAt + 1000 && this.changedAt > 0) return;
     if (!message.beat) this.changedAt = message.at;
     this.apply(message);
+    if (!message.beat && message.by && message.did) {
+      this.onNews?.(message.by, message.did, message.queue.find((s) => s.id === message.songId)?.title ?? '');
+    }
   }
 
   private apply(state: Extract<JamMessage, { type: 'state' }>) {

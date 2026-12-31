@@ -7,7 +7,7 @@ import TrackPlayer from '@rntp/player';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { create } from 'zustand';
 
-import { JamSync, type JamMessage, type JamPlayer } from '@/lib/jam';
+import { JamSync, type JamDid, type JamMessage, type JamPlayer } from '@/lib/jam';
 import { accountsAvailable, supabase } from '@/lib/supabase';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useAccountStore } from '@/store/accountStore';
@@ -18,8 +18,36 @@ import { toast } from '@/store/toastStore';
 export interface JamMember {
   id: string;
   name: string;
+  photo: string | null;
   host: boolean;
 }
+
+export interface JamNews {
+  id: number;
+  text: string;
+}
+
+export interface JamReaction {
+  id: number;
+  emoji: string;
+  by: string;
+}
+
+interface Presence {
+  name: string;
+  photo: string | null;
+  host: boolean;
+  /** Host only: guests listen but don't control. */
+  locked: boolean;
+}
+
+const DID: Record<JamDid, string> = {
+  song: 'played',
+  play: 'pressed play',
+  pause: 'paused',
+  seek: 'skipped within the song',
+  queue: 'changed the queue',
+};
 
 interface JamState {
   code: string | null;
@@ -28,6 +56,13 @@ interface JamState {
   members: JamMember[];
   /** Milliseconds to play ahead of the others, for slow earbuds. */
   nudgeMs: number;
+  guestsControl: boolean;
+  /** Newest first. */
+  news: JamNews[];
+  reactions: JamReaction[];
+  react: (emoji: string) => void;
+  dropReaction: (id: number) => void;
+  setGuestsControl: (allowed: boolean) => void;
   start: () => Promise<void>;
   join: (code: string) => Promise<void>;
   leave: () => void;
@@ -76,6 +111,13 @@ const player: JamPlayer = {
 let channel: RealtimeChannel | null = null;
 let sync: JamSync | null = null;
 let stoppers: (() => void)[] = [];
+/** What this phone tells the room about itself. */
+let presence: Presence = { name: 'Listener', photo: null, host: false, locked: false };
+let counter = 0;
+let lastReaction = 0;
+let lastWarning = 0;
+
+const empty = { code: null, joining: false, members: [], news: [], reactions: [], guestsControl: true };
 
 function close() {
   stoppers.forEach((stop) => stop());
@@ -86,6 +128,9 @@ function close() {
 }
 
 export const useJamStore = create<JamState>((set, get) => {
+  const tell = (text: string) => set({ news: [{ id: ++counter, text }, ...get().news].slice(0, 4) });
+  const float = (by: string, emoji: string) => set({ reactions: [...get().reactions, { id: ++counter, by, emoji }].slice(-12) });
+
   async function open(code: string, isHost: boolean) {
     close();
     set({ joining: true });
@@ -107,10 +152,26 @@ export const useJamStore = create<JamState>((set, get) => {
       void room.send({ type: 'broadcast', event: 'jam', payload: message });
     });
     sync.nudge = get().nudgeMs / 1000;
+    const account = useAccountStore.getState();
+    presence = {
+      name: account.name || useStudioStore.getState().profile.username || 'Listener',
+      photo: account.photo,
+      host: isHost,
+      locked: false,
+    };
+    sync.name = presence.name;
+    sync.onNews = (by, did, title) => tell(`${by} ${DID[did]}${did === 'song' && title ? ` ${title}` : ''}`);
+    sync.onReact = float;
+    sync.onBlocked = () => {
+      if (Date.now() - lastWarning < 5000) return;
+      lastWarning = Date.now();
+      toast.info('The host has the controls.');
+    };
+    set({ news: [], reactions: [], guestsControl: true });
 
     const fail = (message: string) => {
       close();
-      set({ code: null, joining: false, members: [] });
+      set(empty);
       toast.error(message);
     };
 
@@ -126,11 +187,18 @@ export const useJamStore = create<JamState>((set, get) => {
     room
       .on('broadcast', { event: 'jam' }, ({ payload }) => sync?.receive(payload as JamMessage))
       .on('presence', { event: 'sync' }, () => {
-        const members = Object.entries(room.presenceState<{ name: string; host: boolean }>()).map(([id, entries]) => ({
-          id,
-          name: entries[0]?.name ?? 'Listener',
-          host: !!entries[0]?.host,
-        }));
+        const entries = Object.entries(room.presenceState<Presence>()).map(([id, list]) => ({ id, ...list[list.length - 1] }));
+        const members: JamMember[] = entries.map((e) => ({ id: e.id, name: e.name ?? 'Listener', photo: e.photo ?? null, host: !!e.host }));
+        const before = get().members;
+        if (get().code) {
+          for (const m of members) if (m.id !== me && !before.some((b) => b.id === m.id)) tell(`${m.name} joined`);
+          for (const b of before) if (!members.some((m) => m.id === b.id)) tell(`${b.name} left`);
+        }
+        const host = entries.find((e) => e.host);
+        if (!isHost && host && sync) {
+          sync.locked = !!host.locked;
+          set({ guestsControl: !host.locked });
+        }
         const hasHost = members.some((m) => m.host);
         if (hasHost && !sawHost) {
           sawHost = true;
@@ -150,8 +218,7 @@ export const useJamStore = create<JamState>((set, get) => {
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') return fail('Could not connect to the jam.');
         if (status !== 'SUBSCRIBED') return;
-        const name = useAccountStore.getState().name || useStudioStore.getState().profile.username || 'Listener';
-        void room.track({ name, host: isHost });
+        void room.track(presence);
         sync?.measure();
         if (isHost) set({ code, isHost: true, joining: false });
       });
@@ -179,6 +246,25 @@ export const useJamStore = create<JamState>((set, get) => {
     joining: false,
     members: [],
     nudgeMs: 0,
+    guestsControl: true,
+    news: [],
+    reactions: [],
+
+    react: (emoji) => {
+      // The free plan limits messages, so a held finger can't flood the room.
+      if (!sync || Date.now() - lastReaction < 350) return;
+      lastReaction = Date.now();
+      sync.react(emoji);
+      float(presence.name, emoji);
+    },
+    dropReaction: (id) => set({ reactions: get().reactions.filter((r) => r.id !== id) }),
+    setGuestsControl: (allowed) => {
+      if (!sync || !channel || !get().isHost) return;
+      sync.locked = !allowed;
+      presence = { ...presence, locked: !allowed };
+      void channel.track(presence);
+      set({ guestsControl: allowed });
+    },
 
     start: async () => {
       if (accountsAvailable) await open(newCode(), true);
@@ -191,7 +277,7 @@ export const useJamStore = create<JamState>((set, get) => {
     },
     leave: () => {
       close();
-      set({ code: null, joining: false, members: [] });
+      set(empty);
     },
     nudge: (stepMs) => {
       const nudgeMs = Math.max(-1000, Math.min(1000, get().nudgeMs + stepMs));
