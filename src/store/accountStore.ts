@@ -1,5 +1,6 @@
 /**
  * accountStore — the signed-in listener and keeping their library in the cloud.
+ * Everything else they have is kept by `cloudStateStore`.
  *
  * `owner` is whose library is on this phone, and `dirty` says it has changes the
  * cloud has not seen. Together they decide which copy wins:
@@ -17,6 +18,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { mergeLibraries, toCloud, type CloudLibrary } from '@/lib/cloudLibrary';
 import { accountsAvailable, GOOGLE_WEB_CLIENT_ID, supabase } from '@/lib/supabase';
+import { startStateSync, syncState } from '@/store/cloudStateStore';
 import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
 import { useLikesStore } from '@/store/likesStore';
 import { toast } from '@/store/toastStore';
@@ -44,6 +46,8 @@ const fingerprint = () => JSON.stringify(toCloud(phoneLibrary()));
 /** The library as last looked at, to tell real changes from downloads and the like. */
 let seen = '';
 let applying = false;
+/** Each column of the library as last sent, while the app runs. */
+const sentColumns: Record<string, string> = {};
 
 function googleProfile(user: User | null | undefined) {
   const info = (user?.user_metadata ?? {}) as { full_name?: string; name?: string; avatar_url?: string; picture?: string };
@@ -98,6 +102,7 @@ export const useAccountStore = create<AccountState>()(
           if (error) throw error;
           set(googleProfile(data.user));
           await syncLibrary();
+          await syncState();
         } catch (error) {
           console.warn('Google sign-in failed', error);
           // The code says which side refused: '10' is a Google client set up wrongly.
@@ -112,7 +117,7 @@ export const useAccountStore = create<AccountState>()(
         set({ busy: true });
         try {
           // Unsaved changes would be lost if someone else signed in next.
-          if (!(await syncLibrary())) {
+          if (!(await syncLibrary()) || !(await syncState())) {
             toast.error('Could not save your library. Connect to the internet and try again.');
             return;
           }
@@ -141,9 +146,12 @@ async function runSync(): Promise<boolean> {
 
   const before = fingerprint();
   const { owner, dirty } = useAccountStore.getState();
+  // With changes of our own to send, the saved copy is not read: ours replaces it.
+  const sending = owner === user.id && dirty;
   const { data: row, error } = await supabase
     .from('user_library')
-    .select('playlists, liked_songs, liked_artists')
+    .select(sending ? 'user_id' : 'playlists, liked_songs, liked_artists')
+    .returns<{ playlists?: CloudLibrary['playlists']; liked_songs?: CloudLibrary['likedSongs']; liked_artists?: CloudLibrary['likedArtists'] }[]>()
     .maybeSingle();
   if (error) throw error;
   // Something changed while we waited: go again with the newer copy.
@@ -169,16 +177,20 @@ async function runSync(): Promise<boolean> {
 
   if (push) {
     const sent = fingerprint();
-    const saved = await supabase.from('user_library').upsert({
-      user_id: user.id,
-      playlists: push.playlists,
-      liked_songs: push.likedSongs,
-      liked_artists: push.likedArtists,
-    });
+    const columns = { playlists: push.playlists, liked_songs: push.likedSongs, liked_artists: push.likedArtists };
+    const now = Object.entries(columns).map(([name, value]) => [name, JSON.stringify(value)] as const);
+    // A column that has not changed since we last sent it is left out.
+    const changed = now.filter(([name, text]) => !row || sentColumns[name] !== `${user.id}${text}`);
+    const saved = changed.length
+      ? await supabase
+          .from('user_library')
+          .upsert({ user_id: user.id, ...Object.fromEntries(changed.map(([name]) => [name, columns[name as keyof typeof columns]])) })
+      : { error: null };
     if (saved.error) {
       useAccountStore.setState({ dirty: true });
       throw saved.error;
     }
+    for (const [name, text] of changed) sentColumns[name] = `${user.id}${text}`;
     useAccountStore.setState({ dirty: fingerprint() !== sent });
   } else {
     useAccountStore.setState({ dirty: false });
@@ -236,4 +248,5 @@ export async function startLibrarySync(): Promise<void> {
     if (state === 'active' || useAccountStore.getState().dirty) void syncLibrary();
   });
   void syncLibrary();
+  void startStateSync();
 }

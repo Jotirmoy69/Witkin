@@ -22,6 +22,7 @@ import { NavRail } from '@/components/layout/NavRail';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlayerHost } from '@/components/player/PlayerHost';
 import { ToastHost } from '@/components/ui/ToastHost';
+import { RestoreDownloadsPrompt } from '@/components/ui/RestoreDownloadsPrompt';
 import { UpdatePrompt } from '@/components/ui/UpdatePrompt';
 import { sizes, spacing } from '@/design/tokens';
 import { useAutoplay } from '@/hooks/useAutoplay';
@@ -48,6 +49,7 @@ export function AppChrome() {
       <PlayerHost />
       <ToastHost />
       <UpdatePrompt />
+      <RestoreDownloadsPrompt />
 
       {isWide ? (
         <>

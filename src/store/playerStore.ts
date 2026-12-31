@@ -69,6 +69,8 @@ interface PlayerState {
   seekToken: number;
   /** Target position (seconds) for the pending seek. */
   seekTarget: number;
+  /** Where to start the current song after a restore from the account. */
+  resume: { id: string; seconds: number } | null;
 
   // Derived helper
   currentSong: () => Song | null;
@@ -247,6 +249,7 @@ export const usePlayerStore = create<PlayerState>()(
   savedPosition: 0,
   seekToken: 0,
   seekTarget: 0,
+  resume: null,
   queuedIds: [],
   upNextIds: [],
 
@@ -582,6 +585,7 @@ export const usePlayerStore = create<PlayerState>()(
         savedQueue: state.savedQueue,
         savedIndex: state.savedIndex,
         savedPosition: state.savedPosition,
+        resume: state.resume,
       }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<PlayerState> | undefined;

@@ -160,6 +160,11 @@ async function load(song: Song | null) {
     if (key !== loadedKey) return;
     TrackPlayer.setMediaItem(toItem(song, uri));
     loadedId = song.id;
+    const resume = store().resume;
+    if (resume) {
+      if (resume.id === song.id) TrackPlayer.seekTo(resume.seconds);
+      usePlayerStore.setState({ resume: null });
+    }
     failures = 0;
     rate = 0;
     plannedFrom = [];
