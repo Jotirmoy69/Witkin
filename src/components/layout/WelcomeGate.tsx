@@ -3,13 +3,13 @@
  * over the whole app and fades away once Google has answered.
  *
  * Four big words on black, lit one after another, above a sheet with the sign-in
- * button and the developer credit. The words are plain text in a fixed colour;
- * only a bright copy on top of each one is animated, so they cannot go missing.
+ * button and the developer credit. The words are vector outlines in a fixed
+ * colour; only a bright copy on top of each is animated, so they cannot go missing.
  */
 
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text as PlainText, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeOut,
@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Artwork } from '@/components/ui/Artwork';
+import { WORD_HEIGHT, WORDS } from '@/components/layout/welcomeWords';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
@@ -40,28 +41,32 @@ const MUTED = '#6b6b70';
 const NIGHT = '#141414';
 const LIT = '#f6f4f2';
 const DIM = '#6f6a66';
-const WORDS = ['Play.', 'Save.', 'Jam.', 'Repeat.'];
 const FIRST_LIT = 2;
 /** How long the light stays on a word, and takes to move on. */
 const HOLD_MS = 900;
 const MOVE_MS = 450;
 
-function Word({ index, light, size }: { index: number; light: SharedValue<number>; size: number }) {
+/** One word, `scale` times its drawn size. */
+function Outline({ index, scale, color }: { index: number; scale: number; color: string }) {
+  const { width, d } = WORDS[index];
+  return (
+    <Svg width={width * scale} height={WORD_HEIGHT * scale} viewBox={`0 0 ${width} ${WORD_HEIGHT}`}>
+      <Path d={d} fill={color} />
+    </Svg>
+  );
+}
+
+function Word({ index, light, scale }: { index: number; light: SharedValue<number>; scale: number }) {
   const bright = useAnimatedStyle(() => {
     // How near the light is, going round from the last word to the first.
     const away = Math.abs(light.value - index) % WORDS.length;
     return { opacity: Math.max(0, 1 - Math.min(away, WORDS.length - away)) };
   });
-  const type = [styles.word, { fontSize: size, lineHeight: size * 1.08 }];
   return (
     <View>
-      <PlainText allowFontScaling={false} style={[type, { color: DIM }]}>
-        {WORDS[index]}
-      </PlainText>
+      <Outline index={index} scale={scale} color={DIM} />
       <Animated.View style={[StyleSheet.absoluteFill, bright]}>
-        <PlainText allowFontScaling={false} style={[type, { color: LIT }]}>
-          {WORDS[index]}
-        </PlainText>
+        <Outline index={index} scale={scale} color={LIT} />
       </Animated.View>
     </View>
   );
@@ -97,7 +102,7 @@ function Words() {
   return (
     <View>
       {WORDS.map((word, i) => (
-        <Word key={word} index={i} light={light} size={size} />
+        <Word key={word.text} index={i} light={light} scale={size / 76} />
       ))}
       <Animated.View style={[styles.record, spin]}>
         <Artwork size={size * 1.25} tone="light" />
@@ -193,7 +198,6 @@ export function WelcomeGate() {
 const styles = StyleSheet.create({
   page: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: NIGHT, zIndex: 200 },
   top: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, overflow: 'hidden' },
-  word: { fontFamily: fonts.displayBold, letterSpacing: -2.5 },
   record: { position: 'absolute', right: 4, top: 8 },
   sheet: {
     marginHorizontal: 10,
