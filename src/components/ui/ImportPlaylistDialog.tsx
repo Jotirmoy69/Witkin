@@ -5,7 +5,7 @@
 
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Keyboard, View } from 'react-native';
 
 import { SquircleInput } from '@/components/ui/Squircle';
 import { toSong } from '@/api/youtube';
@@ -57,7 +57,9 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
   };
 
   const submit = async () => {
-    if (!kind || busy || !link.trim()) return;
+    // The ref, not `busy`: one tap calls this twice before the screen has redrawn.
+    if (!kind || running.current || !link.trim()) return;
+    Keyboard.dismiss();
     const controller = new AbortController();
     running.current = controller;
     setError(null);
@@ -96,10 +98,12 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
       }
       setResult({ id: playlist.id, message });
       setStatus(null);
+      running.current = null;
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(e instanceof Error ? e.message : 'Import failed. Try again.');
       setStatus(null);
+      running.current = null;
     }
   };
 
@@ -162,11 +166,19 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
               <Text variant="bodySm">{status}</Text>
             </View>
           ) : null}
-          {busy ? (
-            <Button fullWidth label="Cancel" variant="secondary" onPress={close} />
-          ) : (
-            <Button fullWidth label="Import" onPress={submit} disabled={!link.trim()} />
-          )}
+          {/*
+           * Starts as the finger lands: closing the keyboard can move the button
+           * before it lifts, which drops the tap. `onPress` is for screen readers.
+           * It stays in place while importing, so a second tap can't hit Cancel.
+           */}
+          <Button
+            fullWidth
+            label={busy ? 'Importing…' : 'Import'}
+            onPressIn={submit}
+            onPress={submit}
+            disabled={busy || !link.trim()}
+          />
+          {busy ? <Button fullWidth label="Cancel" variant="ghost" onPress={close} /> : null}
         </>
       ) : null}
     </Dialog>
