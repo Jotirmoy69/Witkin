@@ -14,6 +14,7 @@ import { Screen } from '@/components/layout/Screen';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { EqualizerSettings } from '@/components/ui/EqualizerSettings';
 import { ImportPlaylistDialog } from '@/components/ui/ImportPlaylistDialog';
+import { ProfilePhoto, useProfile } from '@/components/ui/ProfilePhoto';
 import { QualitySettings } from '@/components/ui/QualitySettings';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SettingRow } from '@/components/ui/SettingRow';
@@ -91,6 +92,7 @@ export function StudioScreen() {
   const signOut = useAccountStore((s) => s.signOut);
 
   const [username, setUsername] = useState(profile.username);
+  const shown = useProfile();
   const [importing, setImporting] = useState<ImportKind | null>(null);
 
   return (
@@ -104,13 +106,21 @@ export function StudioScreen() {
 
       <Section title="Profile">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base, paddingVertical: spacing.sm }}>
-          <View style={{ width: 56, height: 56, borderRadius: rounded.full, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Text variant="titleMd" color="onDark">{profile.avatarSeed}</Text>
+          <ProfilePhoto size={56} background={colors.accent} />
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMd" numberOfLines={1}>
+              {shown.name}
+            </Text>
+            {email ? (
+              <Text variant="bodySm" color="muted" numberOfLines={1}>
+                {email}
+              </Text>
+            ) : null}
           </View>
-          <Text variant="titleMd" style={{ flex: 1 }} numberOfLines={1}>
-            {profile.username}
-          </Text>
         </View>
+        {/* Signed in, the name comes from Google. */}
+        {email ? null : (
+          <>
         <View style={{ paddingVertical: spacing.sm, gap: 6 }}>
           <Text variant="captionUpper" color="muted">
             Username
@@ -133,6 +143,8 @@ export function StudioScreen() {
           />
         </View>
         <Button label="Save profile" variant="secondary" onPress={() => updateProfile(username)} style={{ marginVertical: spacing.sm }} />
+          </>
+        )}
       </Section>
 
       {accountsAvailable ? (

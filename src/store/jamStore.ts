@@ -10,6 +10,7 @@ import { create } from 'zustand';
 import { JamSync, type JamMessage, type JamPlayer } from '@/lib/jam';
 import { accountsAvailable, supabase } from '@/lib/supabase';
 import { useDownloadStore } from '@/store/downloadStore';
+import { useAccountStore } from '@/store/accountStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
@@ -149,7 +150,7 @@ export const useJamStore = create<JamState>((set, get) => {
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') return fail('Could not connect to the jam.');
         if (status !== 'SUBSCRIBED') return;
-        const name = useStudioStore.getState().profile.username || 'Listener';
+        const name = useAccountStore.getState().name || useStudioStore.getState().profile.username || 'Listener';
         void room.track({ name, host: isHost });
         sync?.measure();
         if (isHost) set({ code, isHost: true, joining: false });

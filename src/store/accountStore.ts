@@ -9,6 +9,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { User } from '@supabase/supabase-js';
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
@@ -22,6 +23,9 @@ import { toast } from '@/store/toastStore';
 
 interface AccountState {
   email: string | null;
+  /** Name and picture from the Google account. */
+  name: string | null;
+  photo: string | null;
   owner: string | null;
   dirty: boolean;
   busy: boolean;
@@ -40,6 +44,15 @@ const fingerprint = () => JSON.stringify(toCloud(phoneLibrary()));
 /** The library as last looked at, to tell real changes from downloads and the like. */
 let seen = '';
 let applying = false;
+
+function googleProfile(user: User | null | undefined) {
+  const info = (user?.user_metadata ?? {}) as { full_name?: string; name?: string; avatar_url?: string; picture?: string };
+  return {
+    email: user?.email ?? 'your Google account',
+    name: info.full_name ?? info.name ?? null,
+    photo: info.avatar_url ?? info.picture ?? null,
+  };
+}
 
 function applyToPhone(library: CloudLibrary) {
   applying = true;
@@ -66,6 +79,8 @@ export const useAccountStore = create<AccountState>()(
   persist(
     (set) => ({
       email: null,
+      name: null,
+      photo: null,
       owner: null,
       dirty: false,
       busy: false,
@@ -81,7 +96,7 @@ export const useAccountStore = create<AccountState>()(
             token: response.data.idToken,
           });
           if (error) throw error;
-          set({ email: data.user?.email ?? 'your Google account' });
+          set(googleProfile(data.user));
           await syncLibrary();
         } catch (error) {
           console.warn('Google sign-in failed', error);
@@ -103,7 +118,7 @@ export const useAccountStore = create<AccountState>()(
           }
           await supabase.auth.signOut({ scope: 'local' });
           await GoogleSignin.signOut();
-          set({ email: null });
+          set({ email: null, name: null, photo: null });
         } finally {
           set({ busy: false });
         }
@@ -112,7 +127,7 @@ export const useAccountStore = create<AccountState>()(
     {
       name: 'witkin-account',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ email: state.email, owner: state.owner, dirty: state.dirty }),
+      partialize: (state) => ({ email: state.email, name: state.name, photo: state.photo, owner: state.owner, dirty: state.dirty }),
     },
   ),
 );
@@ -121,6 +136,8 @@ async function runSync(): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return false;
+  // Also fills these in for someone who signed in before the app kept them.
+  useAccountStore.setState(googleProfile(user));
 
   const before = fingerprint();
   const { owner, dirty } = useAccountStore.getState();
@@ -148,7 +165,7 @@ async function runSync(): Promise<boolean> {
   } else {
     applyToPhone(cloud);
   }
-  useAccountStore.setState({ owner: user.id, email: user.email ?? null });
+  useAccountStore.setState({ owner: user.id });
 
   if (push) {
     const sent = fingerprint();

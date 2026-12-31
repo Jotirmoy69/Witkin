@@ -22,6 +22,7 @@ import { HeaderActionButton } from '@/components/ui/Button';
 import { HomeDiscovery } from '@/components/ui/HomeDiscovery';
 import { PasteYouTubeLinkDialog } from '@/components/ui/PasteYouTubeLinkDialog';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ProfilePhoto, useProfile } from '@/components/ui/ProfilePhoto';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
@@ -30,13 +31,12 @@ import { useSongActions } from '@/hooks/useSongActions';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
-import { useStudioStore } from '@/store/studioStore';
 import type { Song } from '@/types';
 
 export function HomeScreen() {
   const { play } = useSongActions();
   const recents = usePlayerStore((s) => s.recentlyPlayed);
-  const profile = useStudioStore((s) => s.profile);
+  const profile = useProfile();
   const totalSeconds = useListeningStore((s) => s.totalSeconds);
   const downloadProgress = useDownloadStore((s) => s.overallProgress());
 
@@ -59,11 +59,11 @@ export function HomeScreen() {
             justifyContent: 'space-between',
             marginBottom: spacing.xl,
           }}>
-          <ProfileProgress progress={downloadProgress} label={profile.username}>
-            <Text variant="displaySm" color="onDark" style={{ textAlignVertical: 'center' }}>
-              {profile.avatarSeed}
-            </Text>
-          </ProfileProgress>
+          <PressableScale accessibilityRole="button" accessibilityLabel="Open your profile" onPress={() => router.navigate('/studio')}>
+            <ProfileProgress progress={downloadProgress} label={profile.name}>
+              <ProfilePhoto size={48} />
+            </ProfileProgress>
+          </PressableScale>
 
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <HeaderActionButton label="Jam: listen together" onPress={() => router.navigate('/jam' as Href)}>
@@ -150,17 +150,7 @@ function ProfileProgress({ progress, label, children }: { progress: number; labe
           originY={size / 2}
         />
       </Svg>
-      <View
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: 24,
-          backgroundColor: colors.canvasDeep,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        {children}
-      </View>
+      {children}
     </View>
   );
 }
