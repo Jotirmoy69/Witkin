@@ -1,7 +1,19 @@
-# Witkins
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="Witkins: library, now playing and a playlist" width="100%">
+</p>
 
-A personal music player for Android, with an off-white and ink design, a vinyl
-record at its heart, and motion and type that follow Apple's guidelines.
+<p align="center">
+  A personal music player for Android, in off-white and ink, with a vinyl record at its heart.<br>
+  Motion and type follow Apple's guidelines.
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>Download the latest APK</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/more.png" alt="Sign in, listening stats and settings" width="100%">
+</p>
 
 It is a hobby project. Music is found and streamed from YouTube Music and
 JioSaavn without any API key or account.
@@ -23,12 +35,20 @@ JioSaavn without any API key or account.
 - Play any YouTube link as audio
 
 **Library**
-- Playlists, liked songs and followed artists
+- Playlists with their own pictures, pinning and share links
+- Liked songs and followed artists
 - Smart Shuffle
 - Downloads that other music apps on the phone can also play
 - Play the audio files already on the phone
 - Import a public Spotify or YouTube playlist
 - Listening history and stats
+
+**Together**
+- Jam: listen to the same queue with friends
+
+**Your account**
+- Sign in with Google
+- Playlists, likes, queue, history, stats and settings come back after a reinstall
 
 **Updates**
 - The app checks GitHub for a newer release and installs it
@@ -80,6 +100,9 @@ publishes it as a release (`.github/workflows/release.yml`). The workflow needs
 two repository secrets, `ANDROID_KEYSTORE_BASE64` and
 `ANDROID_KEYSTORE_PASSWORD`. Every release must be signed with the same
 keystore, or phones will refuse the update.
+
+Accounts, sync and Jam use Supabase (`supabase/migrations`). A daily workflow
+keeps the free project from pausing.
 
 ## Known limits
 
