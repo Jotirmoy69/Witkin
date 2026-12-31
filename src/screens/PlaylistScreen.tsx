@@ -7,20 +7,19 @@ import SvgGear from '@/assets/gear.svg';
 import { TopFade } from '@/components/ui/TopFade';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
-import { Camera, Check, ChevronLeft, Download, Pin, Play, Share2, Sparkles, Trash2, X } from 'lucide-react-native';
+import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { Check, ChevronLeft, Download, Pencil, Pin, Play, Share2, Sparkles, Trash2, X } from 'lucide-react-native';
 
 import { Artwork } from '@/components/ui/Artwork';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SquircleInput } from '@/components/ui/Squircle';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
-import { Chip } from '@/components/ui/Chip';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
 import { SortableHandle } from '@/components/ui/SortableHandle';
 import { Text } from '@/components/ui/Text';
-import { colors, fonts, rounded, spacing } from '@/design/tokens';
+import { colors, fonts, rounded, shadows, spacing } from '@/design/tokens';
 import { useSmartShuffle } from '@/hooks/useSmartShuffle';
 import { haptics } from '@/lib/haptics';
 import { pickPlaylistCover } from '@/lib/playlistCover';
@@ -35,6 +34,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export function PlaylistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const playlist = useLibraryStore((s) => s.playlists.find((p) => p.id === id));
   const renamePlaylist = useLibraryStore((s) => s.renamePlaylist);
   const updateDescription = useLibraryStore((s) => s.updatePlaylistDescription);
@@ -87,6 +87,10 @@ export function PlaylistScreen() {
   const saved = downloadedCount(playlist.songs, records);
   const allSaved = playlist.songs.length > 0 && saved === playlist.songs.length;
 
+  const coverSize = Math.round(Math.min(width * 0.68, 300));
+  const minutes = Math.round(playlist.songs.reduce((sum, song) => sum + (song.durationSeconds ?? 0), 0) / 60);
+  const own = playlist.id !== DOWNLOADED_PLAYLIST_ID;
+
   const changeCover = async () => {
     try {
       const cover = await pickPlaylistCover();
@@ -115,124 +119,136 @@ export function PlaylistScreen() {
       : dropIndex;
 
   const header = (
-      <View style={{ paddingHorizontal: spacing.base }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <IconButton label="Back" onPress={() => router.back()} style={{ marginLeft: -8 }}>
-            <ChevronLeft size={26} color={colors.ink} />
+    <View style={{ paddingHorizontal: spacing.base }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <HeaderActionButton label="Back" size={40} onPress={() => router.back()} style={styles.barButton}>
+          <ChevronLeft size={22} color={colors.ink} />
+        </HeaderActionButton>
+
+        {/* The actions share one capsule, as iOS groups them. */}
+        <View style={styles.capsule}>
+          {own ? (
+            <IconButton
+              label={playlist.pinned ? 'Unpin playlist' : 'Pin playlist'}
+              size={38}
+              onPress={() => {
+                haptics.toggle(!playlist.pinned);
+                togglePinned(playlist.id);
+              }}>
+              <Pin size={19} color={colors.ink} fill={playlist.pinned ? colors.ink : 'none'} />
+            </IconButton>
+          ) : null}
+          {own && accountsAvailable ? (
+            <IconButton label="Share playlist" size={38} disabled={sharing} onPress={() => void share()} style={{ opacity: sharing ? 0.35 : 1 }}>
+              <Share2 size={19} color={colors.ink} />
+            </IconButton>
+          ) : null}
+          <IconButton label="Open settings" size={38} onPress={() => router.navigate('/studio')}>
+            <SvgGear color={colors.ink} width={20} height={20} />
           </IconButton>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-            {playlist.id !== DOWNLOADED_PLAYLIST_ID ? (
-              <>
-                <HeaderActionButton
-                  label={playlist.pinned ? 'Unpin playlist' : 'Pin playlist'}
-                  size={40}
-                  onPress={() => {
-                    haptics.toggle(!playlist.pinned);
-                    togglePinned(playlist.id);
-                  }}
-                  style={{ backgroundColor: playlist.pinned ? colors.accent : 'rgba(255,255,255,0.45)' }}>
-                  <Pin size={18} color={playlist.pinned ? colors.onPrimary : colors.body} />
-                </HeaderActionButton>
-                {accountsAvailable ? (
-                  <HeaderActionButton
-                    label="Share playlist"
-                    size={40}
-                    onPress={() => void share()}
-                    style={{ backgroundColor: 'rgba(255,255,255,0.45)', opacity: sharing ? 0.4 : 1 }}>
-                    <Share2 size={18} color={colors.body} />
-                  </HeaderActionButton>
-                ) : null}
-              </>
-            ) : null}
-            <HeaderActionButton
-              label="Open settings"
-              size={40}
-              onPress={() => router.navigate('/studio')}
-              style={{ backgroundColor: 'rgba(255,255,255,0.45)' }}>
-              <SvgGear color={colors.body} width={22} height={22} />
-            </HeaderActionButton>
-            <HeaderActionButton
-              label="Delete playlist"
-              size={40}
-              onPress={() => setConfirmingDelete(true)}
-              style={{ backgroundColor: 'rgba(255,255,255,0.45)' }}>
-              <Trash2 size={18} color={colors.body} />
-            </HeaderActionButton>
-          </View>
-        </View>
-
-        {showPoster ? (
-          <View style={{ alignSelf: 'center', marginTop: spacing.sm }}>
-            <PressableScale accessibilityRole="button" accessibilityLabel="Change playlist picture" scale={0.97} onPress={() => void changeCover()}>
-              <Artwork size={180} uri={playlist.cover ?? playlist.songs[0]?.thumbnail} />
-              <View style={styles.coverBadge}>
-                <Camera size={16} color={colors.onPrimary} />
-              </View>
-            </PressableScale>
-          </View>
-        ) : null}
-
-{editing ? (
-          <View style={{ gap: spacing.sm, marginVertical: spacing.base }}>
-            <SquircleInput
-              value={playlist.name}
-              onChangeText={(t) => renamePlaylist(playlist.id, t)}
-              placeholder="Playlist name"
-              placeholderTextColor={colors.muted}
-              style={inputStyle}
-            />
-            <SquircleInput
-              value={playlist.description ?? ''}
-              onChangeText={(t) => updateDescription(playlist.id, t)}
-              placeholder="Add a description"
-              placeholderTextColor={colors.muted}
-              multiline
-              style={[inputStyle, { minHeight: 64 }]}
-            />
-            {showPoster && playlist.cover ? (
-              <Button label="Remove my picture" variant="ghost" onPress={() => setPlaylistCover(playlist.id, undefined)} />
-            ) : null}
-            <Button label="Done" variant="secondary" onPress={() => setEditing(false)} />
-          </View>
-        ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit playlist details" onPress={() => setEditing(true)} style={{ marginVertical: spacing.base, gap: 4 }}>
-            <Text variant="displayMd">{playlist.name}</Text>
-            <Text variant="bodySm" color="body">
-              {playlist.description || 'Tap to add a description'}
-            </Text>
-            <Text variant="caption" color="muted">
-              {playlist.songs.length} {playlist.songs.length === 1 ? 'song' : 'songs'}
-            </Text>
-          </Pressable>
-        )}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.base }}>
-          <Button label="Play" icon={<Play size={16} color={colors.onPrimary} fill={colors.onPrimary} />} onPress={() => smartShuffle.start()} />
-          <Chip
-            label="Smart Shuffle"
-            active={smartShuffle.on}
-            icon={<Sparkles size={14} color={smartShuffle.on ? colors.onPrimary : colors.body} />}
-            onPress={smartShuffle.toggle}
-          />
-          {playlist.id !== DOWNLOADED_PLAYLIST_ID && playlist.songs.length > 0 ? (
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={downloading ? `Downloading, ${saved} of ${playlist.songs.length}` : allSaved ? 'Playlist downloaded' : 'Download playlist'}
-              hitSlop={6}
-              scale={0.9}
-              onPress={() => void downloadPlaylist(playlist.id, playlist.songs)}
-              style={[styles.download, allSaved && { backgroundColor: colors.accent }]}>
-              {downloading ? (
-                <Text variant="caption" color="body">{`${saved}/${playlist.songs.length}`}</Text>
-              ) : allSaved ? (
-                <Check size={20} color={colors.onPrimary} />
-              ) : (
-                <Download size={20} color={colors.body} />
-              )}
-            </PressableScale>
+          {own ? (
+            <IconButton label="Delete playlist" size={38} onPress={() => setConfirmingDelete(true)}>
+              <Trash2 size={19} color={colors.ink} />
+            </IconButton>
           ) : null}
         </View>
       </View>
+
+      <View style={{ alignSelf: 'center', marginTop: spacing.lg }}>
+        {showPoster ? (
+          <PressableScale accessibilityRole="button" accessibilityLabel="Change playlist picture" scale={0.98} onPress={() => void changeCover()}>
+            <Artwork size={coverSize} radius={Math.round(coverSize * 0.12)} uri={playlist.cover ?? playlist.songs[0]?.thumbnail} />
+            {/* White with a dark pencil, so it reads on any picture. */}
+            <View style={styles.coverBadge}>
+              <Pencil size={19} color={colors.ink} />
+            </View>
+          </PressableScale>
+        ) : (
+          <Artwork size={coverSize} />
+        )}
+      </View>
+
+      {editing ? (
+        <View style={{ gap: spacing.sm, marginVertical: spacing.lg }}>
+          <SquircleInput
+            value={playlist.name}
+            onChangeText={(t) => renamePlaylist(playlist.id, t)}
+            placeholder="Playlist name"
+            placeholderTextColor={colors.muted}
+            style={inputStyle}
+          />
+          <SquircleInput
+            value={playlist.description ?? ''}
+            onChangeText={(t) => updateDescription(playlist.id, t)}
+            placeholder="Add a description"
+            placeholderTextColor={colors.muted}
+            multiline
+            style={[inputStyle, { minHeight: 64 }]}
+          />
+          {showPoster && playlist.cover ? (
+            <Button label="Remove my picture" variant="ghost" onPress={() => setPlaylistCover(playlist.id, undefined)} />
+          ) : null}
+          <Button label="Done" variant="secondary" fullWidth onPress={() => setEditing(false)} />
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Edit playlist details"
+          onPress={() => setEditing(true)}
+          style={{ marginVertical: spacing.lg, alignItems: 'center', gap: 4 }}>
+          <Text variant="displayMd" style={{ textAlign: 'center' }} numberOfLines={2}>
+            {playlist.name}
+          </Text>
+          <Text variant="bodySm" color="body" style={{ textAlign: 'center' }} numberOfLines={3}>
+            {playlist.description || 'Tap to add a description'}
+          </Text>
+          <Text variant="bodySm" color="muted">
+            {playlist.songs.length} {playlist.songs.length === 1 ? 'song' : 'songs'}
+            {minutes > 0 ? ` · ${minutes} min` : ''}
+          </Text>
+        </Pressable>
+      )}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: spacing.base }}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Play"
+          onPress={() => smartShuffle.start()}
+          style={[styles.action, { backgroundColor: colors.accent }]}>
+          <Play size={17} color={colors.onPrimary} fill={colors.onPrimary} />
+          <Text variant="titleSm" color="onPrimary">
+            Play
+          </Text>
+        </PressableScale>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Smart Shuffle"
+          accessibilityState={{ selected: smartShuffle.on }}
+          onPress={smartShuffle.toggle}
+          style={[styles.action, { backgroundColor: smartShuffle.on ? colors.accent : colors.surfaceCard }]}>
+          <Sparkles size={16} color={smartShuffle.on ? colors.onPrimary : colors.ink} />
+          <Text variant="titleSm" color={smartShuffle.on ? 'onPrimary' : 'ink'} numberOfLines={1}>
+            Smart Shuffle
+          </Text>
+        </PressableScale>
+        {own && playlist.songs.length > 0 ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={downloading ? `Downloading, ${saved} of ${playlist.songs.length}` : allSaved ? 'Playlist downloaded' : 'Download playlist'}
+            scale={0.9}
+            onPress={() => void downloadPlaylist(playlist.id, playlist.songs)}
+            style={[styles.download, allSaved && { backgroundColor: colors.accent }]}>
+            {downloading ? (
+              <Text variant="caption" color="body">{`${saved}/${playlist.songs.length}`}</Text>
+            ) : allSaved ? (
+              <Check size={21} color={colors.onPrimary} />
+            ) : (
+              <Download size={21} color={colors.ink} />
+            )}
+          </PressableScale>
+        ) : null}
+      </View>
+    </View>
   );
 
   // Only the rows on screen are drawn, so long imported playlists open quickly.
@@ -314,27 +330,45 @@ export function PlaylistScreen() {
 }
 
 const styles = {
-  download: {
-    minWidth: 44,
-    height: 44,
+  barButton: { backgroundColor: colors.surfaceCard },
+  capsule: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 4,
     paddingHorizontal: 6,
+    height: 44,
     borderRadius: rounded.full,
     backgroundColor: colors.surfaceCard,
-    borderWidth: 1,
-    borderColor: colors.hairline,
+    ...shadows.card,
+  },
+  action: {
+    flex: 1,
+    height: 50,
+    borderRadius: 16,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 7,
+  },
+  download: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceCard,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   coverBadge: {
     position: 'absolute' as const,
-    right: 8,
-    bottom: 8,
-    width: 32,
-    height: 32,
+    right: 10,
+    bottom: 10,
+    width: 44,
+    height: 44,
     borderRadius: rounded.full,
-    backgroundColor: colors.accent,
+    backgroundColor: '#ffffff',
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    ...shadows.card,
   },
   insertionLine: {
     height: 3,
