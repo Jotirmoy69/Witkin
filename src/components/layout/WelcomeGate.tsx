@@ -3,17 +3,16 @@
  * over the whole app and fades away once Google has answered.
  *
  * Four big words on black, lit one after another, above a sheet with the sign-in
- * button and the developer credit. Nothing here starts out invisible, so it all
- * shows even if an animation never runs.
+ * button and the developer credit. The words are plain text in a fixed colour;
+ * only a bright copy on top of each one is animated, so they cannot go missing.
  */
 
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text as PlainText, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeOut,
-  interpolateColor,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -29,6 +28,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Artwork } from '@/components/ui/Artwork';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { fonts } from '@/design/tokens';
@@ -39,30 +39,31 @@ const INK = '#111111';
 const MUTED = '#6b6b70';
 const NIGHT = '#141414';
 const LIT = '#f6f4f2';
-/** Each word and how dim it rests, as drawn: the third starts lit. */
-const WORDS = [
-  { text: 'Play.', rest: '#4a4644' },
-  { text: 'Save.', rest: '#6f6966' },
-  { text: 'Jam.', rest: '#565250' },
-  { text: 'Repeat.', rest: '#2f2c2b' },
-];
+const DIM = '#6f6a66';
+const WORDS = ['Play.', 'Save.', 'Jam.', 'Repeat.'];
 const FIRST_LIT = 2;
 /** How long the light stays on a word, and takes to move on. */
 const HOLD_MS = 900;
 const MOVE_MS = 450;
 
 function Word({ index, light, size }: { index: number; light: SharedValue<number>; size: number }) {
-  const { text, rest } = WORDS[index];
-  const style = useAnimatedStyle(() => {
+  const bright = useAnimatedStyle(() => {
     // How near the light is, going round from the last word to the first.
     const away = Math.abs(light.value - index) % WORDS.length;
-    const near = Math.max(0, 1 - Math.min(away, WORDS.length - away));
-    return { color: interpolateColor(near, [0, 1], [rest, LIT]) };
+    return { opacity: Math.max(0, 1 - Math.min(away, WORDS.length - away)) };
   });
+  const type = [styles.word, { fontSize: size, lineHeight: size * 1.08 }];
   return (
-    <Animated.Text allowFontScaling={false} style={[styles.word, { fontSize: size, lineHeight: size * 1.08 }, style]}>
-      {text}
-    </Animated.Text>
+    <View>
+      <PlainText allowFontScaling={false} style={[type, { color: DIM }]}>
+        {WORDS[index]}
+      </PlainText>
+      <Animated.View style={[StyleSheet.absoluteFill, bright]}>
+        <PlainText allowFontScaling={false} style={[type, { color: LIT }]}>
+          {WORDS[index]}
+        </PlainText>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -96,7 +97,7 @@ function Words() {
   return (
     <View>
       {WORDS.map((word, i) => (
-        <Word key={word.text} index={i} light={light} size={size} />
+        <Word key={word} index={i} light={light} size={size} />
       ))}
       <Animated.View style={[styles.record, spin]}>
         <Artwork size={size * 1.25} tone="light" />
@@ -138,6 +139,8 @@ function Welcome() {
   }, [rise, still]);
 
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: rise.value }] }));
+  // The same continuous corners as the rest of the app.
+  const box = squircle(styles.sheet);
 
   return (
     <Animated.View exiting={FadeOut.duration(320)} style={styles.page} accessibilityViewIsModal>
@@ -147,7 +150,8 @@ function Welcome() {
         <Words />
       </View>
 
-      <Animated.View style={[styles.sheet, { marginBottom: insets.bottom + 10 }, sheet]}>
+      <Animated.View style={[box.style, { marginBottom: insets.bottom + 10 }, sheet]}>
+        {box.fill}
         <Text style={styles.title}>Witkins</Text>
         <Text style={styles.subtitle}>Your music, wherever you sign in.</Text>
         <PressableScale
