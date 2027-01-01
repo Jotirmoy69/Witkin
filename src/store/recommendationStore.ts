@@ -14,7 +14,9 @@
 
 import { create } from 'zustand';
 
-import { searchVideos } from '@/api/youtube';
+import { searchVideos, toSong } from '@/api/youtube';
+import { sources } from '@/sources';
+import { getRadio } from '@/sources/youtubeDiscover';
 import {
   buildTasteProfile,
   generateSeedQueries,
@@ -71,6 +73,38 @@ function currentProfile(): TasteProfile {
   return buildTasteProfile(gatherSignals());
 }
 
+/** The same song has a different id on each upload, so titles are compared too. */
+const plainTitle = (song: Song) => song.title.split(/ \(| \[| - | \|/)[0].trim().toLowerCase();
+
+/**
+ * YouTube Music's radio for the seed, in its order, without what was just heard.
+ * Empty when it has none, and the text searches below stand in.
+ */
+async function radioOf(seed: Song, count: number): Promise<Song[]> {
+  try {
+    // A JioSaavn song is looked up on YouTube first.
+    const videoId =
+      seed.source === 'jiosaavn' ? (await sources.youtube.search(`${seed.title} ${seed.artist}`))[0]?.id : seed.id;
+    if (!videoId) return [];
+    const heard = [seed, ...usePlayerStore.getState().recentlyPlayed];
+    const ids = new Set([videoId, ...heard.map((s) => s.id)]);
+    const titles = new Set(heard.map(plainTitle));
+    return (await getRadio(videoId))
+      .map(toSong)
+      .filter((song) => {
+        const length = song.durationSeconds;
+        if (length !== null && (length < 60 || length > 600)) return false;
+        if (ids.has(song.id) || titles.has(plainTitle(song))) return false;
+        ids.add(song.id);
+        titles.add(plainTitle(song));
+        return true;
+      })
+      .slice(0, count);
+  } catch {
+    return [];
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Debounce (module-scoped, store-agnostic)                                    */
 /* -------------------------------------------------------------------------- */
@@ -92,6 +126,12 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
 
     get().inFlight.add(cacheKey);
     try {
+      const radio = await radioOf(seed, count);
+      if (radio.length > 0) {
+        get().cache.set(cacheKey, { songs: radio, ts: Date.now() });
+        return radio;
+      }
+
       const profile = currentProfile();
       const queries = generateSeedQueries(seed, profile);
 
@@ -136,11 +176,13 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
     // Playing the phone's own files stays offline and on those files.
     if (seed.source === 'local') return;
     if (player.repeat === 'all') return; // looping queue never starves
-    if (seed.id === lastAutoplaySeed) return;
+    // Once per song of a queue: playing the same song afresh needs its radio again.
+    const key = `${player.queueEpoch}:${seed.id}`;
+    if (key === lastAutoplaySeed) return;
 
     if (autoplayTimer) clearTimeout(autoplayTimer);
     autoplayTimer = setTimeout(async () => {
-      lastAutoplaySeed = seed.id;
+      lastAutoplaySeed = key;
       const epoch = usePlayerStore.getState().queueEpoch;
       const recs = await get().songRadio(seed, AUTOPLAY_COUNT);
       // Drop the result if the queue was replaced while we were fetching.

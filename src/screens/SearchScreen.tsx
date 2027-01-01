@@ -119,7 +119,7 @@ export function SearchScreen() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 160 }}>
           <Heading>Recent</Heading>
           {recentRow.map((s) => (
-            <SongRow key={s.id} song={s} context={recentRow} />
+            <SongRow key={s.id} song={s} />
           ))}
         </ScrollView>
       ) : null}
@@ -139,7 +139,7 @@ export function SearchScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 160 }}
           ListHeaderComponent={<Heading>Search Results</Heading>}
-          renderItem={({ item }) => <SongRow song={item} context={results} />}
+          renderItem={({ item }) => <SongRow song={item} />}
         />
       ) : null}
 

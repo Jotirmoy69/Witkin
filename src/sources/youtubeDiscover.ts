@@ -4,7 +4,7 @@
  * sent, so YouTube answers for wherever the connection is.
  */
 import { SourceError, type Track } from './types';
-import { findAll } from './youtube';
+import { findAll, seconds } from './youtube';
 import { api, image, pageType, rows, text, toSongRow, type ArtistSummary } from './youtubeBrowse';
 
 export interface PlaylistSummary {
@@ -57,6 +57,26 @@ const playlistCards = (node: any): PlaylistSummary[] =>
       return [{ id: endpoint.browseId, title: text(item.title), subtitle: text(item.subtitle), artwork: image(item.thumbnailRenderer) }];
     }),
   );
+
+/** What YouTube Music would play after a song: the same feel, and well-known songs. */
+export async function getRadio(videoId: string, signal?: AbortSignal): Promise<Track[]> {
+  const data = await api('next', { videoId, playlistId: `RDAMVM${videoId}`, isAudioOnly: true }, signal, null);
+  return findAll(data, 'playlistPanelVideoRenderer').flatMap((item) => {
+    const title = text(item.title);
+    if (!item.videoId || !title) return [];
+    const length = text(item.lengthText);
+    return [
+      {
+        source: 'youtube' as const,
+        id: item.videoId as string,
+        title,
+        artist: text(item.shortBylineText ?? item.longBylineText).split(' \u2022 ')[0],
+        artwork: image(item.thumbnail),
+        duration: length ? seconds(length) : 0,
+      },
+    ];
+  });
+}
 
 export async function getCharts(signal?: AbortSignal): Promise<Charts> {
   const data = await browse({ browseId: 'FEmusic_charts' }, signal);
