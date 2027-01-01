@@ -103,6 +103,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: ipa
@@ -112,3 +114,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release upload "v1.0.$GITHUB_RUN_NUMBER" witkin-*.ipa --clobber
+
+      # SideStore and AltStore read this file from the "altstore" branch, which
+      # holds nothing else and is replaced each time. Its address must not change.
+      - name: Offer the update in SideStore and AltStore
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IPA=$(ls witkin-*.ipa)
+          mkdir "$RUNNER_TEMP/source"
+          python3 scripts/altstore-source.py "$IPA" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.$GITHUB_RUN_NUMBER/$IPA" \
+            "$RUNNER_TEMP/source/apps.json"
+          cd "$RUNNER_TEMP/source"
+          git init -q -b altstore
+          git add apps.json
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Version 1.0.$GITHUB_RUN_NUMBER"
+          git push --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" altstore

@@ -66,8 +66,14 @@ Releases also carry an unsigned `.ipa`. Install it with
 free Apple ID the app must be refreshed every 7 days; don't delete it first, or
 its downloads and playlists go with it.
 
-The app tells you when there is a new version and opens its download page. Install
-the new `.ipa` over the old app.
+To get updates inside SideStore or AltStore, add this source there once:
+
+```
+https://raw.githubusercontent.com/Jotirmoy69/Witkin/altstore/apps.json
+```
+
+The app also tells you when there is a new version and opens its download page.
+With Sideloadly, install the new `.ipa` over the old app.
 
 Sign-in, sync, Jam, the equalizer and songs already on the phone are Android only.
 
@@ -110,7 +116,8 @@ patches/        fixes applied to @rntp/player
 
 Every push to `main` that changes more than Markdown builds a signed APK and
 publishes it as a release (`.github/workflows/release.yml`), then adds an
-unsigned IPA (`.github/workflows/ios.yml`). Push to a branch named `ios/...` to
+unsigned IPA (`.github/workflows/ios.yml`) and updates the SideStore and AltStore
+source on the `altstore` branch. Push to a branch named `ios/...` to
 try an iPhone build without releasing. The release workflow needs
 two repository secrets, `ANDROID_KEYSTORE_BASE64` and
 `ANDROID_KEYSTORE_PASSWORD`. Every release must be signed with the same

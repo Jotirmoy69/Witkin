@@ -23,7 +23,7 @@ export function UpdateNotice({ width }: { width: number }) {
       </Text>
       <Text variant="bodySm" color="onDarkSoft">
         {ios
-          ? `Version ${version} is ready. Install the new IPA over this app; don't delete it first.`
+          ? `Version ${version} is ready. Update it in SideStore or AltStore, or install the new IPA over this app.`
           : `Version ${version} is ready. Android will ask you to confirm the install.`}
       </Text>
       <View style={styles.actions}>
