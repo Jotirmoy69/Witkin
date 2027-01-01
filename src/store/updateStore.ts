@@ -1,10 +1,11 @@
 /** updateStore - the state of the in-app updater. */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { downloadUpdate, findUpdate, installApk, type Update } from '@/lib/appUpdate';
+import { downloadUpdate, findUpdate, installApk, openReleasePage, type Update } from '@/lib/appUpdate';
 import { toast } from '@/store/toastStore';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,6 +19,7 @@ interface UpdateState {
   progress: number | null;
   /** `manual` is the Settings button: it always checks and reports the result. */
   check: (manual?: boolean) => Promise<void>;
+  /** Installs the update on Android; opens its download page on an iPhone. */
   install: () => Promise<void>;
   dismiss: () => void;
 }
@@ -48,6 +50,16 @@ export const useUpdateStore = create<UpdateState>()(
       install: async () => {
         const { update, progress } = get();
         if (!update || progress !== null) return;
+        if (Platform.OS === 'ios') {
+          try {
+            await openReleasePage(update);
+            set({ update: null });
+          } catch (error) {
+            console.warn('Could not open the release page', error);
+            toast.error('The download page could not be opened.');
+          }
+          return;
+        }
         set({ progress: 0 });
         try {
           const apk = await downloadUpdate(update, (value) => set({ progress: value }));

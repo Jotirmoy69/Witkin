@@ -1,24 +1,29 @@
 /**
- * appUpdate - finds a newer APK on GitHub Releases, downloads it and hands it to
- * Android's installer.
+ * appUpdate - finds a newer release on GitHub. On Android it downloads the APK and
+ * hands it to the installer. An iPhone app cannot install anything, so there the
+ * release page is opened instead.
  *
  * It reads the release web page, not GitHub's API: the API turns a connection
  * away after 60 requests an hour, which shared Wi-Fi and mobile data reach.
  * The release workflow tags each release `v1.0.<run>` and names its APK
- * `witkin-<100 + run>.apk`; change both places together. The tag only counts
+ * `witkin-<100 + run>.apk` (and `.ipa`); change both places together. The tag only counts
  * releases: the version people see is the digits of the build number.
  */
 
 import * as Application from 'expo-application';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
+import { Linking, Platform } from 'react-native';
 
 const RELEASES = 'https://github.com/Jotirmoy69/Witkin/releases';
 
 export interface Update {
   version: string;
   build: number;
+  /** The file to install. */
   url: string;
+  /** The release's web page. */
+  page: string;
 }
 
 export const installedVersion = () =>
@@ -33,8 +38,19 @@ export async function findUpdate(): Promise<Update | null> {
   const build = 100 + run;
   if (!(build > Number(Application.nativeBuildVersion))) return null; // Also when nothing is released yet.
   const version = `${Math.floor(build / 100)}.${Math.floor(build / 10) % 10}.${build % 10}`;
-  return { build, version, url: `${RELEASES}/download/v1.0.${run}/witkin-${build}.apk` };
+  const ios = Platform.OS === 'ios';
+  const url = `${RELEASES}/download/v1.0.${run}/witkin-${build}.${ios ? 'ipa' : 'apk'}`;
+  // The IPA joins a release well after the APK, or never when its build fails.
+  if (ios) {
+    const file = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+    if (file.status === 404) return null;
+    if (!file.ok) throw new Error(`GitHub returned ${file.status}`);
+  }
+  return { build, version, url, page: `${RELEASES}/tag/v1.0.${run}` };
 }
+
+/** Open the release page in the browser, to download the IPA from. */
+export const openReleasePage = (update: Update) => Linking.openURL(update.page);
 
 /** Download the APK, unless this build is already on disk. */
 export async function downloadUpdate(update: Update, onProgress: (fraction: number) => void): Promise<File> {

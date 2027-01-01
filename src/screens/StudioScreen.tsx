@@ -150,7 +150,7 @@ export function StudioScreen() {
 
       <QualitySettings />
 
-      {Platform.OS === 'android' ? (
+      {Platform.OS !== 'web' ? (
         <Group title="Updates">
           <Row icon={Info} label="Version" value={installedVersion()} />
           <Row icon={RefreshCw} label={checking ? 'Checking...' : 'Check for updates'} onPress={() => void checkForUpdate(true)} />

@@ -1,12 +1,14 @@
 /** UpdateNotice - the Dynamic Island's "Update available" content. */
 
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, sizes, spacing, themed } from '@/design/tokens';
 import { useUpdateStore } from '@/store/updateStore';
+
+const ios = Platform.OS === 'ios';
 
 export function UpdateNotice({ width }: { width: number }) {
   const version = useUpdateStore((s) => s.update?.version);
@@ -20,7 +22,9 @@ export function UpdateNotice({ width }: { width: number }) {
         Update available
       </Text>
       <Text variant="bodySm" color="onDarkSoft">
-        Version {version} is ready. Android will ask you to confirm the install.
+        {ios
+          ? `Version ${version} is ready. Install the new IPA over this app; don't delete it first.`
+          : `Version ${version} is ready. Android will ask you to confirm the install.`}
       </Text>
       <View style={styles.actions}>
         <PressableScale
@@ -33,7 +37,7 @@ export function UpdateNotice({ width }: { width: number }) {
           </Text>
         </PressableScale>
         <Button
-          label={progress === null ? 'Update' : `Downloading ${Math.round(progress * 100)}%`}
+          label={progress === null ? (ios ? 'Download' : 'Update') : `Downloading ${Math.round(progress * 100)}%`}
           variant="secondary"
           onPress={() => void install()}
         />

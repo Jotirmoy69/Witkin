@@ -10,7 +10,7 @@ export function useUpdateCheck() {
 
   useEffect(() => {
     // A development build cannot be replaced by a release build, so don't ask.
-    if (Platform.OS !== 'android' || __DEV__) return;
+    if (Platform.OS === 'web' || __DEV__) return;
     const checkIfDue = () => void check();
     if (useUpdateStore.persist.hasHydrated()) checkIfDue();
     const stopHydration = useUpdateStore.persist.onFinishHydration(checkIfDue);

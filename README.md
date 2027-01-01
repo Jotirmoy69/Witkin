@@ -51,7 +51,7 @@ JioSaavn without any API key or account.
 - Playlists, likes, queue, history, stats and settings come back after a reinstall
 
 **Updates**
-- The app checks GitHub for a newer release and installs it
+- The app checks GitHub for a newer release and installs it (on iPhone, it opens the download page)
 
 ## Install
 
@@ -66,8 +66,10 @@ Releases also carry an unsigned `.ipa`. Install it with
 free Apple ID the app must be refreshed every 7 days; don't delete it first, or
 its downloads and playlists go with it.
 
-Sign-in, sync, Jam, the equalizer, songs already on the phone and in-app updates
-are Android only.
+The app tells you when there is a new version and opens its download page. Install
+the new `.ipa` over the old app.
+
+Sign-in, sync, Jam, the equalizer and songs already on the phone are Android only.
 
 ## Development
 
