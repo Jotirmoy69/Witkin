@@ -1,6 +1,7 @@
 /**
  * jamStore — listening together. A room is a private Supabase Realtime channel:
- * only signed-in listeners who know the code can join it.
+ * only signed-in listeners who know the code can join it. With no internet the
+ * room is the host's hotspot instead (see `@/lib/hotspot`), and guests listen.
  */
 
 import TrackPlayer from '@rntp/player';
@@ -8,6 +9,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { create } from 'zustand';
 
 import { JamSync, type JamDid, type JamMessage, type JamPlayer } from '@/lib/jam';
+import { guestHotspot, hostHotspot, findHost, neighbours, type Peer } from '@/lib/hotspot';
+import { hotspotNet, incomingSongs, ownAddress, readSong } from '@/lib/hotspotFiles';
 import { accountsAvailable, supabase } from '@/lib/supabase';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useAccountStore } from '@/store/accountStore';
@@ -53,6 +56,12 @@ interface JamState {
   code: string | null;
   isHost: boolean;
   joining: boolean;
+  /** A hotspot jam: no code, no internet. */
+  offline: boolean;
+  /** Guest without internet: the host's song is still on its way. */
+  fetching: boolean;
+  hostOffline: () => Promise<void>;
+  joinOffline: () => Promise<void>;
   members: JamMember[];
   /** Milliseconds to play ahead of the others, for slow earbuds. */
   nudgeMs: number;
@@ -74,6 +83,15 @@ const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 6;
 const newCode = () => Array.from({ length: CODE_LENGTH }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
 
+/** Songs the host has sent so far, by id. Null except for a guest on a hotspot. */
+let received: Map<string, string> | null = null;
+
+const onThisPhone = (queue: Parameters<JamPlayer['setQueue']>[0]) => {
+  if (!received) return queue.map((song) => useDownloadStore.getState().getLocalSong(song));
+  // Nothing can be streamed here, so the queue is only what has arrived.
+  return queue.filter((song) => received!.has(song.id)).map((song) => ({ ...song, localUri: received!.get(song.id) }));
+};
+
 const player: JamPlayer = {
   view: () => {
     const state = usePlayerStore.getState();
@@ -90,16 +108,22 @@ const player: JamPlayer = {
     };
   },
   load: (queue, songId, playing) => {
-    const local = queue.map((song) => useDownloadStore.getState().getLocalSong(song));
+    const local = onThisPhone(queue);
     const index = local.findIndex((song) => song.id === songId);
-    if (index < 0) return;
+    if (index < 0) {
+      // Don't carry on with the old song while the new one is on its way.
+      const state = usePlayerStore.getState();
+      if (received && (state.isPlaying || state.pendingPlay)) state.togglePlay();
+      return;
+    }
     usePlayerStore.getState().playQueue(local, index);
     if (!playing) usePlayerStore.getState().togglePlay();
   },
   setQueue: (queue, songId) => {
-    const local = queue.map((song) => useDownloadStore.getState().getLocalSong(song));
+    const local = onThisPhone(queue);
     const currentIndex = local.findIndex((song) => song.id === songId);
-    if (currentIndex >= 0) usePlayerStore.setState({ queue: local, currentIndex, autoplayQueue: [], queuedIds: [] });
+    const same = local.map((s) => s.id).join() === usePlayerStore.getState().queue.map((s) => s.id).join();
+    if (currentIndex >= 0 && !same) usePlayerStore.setState({ queue: local, currentIndex, autoplayQueue: [], queuedIds: [] });
   },
   setPlaying: (playing) => {
     const state = usePlayerStore.getState();
@@ -117,7 +141,7 @@ let counter = 0;
 let lastReaction = 0;
 let lastWarning = 0;
 
-const empty = { code: null, joining: false, members: [], news: [], reactions: [], guestsControl: true };
+const empty = { code: null, isHost: false, joining: false, offline: false, fetching: false, members: [], news: [], reactions: [], guestsControl: true };
 
 function close() {
   stoppers.forEach((stop) => stop());
@@ -125,11 +149,136 @@ function close() {
   if (channel) void supabase.removeChannel(channel);
   channel = null;
   sync = null;
+  received = null;
 }
 
 export const useJamStore = create<JamState>((set, get) => {
   const tell = (text: string) => set({ news: [{ id: ++counter, text }, ...get().news].slice(0, 4) });
   const float = (by: string, emoji: string) => set({ reactions: [...get().reactions, { id: ++counter, by, emoji }].slice(-12) });
+
+  const myName = () => useAccountStore.getState().name || useStudioStore.getState().profile.username || 'Listener';
+
+  /** The parts of a jam that are the same over the internet and over a hotspot. */
+  function listen(me: string, isHost: boolean, send: (message: JamMessage) => void) {
+    sync = new JamSync(me, isHost, player, send);
+    sync.nudge = get().nudgeMs / 1000;
+    sync.name = presence.name;
+    sync.onNews = (by, did, title) => tell(`${by} ${DID[did]}${did === 'song' && title ? ` ${title}` : ''}`);
+    sync.onReact = float;
+    sync.onBlocked = () => {
+      if (Date.now() - lastWarning < 5000) return;
+      lastWarning = Date.now();
+      toast.info('The host has the controls.');
+    };
+
+    // Shuffle would send each phone to a different next song.
+    const { shuffle, repeat } = usePlayerStore.getState();
+    if (!isHost) usePlayerStore.setState({ shuffle: false, repeat: 'off' });
+
+    let pings = 0;
+    const clock = setInterval(() => {
+      // Quickly at first, then occasionally.
+      if (++pings <= 5 || pings % 15 === 0) sync?.measure();
+      sync?.beat();
+    }, 2000);
+    const unsubscribe = usePlayerStore.subscribe(() => sync?.localChange());
+    stoppers.push(() => clearInterval(clock), unsubscribe, () => {
+      if (!isHost) usePlayerStore.setState({ shuffle, repeat });
+    });
+    return sync;
+  }
+
+  const fail = (message: string) => {
+    close();
+    set(empty);
+    toast.error(message);
+  };
+
+  const toMember = (peer: Peer): JamMember => ({ id: peer.id, name: peer.name, photo: null, host: !!peer.host });
+  /** Says who came and went, then shows the new list. */
+  function showMembers(members: JamMember[], me: string) {
+    const before = get().members;
+    if (before.length) {
+      for (const m of members) if (m.id !== me && !before.some((b) => b.id === m.id)) tell(`${m.name} joined`);
+      for (const b of before) if (!members.some((m) => m.id === b.id)) tell(`${b.name} left`);
+    }
+    set({ members });
+  }
+
+  async function hostOffline() {
+    const net = hotspotNet();
+    if (!net) return toast.error('Update Witkin to jam without internet.');
+    close();
+    presence = { name: myName(), photo: null, host: true, locked: true };
+    const me = { id: `host:${Date.now().toString(36)}`, name: presence.name };
+    const server = hostHotspot({
+      net,
+      me,
+      read: (id, offset, length) => readSong(usePlayerStore.getState().queue, id, offset, length),
+      onMessage: (message) => sync?.receive(message),
+      onPeers: (peers) => {
+        showMembers([toMember({ ...me, host: true }), ...peers.map(toMember)], me.id);
+        sync?.beat();
+      },
+      onError: () => fail('Could not start the jam. Close Witkin fully and try again.'),
+    });
+    const jam = listen(me.id, true, server.send);
+    jam.files = true;
+    jam.locked = true;
+    stoppers.push(server.close);
+    set({ ...empty, code: 'HOTSPOT', offline: true, isHost: true, guestsControl: false, members: [toMember({ ...me, host: true })] });
+  }
+
+  async function joinOffline() {
+    const net = hotspotNet();
+    if (!net) return toast.error('Update Witkin to jam without internet.');
+    close();
+    set({ ...empty, joining: true, offline: true });
+    let cancelled = false;
+    stoppers.push(() => (cancelled = true));
+    const socket = await findHost(net, neighbours(await ownAddress()));
+    // Left, or started another jam, while looking.
+    if (cancelled) return void socket?.destroy();
+    if (!socket) return fail('No jam found. Join the host\u2019s hotspot, turn mobile data off and try again.');
+
+    presence = { name: myName(), photo: null, host: false, locked: true };
+    const me = { id: `guest:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: presence.name };
+    const songs = new Map<string, string>();
+    received = songs;
+    /** The host's current song, so it is clear when it is still on the way. */
+    let playing = '';
+    const guest = guestHotspot({
+      socket,
+      me,
+      create: incomingSongs(),
+      onMessage: (message) => {
+        if (message.type === 'state') {
+          playing = message.songId;
+          const at = message.queue.findIndex((s) => s.id === playing);
+          guest.want(message.queue.slice(at, at + 4).map((s) => s.id).filter((id) => !songs.has(id)));
+          set({ fetching: !songs.has(playing) });
+        }
+        sync?.receive(message);
+      },
+      onPeers: (peers) => showMembers(peers.map(toMember), me.id),
+      onSong: (id, uri) => {
+        if (!uri) return;
+        songs.set(id, uri);
+        if (id !== playing) return;
+        set({ fetching: false });
+        // Ask the host where the song has got to.
+        sync?.hello();
+      },
+      onClose: () => fail('The host ended the jam.'),
+    });
+    const jam = listen(me.id, false, guest.send);
+    jam.files = true;
+    jam.locked = true;
+    stoppers.push(guest.close);
+    set({ code: 'HOTSPOT', joining: false, guestsControl: false });
+    jam.measure();
+    jam.hello();
+  }
 
   async function open(code: string, isHost: boolean) {
     close();
@@ -148,10 +297,6 @@ export const useJamStore = create<JamState>((set, get) => {
       config: { private: true, broadcast: { self: false }, presence: { key: me } },
     });
     channel = room;
-    sync = new JamSync(me, isHost, player, (message: JamMessage) => {
-      void room.send({ type: 'broadcast', event: 'jam', payload: message });
-    });
-    sync.nudge = get().nudgeMs / 1000;
     const account = useAccountStore.getState();
     presence = {
       name: account.name || useStudioStore.getState().profile.username || 'Listener',
@@ -159,21 +304,10 @@ export const useJamStore = create<JamState>((set, get) => {
       host: isHost,
       locked: false,
     };
-    sync.name = presence.name;
-    sync.onNews = (by, did, title) => tell(`${by} ${DID[did]}${did === 'song' && title ? ` ${title}` : ''}`);
-    sync.onReact = float;
-    sync.onBlocked = () => {
-      if (Date.now() - lastWarning < 5000) return;
-      lastWarning = Date.now();
-      toast.info('The host has the controls.');
-    };
-    set({ news: [], reactions: [], guestsControl: true });
-
-    const fail = (message: string) => {
-      close();
-      set(empty);
-      toast.error(message);
-    };
+    set({ news: [], reactions: [], guestsControl: true, offline: false, members: [] });
+    listen(me, isHost, (message) => {
+      void room.send({ type: 'broadcast', event: 'jam', payload: message });
+    });
 
     let sawHost = isHost;
     let hostGone: ReturnType<typeof setTimeout> | null = null;
@@ -224,26 +358,16 @@ export const useJamStore = create<JamState>((set, get) => {
       });
 
     set({ isHost });
-    // Shuffle would send each phone to a different next song.
-    const { shuffle, repeat } = usePlayerStore.getState();
-    if (!isHost) usePlayerStore.setState({ shuffle: false, repeat: 'off' });
-
-    let pings = 0;
-    const clock = setInterval(() => {
-      // Quickly at first, then occasionally.
-      if (++pings <= 5 || pings % 15 === 0) sync?.measure();
-      sync?.beat();
-    }, 2000);
-    const unsubscribe = usePlayerStore.subscribe(() => sync?.localChange());
-    stoppers.push(() => clearInterval(clock), unsubscribe, () => {
-      if (!isHost) usePlayerStore.setState({ shuffle, repeat });
-    });
   }
 
   return {
     code: null,
     isHost: false,
     joining: false,
+    offline: false,
+    fetching: false,
+    hostOffline,
+    joinOffline,
     members: [],
     nudgeMs: 0,
     guestsControl: true,

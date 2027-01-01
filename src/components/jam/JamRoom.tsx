@@ -81,19 +81,33 @@ function Avatar({ member }: { member: JamMember }) {
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 function NowPlaying({ canControl }: { canControl: boolean }) {
+  const { offline, isHost, fetching } = useJamStore();
+  const guest = offline && !isHost;
   const song = usePlayerStore((s) => s.currentSong());
   const playing = usePlayerStore((s) => s.isPlaying || s.pendingPlay);
   const position = usePlayerStore((s) => s.position);
   const duration = usePlayerStore((s) => s.duration);
   const { togglePlay, next, previous, seekTo } = usePlayerStore.getState();
 
+  if (fetching) {
+    return (
+      <Card title="Getting the song">
+        <Text variant="bodySm" color="body">
+          It is coming over from the host’s phone.
+        </Text>
+      </Card>
+    );
+  }
+
   if (!song) {
     return (
       <Card title="Nothing playing yet">
         <Text variant="bodySm" color="body">
-          Pick any song and everyone hears it.
+          {guest ? 'Waiting for the host to play a song.' : offline ? 'Play a downloaded song and everyone hears it.' : 'Pick any song and everyone hears it.'}
         </Text>
-        <Button label="Find a song" fullWidth onPress={() => router.navigate('/search' as Href)} />
+        {guest ? null : (
+          <Button label="Find a song" fullWidth onPress={() => router.navigate((offline ? '/library' : '/search') as Href)} />
+        )}
       </Card>
     );
   }
@@ -151,6 +165,7 @@ function NowPlaying({ canControl }: { canControl: boolean }) {
 }
 
 function UpNext({ canControl }: { canControl: boolean }) {
+  const offline = useJamStore((s) => s.offline);
   const queue = usePlayerStore((s) => s.queue);
   const index = usePlayerStore((s) => s.currentIndex);
   const coming = queue.slice(index + 1, index + 1 + UP_NEXT);
@@ -182,13 +197,15 @@ function UpNext({ canControl }: { canControl: boolean }) {
           </Pressable>
         ))
       )}
-      <Button label="Add songs" variant="secondary" fullWidth onPress={() => router.navigate('/search' as Href)} />
+      {canControl ? (
+        <Button label="Add songs" variant="secondary" fullWidth onPress={() => router.navigate((offline ? '/library' : '/search') as Href)} />
+      ) : null}
     </Card>
   );
 }
 
 export function JamRoom({ code }: { code: string }) {
-  const { isHost, members, news, nudgeMs, guestsControl, leave, nudge, setGuestsControl } = useJamStore();
+  const { isHost, offline, members, news, nudgeMs, guestsControl, leave, nudge, setGuestsControl } = useJamStore();
   const [leaving, setLeaving] = useState(false);
   const canControl = isHost || guestsControl;
   const share = () => void Share.share({ message: `Join my Witkins jam with code ${code}` });
@@ -197,15 +214,26 @@ export function JamRoom({ code }: { code: string }) {
     <>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View>
-            <Text variant="bodySm" color="muted">
-              Jam code
-            </Text>
-            <Text variant="displayMd" selectable style={{ letterSpacing: 5 }}>
-              {code}
-            </Text>
-          </View>
-          <Button label="Invite" onPress={share} />
+          {offline ? (
+            <View style={{ flex: 1 }}>
+              <Text variant="titleMd">Hotspot jam</Text>
+              <Text variant="bodySm" color="muted">
+                {isHost ? 'Friends join your hotspot, then tap No internet? in Jam.' : 'No internet needed. The host picks the songs.'}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <View>
+                <Text variant="bodySm" color="muted">
+                  Jam code
+                </Text>
+                <Text variant="displayMd" selectable style={{ letterSpacing: 5 }}>
+                  {code}
+                </Text>
+              </View>
+              <Button label="Invite" onPress={share} />
+            </>
+          )}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
           {members.map((m) => (
@@ -229,7 +257,7 @@ export function JamRoom({ code }: { code: string }) {
       <UpNext canControl={canControl} />
 
       {isHost ? (
-        <Card>
+        offline ? null : <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base }}>
             <View style={{ flex: 1 }}>
               <Text variant="titleSm">Guests can control</Text>

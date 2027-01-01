@@ -60,8 +60,8 @@ const SETTLE_MS = 3000;
 /** Enough of a long queue to carry on with, small enough to send. */
 const QUEUE_LIMIT = 60;
 
-function sharedQueue(queue: Song[], songId: string): Song[] {
-  const all = queue.filter((s) => s.source !== 'local').map(({ localUri: _file, ...song }) => song);
+function sharedQueue(queue: Song[], songId: string, files: boolean): Song[] {
+  const all = queue.filter((s) => files || s.source !== 'local').map(({ localUri: _file, ...song }) => song);
   const at = Math.max(0, all.findIndex((s) => s.id === songId));
   const from = Math.max(0, at - 10);
   return all.slice(from, from + QUEUE_LIMIT);
@@ -84,6 +84,8 @@ export class JamSync {
   name = '';
   /** Only the host's controls count. */
   locked = false;
+  /** The host sends its song files along, so those can be shared too. */
+  files = false;
   onNews?: (by: string, did: JamDid, title: string) => void;
   onReact?: (by: string, emoji: string) => void;
   /** A guest tried something while the host has the controls. */
@@ -120,10 +122,10 @@ export class JamSync {
   private publish(view: PlayerView, beat: boolean, did?: JamDid) {
     const song = view.queue.find((s) => s.id === view.songId);
     // A file on this phone cannot be played on anyone else's.
-    if (!view.songId || !song || song.source === 'local') return;
+    if (!view.songId || !song || (song.source === 'local' && !this.files)) return;
     this.send({
       type: 'state',
-      queue: sharedQueue(view.queue, view.songId),
+      queue: sharedQueue(view.queue, view.songId, this.files),
       songId: view.songId,
       playing: view.playing,
       position: view.position,
@@ -213,7 +215,7 @@ export class JamSync {
         this.settledAt = -Infinity;
         return;
       }
-      if (ids(sharedQueue(view.queue, state.songId)) !== ids(state.queue)) {
+      if (ids(sharedQueue(view.queue, state.songId, this.files)) !== ids(state.queue)) {
         this.player.setQueue(state.queue, state.songId);
       }
       if (view.playing !== state.playing) this.player.setPlaying(state.playing);

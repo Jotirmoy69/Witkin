@@ -27,7 +27,7 @@ export function KeyboardLift({
   const place = useRef<View>(null);
   const y = useSharedValue(0);
   const lift = useSharedValue(0);
-  const { bottom } = useSafeAreaInsets();
+  const { top: statusBar, bottom } = useSafeAreaInsets();
 
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', (e) => {
@@ -45,7 +45,9 @@ export function KeyboardLift({
         if (!target) return rise(clear);
         // Centre the card (less its bottom margin) on the view it floats over.
         target.measureInWindow((_tx, overTop, _tw, overHeight) => {
-          rise(Math.min(clear, overTop + overHeight / 2 - (top + (height - spacing.base) / 2)));
+          const onto = overTop + overHeight / 2 - (top + (height - spacing.base) / 2);
+          // Never off the top: on a scrolled page the view underneath may be out of sight.
+          rise(Math.min(clear, Math.max(onto, statusBar + spacing.sm - top)));
         });
       });
     });
@@ -60,7 +62,7 @@ export function KeyboardLift({
       shown.remove();
       hidden.remove();
     };
-  }, [onChange, over, y, lift, bottom]);
+  }, [onChange, over, y, lift, statusBar, bottom]);
 
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }, { scale: 1 + lift.value * 0.02 }] }));
   const shadow = useAnimatedStyle(() => ({ opacity: lift.value }));

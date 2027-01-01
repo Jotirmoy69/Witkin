@@ -4,10 +4,11 @@
  */
 
 import { BlurTargetView, BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -20,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { CodeInput } from '@/components/jam/CodeInput';
+import { HotspotGuide } from '@/components/jam/HotspotGuide';
 import { Card, JamRoom } from '@/components/jam/JamRoom';
 import { KeyboardLift } from '@/components/jam/KeyboardLift';
 import { FloatingReactions } from '@/components/jam/Reactions';
@@ -32,7 +34,10 @@ import { colors, spacing } from '@/design/tokens';
 import { accountsAvailable } from '@/lib/supabase';
 import { useJamStore } from '@/store/jamStore';
 
-/** A turning record with the listener beside two empty seats. */
+/** The developer's GitHub picture; kept on the phone once loaded, so it shows offline too. */
+const DEVELOPER_PHOTO = 'https://github.com/Jotirmoy69.png?size=128';
+
+/** A turning record with the listener, the developer and an empty seat. */
 function Hero({ disc, paused }: { disc: React.RefObject<View | null>; paused: boolean }) {
   const still = useReducedMotion();
   const turn = useSharedValue(0);
@@ -58,7 +63,9 @@ function Hero({ disc, paused }: { disc: React.RefObject<View | null>; paused: bo
         <View style={[seat, { overflow: 'hidden' }]}>
           <ProfilePhoto size={42} />
         </View>
-        <View style={[seat, { backgroundColor: '#e8a18a' }]} />
+        <View style={[seat, { overflow: 'hidden', backgroundColor: '#e8a18a' }]}>
+          <Image source={DEVELOPER_PHOTO} style={{ width: 42, height: 42 }} contentFit="cover" accessibilityLabel="The developer" />
+        </View>
         <View style={[seat, { backgroundColor: '#8fa9c4' }]} />
       </View>
       <Text variant="displayMd" style={{ textAlign: 'center' }}>
@@ -72,7 +79,9 @@ function Hero({ disc, paused }: { disc: React.RefObject<View | null>; paused: bo
 }
 
 export function JamScreen() {
-  const { code, joining, start, join } = useJamStore();
+  const { code, joining, offline, start, join, leave } = useJamStore();
+  const [guide, setGuide] = useState(false);
+  const { height: screenHeight } = useWindowDimensions();
   const [typed, setTyped] = useState('');
   const [entering, setEntering] = useState(false);
   const disc = useRef<View>(null);
@@ -87,28 +96,43 @@ export function JamScreen() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
+        <View style={styles.header}>
+          <HeaderActionButton label="Back" onPress={() => router.navigate('/')}>
+            <ChevronLeft size={22} color={colors.body} />
+          </HeaderActionButton>
+          <Text variant="displayLg">Jam</Text>
+          {accountsAvailable && !code ? (
+            <Button
+              label="No internet?"
+              variant="outline"
+              icon={<WifiOff size={18} color={colors.ink} />}
+              onPress={() => setGuide(true)}
+              style={{ marginLeft: 'auto', alignSelf: 'center' }}
+            />
+          ) : null}
+        </View>
         {/* Everything the code card floats over. While a code is typed it is blurred
             and takes no touches, so a tap there closes the keyboard. */}
         <View pointerEvents={entering ? 'none' : 'auto'} style={styles.room}>
           {/* Android blurs only what is inside this target, on any version. */}
           <BlurTargetView ref={behind} style={styles.inset}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg }}>
-              <HeaderActionButton label="Back" onPress={() => router.navigate('/')}>
-                <ChevronLeft size={22} color={colors.body} />
-              </HeaderActionButton>
-              <Text variant="displayLg">Jam</Text>
-            </View>
             {accountsAvailable && !code ? (
               <>
                 <Hero disc={disc} paused={entering} />
-                <Button label={joining ? 'Please wait...' : 'Start a jam'} fullWidth onPress={() => !joining && void start()} />
+                <Button
+                  label={joining ? (offline ? 'Looking for the host...' : 'Please wait...') : 'Start a jam'}
+                  fullWidth
+                  onPress={() => !joining && void start()}
+                />
+                {joining && offline ? <Button label="Cancel" variant="secondary" fullWidth onPress={leave} style={{ marginTop: spacing.sm }} /> : null}
                 <View style={{ height: spacing.xl }} />
               </>
             ) : null}
           </BlurTargetView>
           {entering ? (
-            <Animated.View entering={FadeIn.duration(250)} style={StyleSheet.absoluteFill}>
-              <BlurView blurTarget={behind} blurMethod="dimezisBlurView" intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+            // On to the bottom of the screen, or the frost ends in a line under the keyboard.
+            <Animated.View entering={FadeIn.duration(250)} style={[StyleSheet.absoluteFill, { bottom: -screenHeight }]}>
+              <BlurView blurTarget={behind} blurMethod="dimezisBlurView" intensity={50} tint="light" style={StyleSheet.absoluteFill} />
             </Animated.View>
           ) : null}
         </View>
@@ -130,6 +154,7 @@ export function JamScreen() {
           </KeyboardLift>
         )}
       </Screen>
+      <HotspotGuide visible={guide} onClose={() => setGuide(false)} />
       <FloatingReactions />
     </View>
   );
@@ -138,7 +163,10 @@ export function JamScreen() {
 const styles = StyleSheet.create({
   // Reaches past the page padding, so shadows and the blur are not cut off square.
   room: { margin: -spacing.base },
-  inset: { padding: spacing.base },
+  // Painted, or shadows and the blur show as grey squares inside the target.
+  inset: { padding: spacing.base, backgroundColor: colors.canvas },
+  // Kept outside the blur target, which cuts shadows into squares, and drawn over it.
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg, zIndex: 1 },
 });
 
 export default JamScreen;
