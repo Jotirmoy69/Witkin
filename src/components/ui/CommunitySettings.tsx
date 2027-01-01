@@ -6,9 +6,9 @@
 
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ChevronRight, RefreshCw } from 'lucide-react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { PersonStatsSheet } from '@/components/ui/PersonStatsSheet';
 import { Squircle } from '@/components/ui/Squircle';
@@ -92,22 +92,44 @@ export function CommunitySettings() {
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
 
+  const [refreshing, setRefreshing] = useState(false);
+  /** How the last press of refresh went. */
+  const [note, setNote] = useState<string | null>(null);
+  // Counts the questions asked, so only the newest answer is shown, and none once the page is left.
+  const asked = useRef(0);
+
+  const load = useCallback(async () => {
+    const mine = ++asked.current;
+    const { data: found } = await supabase.rpc('community');
+    if (mine !== asked.current) return null;
+    // Offline, the section simply keeps what it had or stays away.
+    if (!found) return false;
+    // Asked on every visit, and mostly the same answer: then there is nothing to redraw.
+    if (last?.email !== email || JSON.stringify(last.data) !== JSON.stringify(found)) {
+      last = { email, data: found as Community };
+      setData(last.data);
+    }
+    return true;
+  }, [email]);
+
   useFocusEffect(
     useCallback(() => {
-      let current = true;
-      // Offline, the section simply keeps what it had or stays away.
-      void supabase.rpc('community').then(({ data: found }) => {
-        if (!current || !found) return;
-        // Asked on every visit, and mostly the same answer: then there is nothing to redraw.
-        if (last?.email === email && JSON.stringify(last.data) === JSON.stringify(found)) return;
-        last = { email, data: found as Community };
-        setData(last.data);
-      });
+      void load();
       return () => {
-        current = false;
+        asked.current++;
+        setRefreshing(false);
+        setNote(null);
       };
-    }, [email]),
+    }, [load]),
   );
+
+  const refresh = async () => {
+    setRefreshing(true);
+    const done = await load();
+    if (done === null) return;
+    setRefreshing(false);
+    setNote(done ? `Updated at ${new Date().toLocaleTimeString()}` : 'Could not refresh. Check your connection and try again.');
+  };
 
   if (!data) return null;
   const people = data.users ?? [];
@@ -118,11 +140,39 @@ export function CommunitySettings() {
         Community
       </Text>
       <Squircle style={{ backgroundColor: colors.surfaceCard, borderRadius: 22, paddingHorizontal: 16, paddingVertical: spacing.sm }}>
-        <Text variant="displayLg">{data.count.toLocaleString()}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text variant="displayLg">{data.count.toLocaleString()}</Text>
+          {/* Only an admin is sent the people, and only they watch these numbers. */}
+          {data.users ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Refresh community"
+              accessibilityState={{ busy: refreshing, disabled: refreshing }}
+              disabled={refreshing}
+              hitSlop={4}
+              onPress={() => void refresh()}
+              style={({ pressed }) => ({
+                width: AVATAR,
+                height: AVATAR,
+                borderRadius: AVATAR / 2,
+                backgroundColor: colors.canvas,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.5 : 1,
+              })}>
+              {refreshing ? <ActivityIndicator size="small" color={colors.ink} /> : <RefreshCw size={18} color={colors.ink} />}
+            </Pressable>
+          ) : null}
+        </View>
         <Text variant="bodySm" color="body" style={{ marginBottom: people.length ? spacing.sm : 0 }}>
           {data.count === 1 ? 'person uses Witkins' : 'people use Witkins'}
           {typeof data.seconds === 'number' ? ` · ${formatListened(data.seconds)} listened in all` : ''}
         </Text>
+        {note ? (
+          <Text variant="bodySm" color="muted" accessibilityLiveRegion="polite" style={{ marginBottom: spacing.sm }}>
+            {note}
+          </Text>
+        ) : null}
         {(all ? people : people.slice(0, FIRST)).map((person) => (
           <PersonRow
             key={person.id}
