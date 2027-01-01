@@ -45,3 +45,13 @@ example
 # test build output
 .sources-build/
 .env
+
+# Windows app build output
+/desktop/web/
+/desktop/out/
+/.cache/
+
+# Test reports and editor settings
+/playwright-report/
+/test-results/
+/.idea/
