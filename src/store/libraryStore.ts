@@ -6,9 +6,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { toast } from '@/store/toastStore';
 import type { MissingSong, Playlist, Song } from '@/types';
 
 export const DOWNLOADED_PLAYLIST_ID = 'downloaded';
+
+/** What one account may keep. The database refuses more, so change both together. */
+export const MAX_PLAYLISTS = 30;
+export const MAX_SONGS = 3000;
+
+const FULL_PLAYLISTS = `You can keep up to ${MAX_PLAYLISTS} playlists. Delete one to add another.`;
+const FULL_SONGS = `Your playlists can hold up to ${MAX_SONGS} songs. Remove some to add more.`;
+
+/** The downloaded list belongs to the phone and does not count. */
+const own = (playlists: Playlist[]) => playlists.filter((p) => p.id !== DOWNLOADED_PLAYLIST_ID);
+const room = (playlists: Playlist[]) => MAX_SONGS - own(playlists).reduce((sum, p) => sum + p.songs.length, 0);
 
 function downloadedPlaylist(songs: Song[] = []): Playlist {
   return {
@@ -35,13 +47,14 @@ function ensureDownloadedPlaylist(playlists: Playlist[]): Playlist[] {
 interface LibraryState {
   playlists: Playlist[];
 
-  createPlaylist: (name: string) => Playlist;
+  /** Null when there are already as many as allowed. */
+  createPlaylist: (name: string) => Playlist | null;
   /** Create a playlist already holding `songs`, without repeats. */
-  addPlaylist: (name: string, songs: Song[], missing?: MissingSong[]) => Playlist;
+  addPlaylist: (name: string, songs: Song[], missing?: MissingSong[]) => Playlist | null;
   /** Forget the songs an import could not find. */
   clearMissing: (playlistId: string) => void;
   /** Add the ones since found to the playlist, and keep listing the rest. */
-  fillMissing: (playlistId: string, found: Song[], missing: MissingSong[]) => void;
+  fillMissing: (playlistId: string, found: Song[], missing: MissingSong[]) => boolean;
   deletePlaylist: (playlistId: string) => void;
   renamePlaylist: (playlistId: string, name: string) => void;
   updatePlaylistDescription: (playlistId: string, description: string) => void;
@@ -68,6 +81,10 @@ export const useLibraryStore = create<LibraryState>()(
       playlists: [downloadedPlaylist()],
 
       createPlaylist: (name) => {
+        if (own(get().playlists).length >= MAX_PLAYLISTS) {
+          toast.error(FULL_PLAYLISTS);
+          return null;
+        }
         const trimmed = name.trim();
         const playlist: Playlist = {
           id: nextPlaylistId(),
@@ -85,23 +102,34 @@ export const useLibraryStore = create<LibraryState>()(
           playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, missing: undefined } : p)),
         })),
 
-      fillMissing: (playlistId, found, missing) =>
+      fillMissing: (playlistId, found, missing) => {
+        const playlist = get().playlists.find((p) => p.id === playlistId);
+        if (!playlist) return false;
+        const songs = [...new Map([...playlist.songs, ...found].map((s) => [s.id, s])).values()];
+        if (songs.length - playlist.songs.length > Math.max(0, room(get().playlists))) {
+          toast.error(FULL_SONGS);
+          return false;
+        }
         set((state) => ({
           playlists: state.playlists.map((p) =>
-            p.id === playlistId
-              ? {
-                  ...p,
-                  songs: [...new Map([...p.songs, ...found].map((s) => [s.id, s])).values()],
-                  missing: missing.length ? missing : undefined,
-                }
-              : p,
+            p.id === playlistId ? { ...p, songs, missing: missing.length ? missing : undefined } : p,
           ),
-        })),
+        }));
+        return true;
+      },
 
       addPlaylist: (name, songs, missing) => {
+        const unique = [...new Map(songs.map((s) => [s.id, s])).values()];
+        const space = Math.max(0, room(get().playlists));
+        if (unique.length && !space) {
+          toast.error(FULL_SONGS);
+          return null;
+        }
+        const created = get().createPlaylist(name);
+        if (!created) return null;
         const playlist: Playlist = {
-          ...get().createPlaylist(name),
-          songs: [...new Map(songs.map((s) => [s.id, s])).values()],
+          ...created,
+          songs: unique.slice(0, space),
           ...(missing?.length ? { missing } : null),
         };
         set((state) => ({ playlists: state.playlists.map((p) => (p.id === playlist.id ? playlist : p)) }));
@@ -150,14 +178,19 @@ export const useLibraryStore = create<LibraryState>()(
           playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, sharedFrom } : p)),
         })),
 
-      addToPlaylist: (playlistId, song) =>
+      addToPlaylist: (playlistId, song) => {
+        const target = get().playlists.find((p) => p.id === playlistId);
+        if (target && !target.songs.some((s) => s.id === song.id) && room(get().playlists) <= 0) {
+          return toast.error(FULL_SONGS);
+        }
         set((state) => ({
           playlists: state.playlists.map((p) =>
             p.id === playlistId && playlistId !== DOWNLOADED_PLAYLIST_ID && !p.songs.some((s) => s.id === song.id)
               ? { ...p, songs: [...p.songs, song] }
               : p,
           ),
-        })),
+        }));
+      },
 
       addToDownloaded: (song) =>
         set((state) => ({

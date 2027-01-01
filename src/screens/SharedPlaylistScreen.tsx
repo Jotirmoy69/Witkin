@@ -44,6 +44,7 @@ export function SharedPlaylistScreen() {
     if (!shared) return;
     const { addPlaylist, setPlaylistCover, setSharedFrom } = useLibraryStore.getState();
     const playlist = addPlaylist(shared.name, shared.songs);
+    if (!playlist) return;
     setSharedFrom(playlist.id, code.toUpperCase());
     if (shared.cover) setPlaylistCover(playlist.id, shared.cover);
     haptics.success();

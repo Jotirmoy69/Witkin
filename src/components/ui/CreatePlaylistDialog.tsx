@@ -24,7 +24,7 @@ export function CreatePlaylistDialog({ visible, onClose }: CreatePlaylistDialogP
     const pl = createPlaylist(name.trim() || 'New Playlist');
     setName('');
     onClose();
-    router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } });
+    if (pl) router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } });
   };
 
   return (

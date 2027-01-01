@@ -74,7 +74,7 @@ export function NavRail() {
           hitSlop={8}
           onPress={() => {
             const pl = createPlaylist('New Playlist');
-            router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } });
+            if (pl) router.navigate({ pathname: '/playlist/[id]', params: { id: pl.id } });
           }}>
           <Plus size={18} color={colors.body} />
         </Pressable>

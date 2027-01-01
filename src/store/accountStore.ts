@@ -19,7 +19,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mergeLibraries, toCloud, type CloudLibrary } from '@/lib/cloudLibrary';
 import { accountsAvailable, GOOGLE_WEB_CLIENT_ID, supabase } from '@/lib/supabase';
 import { startStateSync, syncState } from '@/store/cloudStateStore';
-import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
+import { DOWNLOADED_PLAYLIST_ID, MAX_PLAYLISTS, MAX_SONGS, useLibraryStore } from '@/store/libraryStore';
 import { useLikesStore } from '@/store/likesStore';
 import { toast } from '@/store/toastStore';
 
@@ -205,6 +205,10 @@ function syncLibrary(): Promise<boolean> {
   queue = queue.then(() =>
     runSync().catch((error) => {
       console.warn('Library sync failed', error);
+      // Two libraries merged at sign-in can be over what an account may keep.
+      if (String((error as { message?: string }).message).includes('user_library_limits')) {
+        toast.error(`Your library is not being saved: keep up to ${MAX_PLAYLISTS} playlists and ${MAX_SONGS} songs.`);
+      }
       return false;
     }),
   );

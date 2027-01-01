@@ -43,7 +43,7 @@ export function AddToPlaylistPanel({ song, onBack, onDone }: AddToPlaylistPanelP
 
   const create = () => {
     const playlist = createPlaylist(name.trim() || 'New Playlist');
-    addToPlaylist(playlist.id, song);
+    if (playlist) addToPlaylist(playlist.id, song);
     setName('');
     setCreating(false);
   };

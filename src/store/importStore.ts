@@ -63,11 +63,14 @@ export const useImportStore = create<ImportState>((set, get) => ({
       }
 
       const playlist = useLibraryStore.getState().addPlaylist(imported.name, imported.tracks.map(toSong), imported.missing);
+      // The library is full; it has already said so.
+      if (!playlist) return set(idle);
       const count = playlist.songs.length;
       let message = `Added ${count} of ${imported.total} songs to "${playlist.name}".`;
       if (imported.missing?.length) {
         message += ` ${imported.missing.length} could not be found; they are greyed out at the end of the playlist.`;
       }
+      if (count < new Set(imported.tracks.map((t) => toSong(t).id)).size) message += ' Your library is full, so some were left out.';
       if (imported.truncated) message += ' The playlist is longer than what could be read.';
       if (imported.youtubeBlocked) {
         message += ' YouTube is refusing searches for now, so some songs are missing. Import again later for the rest.';

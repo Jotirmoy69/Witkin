@@ -22,7 +22,7 @@ export function MissingSongs({ playlistId, songs }: { playlistId: string; songs:
     try {
       const { matches } = await findSongs(songs, (done, total) => setProgress(`Finding ${done} of ${total}`));
       const found = matches.flatMap((track) => (track ? [toSong(track)] : []));
-      fillMissing(playlistId, found, songs.filter((_, i) => !matches[i]));
+      if (!fillMissing(playlistId, found, songs.filter((_, i) => !matches[i]))) return;
       if (found.length) toast.info(`Added ${found.length} ${found.length === 1 ? 'song' : 'songs'}.`);
       else toast.info('Still not found. Try again later.');
     } catch {
