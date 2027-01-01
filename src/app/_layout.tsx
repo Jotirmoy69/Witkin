@@ -24,6 +24,7 @@ import '@/global.css';
 // Applies the saved equalizer from launch, before Studio is ever opened.
 import '@/store/equalizerStore';
 import { Redraw } from '@/components/layout/Redraw';
+import { ThemeReveal } from '@/components/layout/ThemeReveal';
 import { AppChrome } from '@/components/layout/AppChrome';
 import { WelcomeGate } from '@/components/layout/WelcomeGate';
 import { colors, sizes } from '@/design/tokens';
@@ -50,7 +51,7 @@ function AppShell() {
       <View style={{ flex: 1, paddingLeft: isWide ? sizes.navRailWidth : 0 }}>
         <Stack
           // The tabs redraw their own screens.
-          screenLayout={({ route, children }) => (route.name === '(tabs)' ? children : <Redraw>{children}</Redraw>)}
+          screenLayout={({ route, navigation, children }) => (route.name === '(tabs)' ? children : <Redraw navigation={navigation}>{children}</Redraw>)}
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.canvas },
@@ -124,7 +125,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style={darkMode ? 'light' : 'dark'} />
-        <AppShell />
+        <ThemeReveal>
+          <AppShell />
+        </ThemeReveal>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

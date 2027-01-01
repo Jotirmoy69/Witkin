@@ -11,6 +11,7 @@ import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
+import { switchTheme } from '@/components/layout/ThemeReveal';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { CommunitySettings } from '@/components/ui/CommunitySettings';
 import { EqualizerSettings } from '@/components/ui/EqualizerSettings';
@@ -35,6 +36,8 @@ const RATES = [0.75, 1, 1.25, 1.5];
 
 // Flipping the theme redraws this page; it comes back where it was scrolled to.
 let scrolledTo = 0;
+// Where the theme switch was touched: the new theme opens out from there.
+let touched = { x: 0, y: 0 };
 
 export function StudioScreen() {
   const profile = useStudioStore((s) => s.profile);
@@ -44,7 +47,6 @@ export function StudioScreen() {
   const showPoster = useStudioStore((s) => s.settings.showPoster);
   const togglePoster = useStudioStore((s) => s.togglePoster);
   const darkMode = useStudioStore((s) => s.settings.darkMode);
-  const toggleDarkMode = useStudioStore((s) => s.toggleDarkMode);
   const playbackRate = usePlayerStore((s) => s.playbackRate);
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
 
@@ -127,7 +129,14 @@ export function StudioScreen() {
       </Group>
 
       <Group title="Appearance" footer="Toggle Poster shows song covers instead of the vinyl disc.">
-        <Row icon={Moon} label="Dark mode" accessory={<Switch value={darkMode} onValueChange={toggleDarkMode} label="Dark mode" />} />
+        <Row icon={Moon} label="Dark mode" accessory={
+          <View
+            onTouchStart={(e) => {
+              touched = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+            }}>
+            <Switch value={darkMode} onValueChange={() => switchTheme(touched.x, touched.y)} label="Dark mode" />
+          </View>
+        } />
         <Row icon={ImageIcon} label="Toggle Poster" accessory={<Switch value={showPoster} onValueChange={togglePoster} label="Toggle Poster" />} />
       </Group>
 

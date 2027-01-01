@@ -20,7 +20,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={() => null}
-      screenLayout={({ children }) => <Redraw>{children}</Redraw>}
+      screenLayout={({ navigation, children }) => <Redraw navigation={navigation}>{children}</Redraw>}
       screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: colors.canvas } }}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="search" />
