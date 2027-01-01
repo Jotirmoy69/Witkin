@@ -126,6 +126,14 @@ async function connect() {
     if (gone) clearTimeout(gone);
     gone = null;
   };
+  let joined = false;
+  let lost: ReturnType<typeof setTimeout> | null = null;
+  /** Refused or offline. Trying again every second would only use up battery. */
+  const retryLater = () => {
+    disconnect();
+    const retry = setTimeout(() => void connect(), RETRY_MS);
+    stoppers.push(() => clearTimeout(retry));
+  };
   const presence = { name: deviceName, kind: deviceKind };
   let jamming = inJam();
   const beat = setInterval(() => !inJam() && useDevicesStore.getState().others.length && own.beat(), BEAT_MS);
@@ -138,6 +146,7 @@ async function connect() {
     () => {
       if (gather) clearTimeout(gather);
       cancelGone();
+      if (lost) clearTimeout(lost);
       clearInterval(beat);
       clearInterval(tick);
     },
@@ -150,7 +159,10 @@ async function connect() {
     useJamStore.subscribe(() => {
       if (inJam() === jamming) return;
       jamming = inJam();
-      if (!jamming) return void room.track(presence);
+      if (!jamming) {
+        own.setDevices(useDevicesStore.getState().others);
+        return void room.track(presence);
+      }
       own.release();
       void room.untrack();
     }),
@@ -171,19 +183,24 @@ async function connect() {
         .filter(([id]) => id !== me)
         .map(([id, list]) => ({ id, name: list[0].name, kind: list[0].kind }));
       useDevicesStore.setState({ others });
-      own.setDevices(others);
+      // In a jam this would invite them to follow a player that does not answer.
+      if (!inJam()) own.setDevices(others);
       if (others.some((d) => d.id === own.following?.id)) cancelGone();
       else if (own.following) gone ??= setTimeout(() => own.release(), GONE_MS);
     })
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') {
+        joined = true;
+        if (lost) clearTimeout(lost);
+        lost = null;
         if (!jamming) void room.track(presence);
         own.hello();
+        // What was saved elsewhere while this device was cut off went unheard.
+        void syncLibrary();
       } else if (status === 'CHANNEL_ERROR' && channel === room) {
-        // Refused or offline. Trying again every second would only use up battery.
-        disconnect();
-        const retry = setTimeout(() => void connect(), RETRY_MS);
-        stoppers.push(() => clearTimeout(retry));
+        // A dropped connection joins again by itself.
+        if (joined) lost ??= setTimeout(retryLater, GONE_MS);
+        else retryLater();
       }
     });
 }

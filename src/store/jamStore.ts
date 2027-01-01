@@ -18,6 +18,8 @@ import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
 
+/** A connection that drops for a moment comes back. */
+const BLIP_MS = 15_000;
 const SIGN_IN_FIRST = 'Sign in with Google in Studio to use Jam.';
 
 export interface JamMember {
@@ -313,7 +315,10 @@ export const useJamStore = create<JamState>((set, get) => {
 
     let sawHost = isHost;
     let hostGone: ReturnType<typeof setTimeout> | null = null;
+    let joined = false;
+    let lost: ReturnType<typeof setTimeout> | null = null;
     stoppers.push(() => {
+      if (lost) clearTimeout(lost);
       if (hostGone) clearTimeout(hostGone);
     });
     // Nobody hosting means the code is wrong or the jam is over.
@@ -346,14 +351,23 @@ export const useJamStore = create<JamState>((set, get) => {
             clearTimeout(hostGone);
             hostGone = null;
           } else if (!hasHost && !hostGone) {
-            hostGone = setTimeout(() => fail('The host ended the jam.'), 15000);
+            hostGone = setTimeout(() => fail('The host ended the jam.'), BLIP_MS);
           }
         }
         set({ members, code: sawHost ? code : null, joining: !sawHost });
       })
       .subscribe((status) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') return fail('Could not connect to the jam.');
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          if (!joined) return fail('Could not connect to the jam.');
+          // Changing from Wi-Fi to mobile data drops the connection; it joins again by itself.
+          lost ??= setTimeout(() => fail('Lost the connection to the jam.'), BLIP_MS);
+          return;
+        }
         if (status !== 'SUBSCRIBED') return;
+        if (lost) clearTimeout(lost);
+        lost = null;
+        if (joined && !isHost) sync?.hello();
+        joined = true;
         void room.track(presence);
         sync?.measure();
         if (isHost) set({ code, isHost: true, joining: false });
