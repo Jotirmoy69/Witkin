@@ -8,14 +8,18 @@ import type { Quality } from '@/sources/types';
 import { useStudioStore } from '@/store/studioStore';
 
 const LABELS: Record<Quality, string> = { low: 'Low', medium: 'Normal', high: 'High' };
+const OPTIONS = (Object.keys(LABELS) as Quality[]).map((id) => ({ id, label: LABELS[id] }));
 const ROWS = [
   { key: 'streamQuality', title: 'Streaming', icon: Radio },
   { key: 'downloadQuality', title: 'Downloads', icon: Download },
 ] as const;
 
 export function QualitySettings() {
-  const settings = useStudioStore((s) => s.settings);
+  const streamQuality = useStudioStore((s) => s.settings.streamQuality);
+  const downloadQuality = useStudioStore((s) => s.settings.downloadQuality);
   const setQuality = useStudioStore((s) => s.setQuality);
+
+  const chosen = { streamQuality, downloadQuality };
 
   return (
     <Group
@@ -24,8 +28,8 @@ export function QualitySettings() {
       {ROWS.map(({ key, title, icon }) => (
         <Row key={key} icon={icon} label={title}>
           <SegmentedControl
-            options={(Object.keys(LABELS) as Quality[]).map((id) => ({ id, label: LABELS[id] }))}
-            value={settings[key]}
+            options={OPTIONS}
+            value={chosen[key]}
             onChange={(quality) => setQuality(key, quality)}
           />
         </Row>

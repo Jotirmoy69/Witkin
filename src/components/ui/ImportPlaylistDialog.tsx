@@ -38,7 +38,8 @@ export interface ImportPlaylistDialogProps {
 /** The dialog stays this long once the import starts. */
 const TUCK_AFTER_MS = 2000;
 
-export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProps) {
+/** What the dialog shows. Only while it is open, so a running import never redraws the page behind it. */
+function ImportForm({ kind, onTucked, close }: { kind: ImportKind; onTucked: () => void; close: () => void }) {
   const [link, setLink] = useState('');
   const job = useImportStore();
   const mine = job.kind === kind;
@@ -50,23 +51,16 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
 
   // A long import is left to the island. Opened again, the dialog stays, to cancel from.
   useEffect(() => {
-    if (!kind || !busy || tucked) return;
+    if (!busy || tucked) return;
     const timer = setTimeout(() => {
       tuck();
-      setLink('');
-      onClose();
+      onTucked();
     }, TUCK_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [kind, busy, tucked, tuck, onClose]);
-
-  const close = () => {
-    job.reset();
-    setLink('');
-    onClose();
-  };
+  }, [busy, tucked, tuck, onTucked]);
 
   const submit = () => {
-    if (!kind || !link.trim()) return;
+    if (!link.trim()) return;
     Keyboard.dismiss();
     void job.start(kind, link);
   };
@@ -78,73 +72,86 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
     router.push(`/playlist/${id}`);
   };
 
+  if (result) {
+    return (
+      <>
+        <Text variant="bodySm" color="body">
+          {result.message}
+        </Text>
+        <Button fullWidth label="Open playlist" onPress={open} />
+        <Button fullWidth label="Done" variant="secondary" onPress={close} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Text variant="bodySm" color="body">
+        {COPY[kind].help}
+      </Text>
+      <SquircleInput
+        value={link}
+        onChangeText={(text) => {
+          setLink(text);
+          if (error) job.reset();
+        }}
+        editable={!busy}
+        placeholder={COPY[kind].placeholder}
+        placeholderTextColor={colors.muted}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        returnKeyType="go"
+        onSubmitEditing={submit}
+        style={{
+          backgroundColor: colors.canvas,
+          borderRadius: rounded.md,
+          borderWidth: 0.5,
+          borderColor: colors.hairlineStrong,
+          paddingHorizontal: spacing.base,
+          paddingVertical: spacing.sm,
+          color: colors.ink,
+          fontFamily: fonts.interRegular,
+          fontSize: 15, letterSpacing: -0.23,
+        }}
+      />
+      {error ? (
+        <Text variant="caption" color="semanticError">
+          {error}
+        </Text>
+      ) : null}
+      {busy ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
+          <ActivityIndicator color={colors.muted} />
+          <Text variant="bodySm">{status}</Text>
+        </View>
+      ) : null}
+      {/*
+       * Starts as the finger lands: closing the keyboard can move the button
+       * before it lifts, which drops the tap. `onPress` is for screen readers.
+       * It stays in place while importing, so a second tap can't hit Cancel.
+       */}
+      <Button
+        fullWidth
+        label={busy ? 'Importing…' : 'Import'}
+        onPressIn={submit}
+        onPress={submit}
+        disabled={busy || !link.trim()}
+      />
+      {busy ? <Button fullWidth label="Cancel" variant="ghost" onPress={close} /> : null}
+    </>
+  );
+}
+
+export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProps) {
+  const close = () => {
+    useImportStore.getState().reset();
+    onClose();
+  };
+
   return (
     <Dialog visible={kind !== null} onClose={close} title={kind ? COPY[kind].title : undefined}>
-      {result ? (
-        <>
-          <Text variant="bodySm" color="body">
-            {result.message}
-          </Text>
-          <Button fullWidth label="Open playlist" onPress={open} />
-          <Button fullWidth label="Done" variant="secondary" onPress={close} />
-        </>
-      ) : kind ? (
-        <>
-          <Text variant="bodySm" color="body">
-            {COPY[kind].help}
-          </Text>
-          <SquircleInput
-            value={link}
-            onChangeText={(text) => {
-              setLink(text);
-              if (error) job.reset();
-            }}
-            editable={!busy}
-            placeholder={COPY[kind].placeholder}
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            returnKeyType="go"
-            onSubmitEditing={submit}
-            style={{
-              backgroundColor: colors.canvas,
-              borderRadius: rounded.md,
-              borderWidth: 0.5,
-              borderColor: colors.hairlineStrong,
-              paddingHorizontal: spacing.base,
-              paddingVertical: spacing.sm,
-              color: colors.ink,
-              fontFamily: fonts.interRegular,
-              fontSize: 15, letterSpacing: -0.23,
-            }}
-          />
-          {error ? (
-            <Text variant="caption" color="semanticError">
-              {error}
-            </Text>
-          ) : null}
-          {busy ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
-              <ActivityIndicator color={colors.muted} />
-              <Text variant="bodySm">{status}</Text>
-            </View>
-          ) : null}
-          {/*
-           * Starts as the finger lands: closing the keyboard can move the button
-           * before it lifts, which drops the tap. `onPress` is for screen readers.
-           * It stays in place while importing, so a second tap can't hit Cancel.
-           */}
-          <Button
-            fullWidth
-            label={busy ? 'Importing…' : 'Import'}
-            onPressIn={submit}
-            onPress={submit}
-            disabled={busy || !link.trim()}
-          />
-          {busy ? <Button fullWidth label="Cancel" variant="ghost" onPress={close} /> : null}
-        </>
-      ) : null}
+      {kind ? <ImportForm kind={kind} onTucked={onClose} close={close} /> : null}
     </Dialog>
   );
 }

@@ -3,7 +3,7 @@
  * them, so the eye can follow the change.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
@@ -21,33 +21,27 @@ export interface SegmentedControlProps<T extends string | number> {
 }
 
 export function SegmentedControl<T extends string | number>({ options, value, onChange }: SegmentedControlProps<T>) {
-  const [width, setWidth] = useState(0);
-  const segment = width > 0 ? (width - PAD * 2) / options.length : 0;
   const index = Math.max(0, options.findIndex((o) => o.id === value));
 
-  const x = useSharedValue(0);
-  const placed = useSharedValue(false);
+  // Counted in segments and moved by its own width, so nothing waits for the control to be measured.
+  const at = useSharedValue(index);
   useEffect(() => {
-    if (!segment) return;
-    // The first placement is not a change, so it does not slide.
-    x.value = placed.value ? withSpring(index * segment, springs.smooth) : index * segment;
-    placed.value = true;
-  }, [index, segment, x, placed]);
-  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+    at.value = withSpring(index, springs.smooth);
+  }, [index, at]);
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: `${Math.round(at.value * 1000) / 10}%` }] }));
 
   return (
     <View
       accessibilityRole="tablist"
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ flexDirection: 'row', padding: PAD, borderRadius: rounded.pill, backgroundColor: colors.track }}>
-      {segment ? (
+      <View style={{ position: 'absolute', top: PAD, bottom: PAD, left: PAD, right: PAD, pointerEvents: 'none' }}>
         <Animated.View
           style={[
-            { position: 'absolute', top: PAD, bottom: PAD, left: PAD, width: segment, borderRadius: rounded.pill, backgroundColor: colors.ink, boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.18)' },
+            { width: `${100 / options.length}%`, height: '100%', borderRadius: rounded.pill, backgroundColor: colors.ink, boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.18)' },
             pill,
           ]}
         />
-      ) : null}
+      </View>
       {options.map((o) => (
         <Pressable
           key={o.id}

@@ -35,30 +35,34 @@ export interface SheetProps {
 }
 
 export function Sheet(props: SheetProps) {
-  return isDesktop ? <DesktopSheet {...props} /> : <BottomSheet {...props} />;
+  return isDesktop ? <DesktopSheet {...props} /> : <PhoneSheet {...props} />;
 }
 
-function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps) {
+/** A closed sheet costs its page nothing: the gesture and animations exist only while it is on screen. */
+function PhoneSheet(props: SheetProps) {
+  const [mounted, setMounted] = useState(props.visible);
+  if (props.visible && !mounted) setMounted(true);
+  const gone = useCallback(() => setMounted(false), []);
+  return mounted ? <BottomSheet {...props} onGone={gone} /> : null;
+}
+
+function BottomSheet({ visible, onClose, onGone, children, tone = 'light' }: SheetProps & { onGone: () => void }) {
   const insets = useWindowInsets();
   const { height: windowHeight } = useWindowDimensions();
   const reduced = useReducedMotion();
   const dark = tone === 'dark';
-  const [mounted, setMounted] = useState(visible);
-  if (visible && !mounted) setMounted(true);
 
   // Lift the sheet by however much the keyboard covers it (nothing, if Android already resized).
   const [rootHeight, setRootHeight] = useState(0);
   const [keyboardTop, setKeyboardTop] = useState<number>();
   useEffect(() => {
-    if (!mounted) return;
     const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboardTop(e.endCoordinates.screenY));
     const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardTop(undefined));
     return () => {
       shown.remove();
       hidden.remove();
-      setKeyboardTop(undefined);
     };
-  }, [mounted]);
+  }, []);
   const covered = keyboardTop === undefined ? 0 : Math.max(0, rootHeight - keyboardTop);
 
   const height = useSharedValue(0); // 0 until the panel has been measured
@@ -67,19 +71,12 @@ function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps)
   const dragStart = useSharedValue(0);
   const releaseVelocity = useSharedValue(0);
 
-  const unmount = useCallback(() => {
-    height.value = 0;
-    translateY.value = windowHeight;
-    setMounted(false);
-  }, [height, translateY, windowHeight]);
-
   const enter = useCallback(() => {
     fade.value = withTiming(1, timings.fade);
     translateY.value = reduced ? 0 : withSpring(0, springs.smooth);
   }, [fade, translateY, reduced]);
 
   useEffect(() => {
-    if (!mounted) return;
     if (visible) {
       // A first open waits for onLayout; this catches a reopen mid-close.
       if (height.value > 0) enter();
@@ -88,7 +85,7 @@ function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps)
 
     const done = (finished?: boolean) => {
       'worklet';
-      if (finished) runOnJS(unmount)();
+      if (finished) runOnJS(onGone)();
     };
     fade.value = withTiming(0, timings.fade, reduced ? done : undefined);
     if (reduced) return;
@@ -98,7 +95,7 @@ function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps)
         ? withSpring(target, { ...springs.smooth, velocity: releaseVelocity.value, overshootClamping: true }, done)
         : withTiming(target, timings.exit, done);
     releaseVelocity.value = 0;
-  }, [visible, mounted, enter, unmount, fade, translateY, height, releaseVelocity, reduced, windowHeight]);
+  }, [visible, enter, onGone, fade, translateY, height, releaseVelocity, reduced, windowHeight]);
 
   const pan = Gesture.Pan()
     .onStart(() => {
@@ -127,8 +124,6 @@ function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps)
     opacity: reduced ? fade.value : 1,
     transform: [{ translateY: translateY.value }],
   }));
-
-  if (!mounted) return null;
 
   const panel = squircle({
               backgroundColor: dark ? colors.canvasDeep : colors.surfaceCard,

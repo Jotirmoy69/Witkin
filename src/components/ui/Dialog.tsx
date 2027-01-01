@@ -3,7 +3,7 @@
  * confirmations). It dims the screen behind it. Universal via RN Modal.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -23,22 +23,25 @@ export interface DialogProps {
   children: React.ReactNode;
 }
 
-export function Dialog({ visible, onClose, title, children }: DialogProps) {
-  const [mounted, setMounted] = useState(visible);
-  if (visible && !mounted) setMounted(true);
+/** A closed dialog costs its page nothing: its animations exist only while it is on screen. */
+export function Dialog(props: DialogProps) {
+  const [mounted, setMounted] = useState(props.visible);
+  if (props.visible && !mounted) setMounted(true);
+  const gone = useCallback(() => setMounted(false), []);
+  return mounted ? <OpenDialog {...props} onGone={gone} /> : null;
+}
 
+function OpenDialog({ visible, onClose, onGone, title, children }: DialogProps & { onGone: () => void }) {
   const fade = useSharedValue(0);
 
   useEffect(() => {
     fade.value = withTiming(visible ? 1 : 0, timings.fade);
     if (visible) return;
-    const timer = setTimeout(() => setMounted(false), CLOSE_MS);
+    const timer = setTimeout(onGone, CLOSE_MS);
     return () => clearTimeout(timer);
-  }, [visible, fade]);
+  }, [visible, fade, onGone]);
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
-
-  if (!mounted) return null;
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>

@@ -57,10 +57,19 @@ export function Row({ icon: Icon, label, value, accessory, children, onPress }: 
   const content = (
     <View style={{ paddingHorizontal: EDGE, paddingVertical: 11, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: BETWEEN, minHeight: TILE }}>
-        <Squircle
-          style={{ width: TILE, height: TILE, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+        {/* A plain View: this small a Squircle looks the same, and there is one in every row. */}
+        <View
+          style={{
+            width: TILE,
+            height: TILE,
+            borderRadius: 9,
+            borderCurve: 'continuous',
+            backgroundColor: colors.accent,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
           <Icon size={17} color={colors.onPrimary} strokeWidth={2} />
-        </Squircle>
+        </View>
         <Text variant="titleSm" numberOfLines={1} style={{ flex: 1 }}>
           {label}
         </Text>

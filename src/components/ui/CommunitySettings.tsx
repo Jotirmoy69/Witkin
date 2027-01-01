@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
 import { formatListened } from '@/lib/listeningStats';
 import { supabase } from '@/lib/supabase';
+import { useAccountStore } from '@/store/accountStore';
 
 interface Person {
   id: string;
@@ -34,6 +35,10 @@ interface Community {
 
 const FIRST = 10;
 const AVATAR = 40;
+
+// The last answer and who it was for. A theme change draws the page again, and without
+// this the section would be gone until the answer came back, moving what is below it.
+let last: { email: string | null; data: Community } | null = null;
 
 function PersonRow({ person, onPress }: { person: Person; onPress: () => void }) {
   return (
@@ -82,7 +87,8 @@ function PersonRow({ person, onPress }: { person: Person; onPress: () => void })
 }
 
 export function CommunitySettings() {
-  const [data, setData] = useState<Community | null>(null);
+  const email = useAccountStore((s) => s.email);
+  const [data, setData] = useState(() => (last?.email === email ? last.data : null));
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
 
@@ -91,12 +97,16 @@ export function CommunitySettings() {
       let current = true;
       // Offline, the section simply keeps what it had or stays away.
       void supabase.rpc('community').then(({ data: found }) => {
-        if (current && found) setData(found as Community);
+        if (!current || !found) return;
+        // Asked on every visit, and mostly the same answer: then there is nothing to redraw.
+        if (last?.email === email && JSON.stringify(last.data) === JSON.stringify(found)) return;
+        last = { email, data: found as Community };
+        setData(last.data);
       });
       return () => {
         current = false;
       };
-    }, []),
+    }, [email]),
   );
 
   if (!data) return null;

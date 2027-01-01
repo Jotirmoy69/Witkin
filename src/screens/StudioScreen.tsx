@@ -6,7 +6,7 @@
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
 import { ChartColumn, ChevronLeft, Gauge, Image as ImageIcon, Infinity as InfinityIcon, Info, ListMusic, Moon, RefreshCw, SquarePlay } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
@@ -38,6 +38,10 @@ const RATES = [0.75, 1, 1.25, 1.5];
 let scrolledTo = 0;
 // Where the theme switch was touched: the new theme opens out from there.
 let touched = { x: 0, y: 0 };
+// The page mounts when it is first opened, and after that only for a theme change.
+let opened = false;
+/** How many parts below the first screenful are drawn a frame apart. */
+const LATER = 4;
 
 export function StudioScreen() {
   const profile = useStudioStore((s) => s.profile);
@@ -61,6 +65,16 @@ export function StudioScreen() {
   const [username, setUsername] = useState(profile.username);
   const shown = useProfile();
   const [importing, setImporting] = useState<ImportKind | null>(null);
+
+  // Drawing it all at once drops frames on a slow phone. What shows first comes first, and the
+  // rest a part per frame while the page fades in. A theme change needs it whole, to scroll back.
+  const [later, setLater] = useState(() => (opened ? LATER : 0));
+  useEffect(() => {
+    opened = true;
+    if (later === LATER) return;
+    const frame = requestAnimationFrame(() => setLater(later + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [later]);
 
   return (
     <Screen
@@ -140,26 +154,28 @@ export function StudioScreen() {
         <Row icon={ImageIcon} label="Toggle Poster" accessory={<Switch value={showPoster} onValueChange={togglePoster} label="Toggle Poster" />} />
       </Group>
 
-      <Group title="Playback" footer="Autoplay keeps playing recommendations when the queue ends.">
-        <Row icon={Gauge} label="Speed">
-          <SegmentedControl options={RATES.map((r) => ({ id: r, label: `${r}×` }))} value={playbackRate} onChange={setPlaybackRate} />
-        </Row>
-        {equalizerBands ? <EqualizerSettings /> : null}
-        <Row icon={InfinityIcon} label="Autoplay" accessory={<Switch value={autoplay} onValueChange={toggleAutoplay} label="Autoplay" />} />
-      </Group>
+      {later >= 1 ? (
+        <Group title="Playback" footer="Autoplay keeps playing recommendations when the queue ends.">
+          <Row icon={Gauge} label="Speed">
+            <SegmentedControl options={RATES.map((r) => ({ id: r, label: `${r}×` }))} value={playbackRate} onChange={setPlaybackRate} />
+          </Row>
+          {equalizerBands ? <EqualizerSettings /> : null}
+          <Row icon={InfinityIcon} label="Autoplay" accessory={<Switch value={autoplay} onValueChange={toggleAutoplay} label="Autoplay" />} />
+        </Group>
+      ) : null}
 
-      <QualitySettings />
+      {later >= 2 ? <QualitySettings /> : null}
 
-      {updatesAvailable ? (
+      {updatesAvailable && later >= 3 ? (
         <Group title="Updates">
           <Row icon={Info} label="Version" value={installedVersion()} />
           <Row icon={RefreshCw} label={checking ? 'Checking...' : 'Check for updates'} onPress={() => void checkForUpdate(true)} />
         </Group>
       ) : null}
 
-      {email ? <CommunitySettings /> : null}
+      {email && later >= 3 ? <CommunitySettings /> : null}
 
-      {accountsAvailable ? (
+      {accountsAvailable && later >= 4 ? (
         <Group footer={email ? `Playlists and likes are saved to ${email}.` : 'Sign in to keep your playlists and likes on any phone.'}>
           <Pressable
             accessibilityRole="button"
@@ -175,23 +191,25 @@ export function StudioScreen() {
         </Group>
       ) : null}
 
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="Made by @wizard.sense on Instagram"
-        onPress={() => void Linking.openURL('https://www.instagram.com/wizard.sense/')}
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 7,
-          paddingVertical: spacing.base,
-          opacity: pressed ? 0.5 : 1,
-        })}>
-        <InstagramMark color={colors.body} />
-        <Text variant="bodySm" color="muted">
-          Made by <Text variant="bodySm">@wizard.sense</Text>
-        </Text>
-      </Pressable>
+      {later >= 4 ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Made by @wizard.sense on Instagram"
+          onPress={() => void Linking.openURL('https://www.instagram.com/wizard.sense/')}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 7,
+            paddingVertical: spacing.base,
+            opacity: pressed ? 0.5 : 1,
+          })}>
+          <InstagramMark color={colors.body} />
+          <Text variant="bodySm" color="muted">
+            Made by <Text variant="bodySm">@wizard.sense</Text>
+          </Text>
+        </Pressable>
+      ) : null}
 
       <ImportPlaylistDialog kind={importing} onClose={() => setImporting(null)} />
     </Screen>
