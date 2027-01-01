@@ -16,7 +16,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { mergeLibraries, toCloud, type CloudLibrary } from '@/lib/cloudLibrary';
-import { isDesktop } from '@/desktop/bridge';
+import { desktop, isDesktop } from '@/desktop/bridge';
 import { cancelGoogle, prepareGoogle, signInWithGoogle, signOutOfGoogle } from '@/lib/googleAccount';
 import { mergeChanges, sameContents, toBase, type LibraryBase } from '@/lib/libraryMerge';
 import { accountsAvailable, supabase } from '@/lib/supabase';
@@ -91,7 +91,8 @@ function googleProfile(user: User | null | undefined) {
   };
 }
 
-function applyToPhone(library: CloudLibrary) {
+/** `mine`: what is here belongs to the same listener, or to nobody yet. */
+function applyToPhone(library: CloudLibrary, mine: boolean) {
   applying = true;
   const current = useLibraryStore.getState().playlists;
   const downloaded = current.filter((p) => p.id === DOWNLOADED_PLAYLIST_ID);
@@ -107,7 +108,13 @@ function applyToPhone(library: CloudLibrary) {
     ],
   }));
   useLibraryStore.setState({ playlists: [...downloaded, ...playlists] });
-  useLikesStore.setState({ songs: library.likedSongs, artists: library.likedArtists });
+  const likedSongs = [...library.likedSongs];
+  if (mine) {
+    useLikesStore.getState().songs.forEach((song, i) => {
+      if (song.source === 'local') likedSongs.splice(i, 0, song);
+    });
+  }
+  useLikesStore.setState({ songs: likedSongs, artists: library.likedArtists });
   seen = phoneLibrary();
   applying = false;
 }
@@ -152,7 +159,8 @@ export const useAccountStore = create<AccountState>()(
         try {
           // Unsaved changes would be lost if someone else signed in next.
           if (!(await syncLibrary()) || !(await syncState())) {
-            toast.error('Could not save your library. Connect to the internet and try again.');
+            if (refused) tellRefused();
+            else toast.error('Could not save your library. Connect to the internet and try again.');
             return;
           }
           await supabase.auth.signOut({ scope: 'local' });
@@ -182,9 +190,14 @@ interface LibraryRow {
 const EMPTY: CloudLibrary = { playlists: [], likedSongs: [], likedArtists: [] };
 
 async function runSync(): Promise<boolean> {
-  const { data } = await supabase.auth.getSession();
+  const { data, error: unsure } = await supabase.auth.getSession();
   const user = data.session?.user;
-  if (!user) return false;
+  if (!user) {
+    // The server ended the session. Without this the app would look signed in and never save
+    // again; the library stays, with its unsaved changes, for signing in again.
+    if (!unsure && useAccountStore.getState().email) useAccountStore.setState({ email: null, name: null, photo: null });
+    return false;
+  }
   // Also fills these in for someone who signed in before the app kept them.
   useAccountStore.setState(googleProfile(user));
 
@@ -214,7 +227,7 @@ async function runSync(): Promise<boolean> {
   if (owner === null) result = mergeLibraries(mine, cloud);
   else if (unchanged || (sameOwner && !head.data)) result = mine;
   else if (sameOwner && dirty) result = base ? mergeChanges(base, mine, cloud) : mergeLibraries(mine, cloud);
-  if (result !== mine) applyToPhone(result);
+  if (result !== mine) applyToPhone(result, sameOwner || owner === null);
   const sent = fingerprint();
 
   let savedAt = row?.updated_at ?? head.data?.updated_at ?? null;
@@ -249,17 +262,28 @@ async function runSync(): Promise<boolean> {
 
 let queue: Promise<boolean> = Promise.resolve(true);
 
+/** The library is over what an account may keep, so saving it was turned down. */
+let refused = false;
+const tellRefused = () =>
+  toast.error(`Your library is not being saved: keep up to ${MAX_PLAYLISTS} playlists and ${MAX_SONGS} songs.`);
+
 /** One sync at a time. False when the library could not be saved. */
 export function syncLibrary(): Promise<boolean> {
   queue = queue.then(() =>
-    runSync().catch((error) => {
-      console.warn('Library sync failed', error);
-      // Two libraries merged at sign-in can be over what an account may keep.
-      if (String((error as { message?: string }).message).includes('user_library_limits')) {
-        toast.error(`Your library is not being saved: keep up to ${MAX_PLAYLISTS} playlists and ${MAX_SONGS} songs.`);
-      }
-      return false;
-    }),
+    runSync()
+      .then((saved) => {
+        if (saved) refused = false;
+        return saved;
+      })
+      .catch((error) => {
+        console.warn('Library sync failed', error);
+        // Two libraries merged at sign-in can be over what an account may keep. Said once, not at every try.
+        if (/user_library_(limits|size)/.test(String((error as { message?: string }).message))) {
+          if (!refused) tellRefused();
+          refused = true;
+        }
+        return false;
+      }),
   );
   return queue;
 }
@@ -302,6 +326,10 @@ export async function startLibrarySync(): Promise<void> {
   });
   // A window can stay open for days, with nothing to say the phone has changed something.
   if (isDesktop) setInterval(() => void syncLibrary(), 60_000);
+  // Closing the window would hold back the last changes until the app is opened again.
+  desktop?.onClosing(async () => {
+    await Promise.all([syncLibrary(), syncState()]);
+  });
   // Nobody waits for these, and both go through everything that is saved.
   await appSettled();
   void syncLibrary();

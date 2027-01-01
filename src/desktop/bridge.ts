@@ -14,6 +14,8 @@ export interface DesktopBridge {
   downloadUpdate: (onProgress: (fraction: number) => void) => Promise<void>;
   /** Closes the app, installs the downloaded update and opens it again. */
   installUpdate: () => Promise<void>;
+  /** Runs when the window is being closed, which waits for it, though not for long. */
+  onClosing: (finish: () => Promise<void>) => void;
   file: <T>(operation: string, ...args: unknown[]) => T;
 }
 

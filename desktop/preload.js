@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('witkinsDesktop', {
     }
   },
   installUpdate: () => ipcRenderer.invoke('install-update'),
+  onClosing: (finish) =>
+    ipcRenderer.on('closing', async () => {
+      await finish().catch(() => {});
+      ipcRenderer.send('closing-done');
+    }),
   /** Synchronous, like expo-file-system, which the page's file module stands in for. */
   file: (operation, ...args) => {
     const { error, value } = ipcRenderer.sendSync('file', operation, args);

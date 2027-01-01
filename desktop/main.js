@@ -106,6 +106,16 @@ function createWindow() {
     },
   });
   window.once('ready-to-show', () => window.show());
+  window.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    if (closing) return;
+    // Out of sight at once; the page saves what the account has not had yet.
+    window.hide();
+    window.webContents.setAudioMuted(true);
+    window.webContents.send('closing');
+    closing = setTimeout(finishClosing, CLOSING_MS);
+  });
   window.on('closed', () => {
     window = null;
   });
@@ -124,6 +134,24 @@ function createWindow() {
   );
   void window.loadURL(`${ORIGIN}/`);
 }
+
+/** How long a closed window may take to save. */
+const CLOSING_MS = 3000;
+let closing = null;
+let reopen = false;
+/** Installing an update or shutting down does not wait. */
+let quitting = false;
+app.on('before-quit', () => {
+  quitting = true;
+});
+function finishClosing() {
+  clearTimeout(closing);
+  if (reopen) app.relaunch();
+  window?.destroy();
+}
+ipcMain.on('closing-done', (event) => {
+  if (closing && isOurs(event)) finishClosing();
+});
 
 ipcMain.on('version', (event) => {
   event.returnValue = app.getVersion();
@@ -174,6 +202,10 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => {
     if (!window) return;
+    if (closing) {
+      reopen = true;
+      return;
+    }
     if (window.isMinimized()) window.restore();
     window.focus();
   });
