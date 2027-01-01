@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { EqualizerBars } from '@/components/desktop/EqualizerBars';
 import { PlayFab } from '@/components/desktop/PlayFab';
-import { useHover } from '@/components/desktop/useHover';
+import { AT_ONCE, useHover } from '@/components/desktop/useHover';
 import { usePlayFrom } from '@/components/desktop/usePlayFrom';
 import { usePressScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
@@ -27,6 +27,7 @@ export function QuickTile({ id, title, art, songs, onOpen }: { id: string; title
         accessibilityRole={onOpen ? 'link' : 'button'}
         accessibilityLabel={onOpen ? title : `Play ${title}`}
         onPress={onOpen ?? (() => void toggle())}
+        {...AT_ONCE}
         onPressIn={press.pressIn}
         onPressOut={press.pressOut}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingRight: 56 }}>

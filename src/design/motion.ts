@@ -5,7 +5,8 @@
  * after a gesture that carried momentum (a flick or a throw).
  */
 
-import { Easing, ReduceMotion } from 'react-native-reanimated';
+import type { ViewStyle } from 'react-native';
+import { Easing, Keyframe, ReduceMotion } from 'react-native-reanimated';
 
 /** `duration` is the spring's perceptual duration in ms, not a fixed length. */
 export const springs = {
@@ -29,6 +30,18 @@ export const timings = {
   /** Cross-fades stay on when the system asks for reduced motion. */
   fade: { duration: 200, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never },
 } as const;
+
+/** Fast, then settling: for what cannot use a spring. */
+export const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
+
+/**
+ * An entrance or exit for the Windows app, fast and then settling. The web version of the
+ * library plays only keyframes and ignores their easing, so the curve is in the steps.
+ */
+export const eased = (at: (progress: number) => ViewStyle) =>
+  new Keyframe(
+    Object.fromEntries([0, 10, 20, 35, 50, 70, 100].map((step) => [step, at(1 - (1 - step / 100) ** 4)])) as unknown as ConstructorParameters<typeof Keyframe>[0],
+  );
 
 /** How far past the release point a flick would travel (px, from px/s). */
 export function project(velocity: number, decelerationRate = 0.99) {

@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarButton } from '@/components/desktop/BarButton';
 import { Lyrics } from '@/components/player/LyricsSheet';
 import { SongMenu } from '@/components/ui/SongMenu';
-import { springs, timings } from '@/design/motion';
+import { eased, springs, timings } from '@/design/motion';
 import { colors, spacing } from '@/design/tokens';
 import { desktop, isDesktop } from '@/desktop/bridge';
 import { setFullScreen, useFullScreen } from '@/desktop/fullScreen';
@@ -40,6 +40,10 @@ function sink() {
   };
 }
 
+/** The same two for the Windows app. */
+const RISE = eased((p) => ({ opacity: p, transform: [{ translateY: 40 * (1 - p) }] })).duration(350);
+const SINK = eased((p) => ({ opacity: 1 - p, transform: [{ translateY: 40 * p }] })).duration(220);
+
 const close = () => {
   setFullScreen(false);
   useShellStore.setState({ bigLyrics: false });
@@ -63,8 +67,8 @@ export function BigLyrics({ song }: { song: Song }) {
   return (
     <Animated.View
       accessibilityLabel="Full-size lyrics"
-      entering={reduced ? FadeIn.duration(150) : rise}
-      exiting={reduced ? FadeOut.duration(150) : sink}
+      entering={reduced ? FadeIn.duration(150) : isDesktop ? RISE : rise}
+      exiting={reduced ? FadeOut.duration(150) : isDesktop ? SINK : sink}
       style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: SHELL.player + insets.bottom, overflow: 'hidden', backgroundColor: back }}>
       <Animated.View key={back} entering={FadeIn.duration(450)} exiting={FadeOut.duration(450)} style={[FILL, { backgroundColor: back }]} />
       <View style={{ flex: 1, paddingTop: top }}>

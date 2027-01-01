@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { BarButton } from '@/components/desktop/BarButton';
 import { EqualizerBars } from '@/components/desktop/EqualizerBars';
-import { onRightClick, touch, useHover } from '@/components/desktop/useHover';
+import { AT_ONCE, onRightClick, touch, useHover } from '@/components/desktop/useHover';
 import { Artwork } from '@/components/ui/Artwork';
 import { LikeButton } from '@/components/ui/LikeButton';
 import { usePressScale } from '@/components/ui/PressableScale';
@@ -47,6 +47,7 @@ export const TrackRow = memo(function TrackRow({ song, context, number, onRemove
           accessibilityRole="button"
           accessibilityLabel={`${playing ? 'Pause' : 'Play'} ${song.title} by ${song.artist}`}
           onPress={() => (current ? usePlayerStore.getState().togglePlay() : play(song, context))}
+          {...AT_ONCE}
           onPressIn={press.pressIn}
           onPressOut={press.pressOut}
           style={{ flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.xs }}>

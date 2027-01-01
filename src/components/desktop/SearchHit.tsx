@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { BarButton } from '@/components/desktop/BarButton';
-import { onRightClick, touch, useHover } from '@/components/desktop/useHover';
+import { AT_ONCE, onRightClick, touch, useHover } from '@/components/desktop/useHover';
 import { Artwork } from '@/components/ui/Artwork';
 import { LikeButton } from '@/components/ui/LikeButton';
 import { usePressScale } from '@/components/ui/PressableScale';
@@ -31,6 +31,7 @@ function Row({ label, picked, onPress, onMenu, children, side }: { label: string
         accessibilityLabel={label}
         accessibilityState={{ selected: picked }}
         onPress={onPress}
+        {...AT_ONCE}
         onPressIn={press.pressIn}
         onPressOut={press.pressOut}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.xs }}>

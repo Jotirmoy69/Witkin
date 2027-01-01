@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 
 import { PlayFab } from '@/components/desktop/PlayFab';
-import { onRightClick, touch, useHover } from '@/components/desktop/useHover';
+import { AT_ONCE, onRightClick, touch, useHover } from '@/components/desktop/useHover';
 import { usePlayFrom } from '@/components/desktop/usePlayFrom';
 import { Artwork } from '@/components/ui/Artwork';
 import { usePressScale } from '@/components/ui/PressableScale';
@@ -48,6 +48,7 @@ export function Tile({ id, title, subtitle, image, width, round, onOpen, onMenu,
         accessibilityLabel={onOpen ? title : `Play ${title}`}
         onPress={onOpen ?? (() => void toggle())}
         onLongPress={touch ? onMenu : undefined}
+        {...AT_ONCE}
         onPressIn={press.pressIn}
         onPressOut={press.pressOut}
         style={{ padding: PAD, gap: spacing.xs }}>

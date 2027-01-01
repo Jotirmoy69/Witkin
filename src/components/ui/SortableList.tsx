@@ -22,7 +22,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { rubberband, springs } from '@/design/motion';
+import { EASE_OUT, rubberband, springs } from '@/design/motion';
 import { isDesktop } from '@/desktop/bridge';
 import { useHeldPointer } from '@/hooks/useHeldPointer';
 import { haptics } from '@/lib/haptics';
@@ -42,7 +42,10 @@ const LIFT = 0.035;
 /** Short, as the list takes no new touch until the row is in its place. */
 const LAND = { duration: 260, dampingRatio: 0.9 };
 
-const GLIDE = LinearTransition.springify().dampingRatio(1).duration(300);
+// Springs do not reach the web version, which would slide at one speed instead.
+const GLIDE = isDesktop
+  ? LinearTransition.duration(180).easing(EASE_OUT)
+  : LinearTransition.springify().dampingRatio(1).duration(300);
 
 /** Swallows the click a mouse makes on letting go; React Native's types do not know it. */
 const onClickCapture = (handler: (event: { stopPropagation: () => void; preventDefault: () => void }) => void) =>

@@ -1,5 +1,5 @@
 import { FolderOpen, MoreVertical, Pencil, Play, Trash2 } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type PressableStateCallbackType } from 'react-native';
 
 import { Squircle } from '@/components/ui/Squircle';
 import { Sheet } from '@/components/ui/Sheet';
@@ -61,13 +61,13 @@ function ActionRow({ label, icon, onPress, destructive = false }: { label: strin
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={(state) => ({
+      style={(state: PressableStateCallbackType & { hovered?: boolean }) => ({
         minHeight: 52,
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.sm,
         paddingHorizontal: spacing.lg,
-        backgroundColor: state.pressed ? colors.surfaceDarkElevated : 'transparent',
+        backgroundColor: state.pressed || state.hovered ? colors.surfaceDarkElevated : 'transparent',
         opacity: state.pressed ? 0.82 : 1,
       })}>
       {icon}

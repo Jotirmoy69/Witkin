@@ -33,7 +33,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction }: Sectio
         ) : null}
       </View>
       {actionLabel && onAction ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onAction} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onAction} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
           <Text variant="captionUpper" color="body">
             {actionLabel}
           </Text>

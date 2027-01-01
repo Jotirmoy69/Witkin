@@ -21,6 +21,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { AT_ONCE } from '@/components/desktop/useHover';
 import { squircle } from '@/components/ui/Squircle';
 import { springs, timings } from '@/design/motion';
 
@@ -67,6 +68,7 @@ export function PressableScale({ children, style, scale, dim, onPressIn, onPress
 
   return (
     <AnimatedPressable
+      {...AT_ONCE}
       disabled={disabled}
       onPressIn={(e: GestureResponderEvent) => {
         press.pressIn();

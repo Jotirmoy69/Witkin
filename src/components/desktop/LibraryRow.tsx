@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { EqualizerBars } from '@/components/desktop/EqualizerBars';
-import { useHover } from '@/components/desktop/useHover';
+import { AT_ONCE, useHover } from '@/components/desktop/useHover';
 import { usePlayFrom } from '@/components/desktop/usePlayFrom';
 import { usePressScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
@@ -45,6 +45,7 @@ export function LibraryRow({ id, title, note, art, collapsed, here, pinned, onOp
         accessibilityLabel={title}
         accessibilityState={{ selected: here }}
         onPress={onOpen}
+        {...AT_ONCE}
         onPressIn={press.pressIn}
         onPressOut={press.pressOut}
         style={{ height: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: collapsed ? 4 : spacing.xs }}>
@@ -72,7 +73,7 @@ export function LibraryRow({ id, title, note, art, collapsed, here, pinned, onOp
             accessibilityRole="button"
             accessibilityLabel={`${playing ? 'Pause' : 'Play'} ${title}`}
             onPress={() => void toggle()}
-            style={{ width: 48, height: 48, borderRadius: rounded.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.scrim }}>
+            style={({ pressed }) => ({ width: 48, height: 48, borderRadius: rounded.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.scrim, opacity: pressed ? 0.6 : 1 })}>
             <Icon size={20} color={colors.knobOff} fill={colors.knobOff} />
           </Pressable>
         </Animated.View>

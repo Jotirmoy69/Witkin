@@ -18,7 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { springs, timings } from '@/design/motion';
+import { eased, springs, timings } from '@/design/motion';
 import { colors, rounded, shadows, spacing, themed } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
 import { barIsland, desktopStyle, SHELL } from '@/desktop/shell';
@@ -62,6 +62,10 @@ function tuck() {
     },
   };
 }
+
+/** The same two for the Windows app. */
+const UNFURL = eased((p) => ({ opacity: p, transform: [{ translateY: 8 * (p - 1) }, { scale: 0.9 + 0.1 * p }] })).duration(260);
+const TUCK = eased((p) => ({ opacity: 1 - p, transform: [{ translateY: -6 * p }, { scale: 1 - 0.1 * p }] })).duration(80);
 
 export interface DynamicIslandProps {
   viewKey: string | null;
@@ -134,8 +138,8 @@ export function DynamicIsland({ viewKey, compact = false, host = false, children
             <Animated.View
               key={viewKey}
               onLayout={measure}
-              entering={reduced ? FadeIn.duration(150) : unfurl}
-              exiting={reduced ? FadeOut.duration(100) : tuck}>
+              entering={reduced ? FadeIn.duration(150) : isDesktop ? UNFURL : unfurl}
+              exiting={reduced ? FadeOut.duration(100) : isDesktop ? TUCK : tuck}>
               {children(maxWidth)}
             </Animated.View>
           ) : null}

@@ -7,8 +7,9 @@ import Animated, { FadeOut, withSpring, withTiming } from 'react-native-reanimat
 import { SongHit, WordsHit } from '@/components/desktop/SearchHit';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
-import { springs, timings } from '@/design/motion';
+import { eased, springs, timings } from '@/design/motion';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
+import { isDesktop } from '@/desktop/bridge';
 import type { Song } from '@/types';
 
 export type Hit = { kind: 'words'; words: string; past?: boolean } | { kind: 'song'; song: Song };
@@ -26,6 +27,9 @@ function unroll() {
     },
   };
 }
+
+/** The same for the Windows app. */
+const UNROLL = eased((p) => ({ opacity: p, transform: [{ translateY: 8 * (p - 1) }, { scaleY: 0.96 + 0.04 * p }] })).duration(200);
 
 export interface SearchDropdownProps {
   hits: Hit[];
@@ -55,7 +59,7 @@ export function SearchDropdown({ hits, typed, picked, note, loading, onPick }: S
   return (
     <Animated.View
       accessibilityLabel="Search suggestions"
-      entering={unroll}
+      entering={isDesktop ? UNROLL : unroll}
       exiting={FadeOut.duration(120)}
       style={{ position: 'absolute', top: 48, left: 0, right: 0, borderRadius: rounded.lg, overflow: 'hidden', transformOrigin: 'top', backgroundColor: colors.surfaceCard, ...shadows.float }}>
       <ScrollView

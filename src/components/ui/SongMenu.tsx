@@ -18,7 +18,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, type PressableStateCallbackType } from 'react-native';
 
 import { SleepTimerPanel, sleepTimerAvailable, useSleepLabel } from '@/components/player/SleepTimer';
 import { Squircle } from '@/components/ui/Squircle';
@@ -225,13 +225,13 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
                 accessibilityRole="button"
                 accessibilityLabel={r.label}
                 onPress={r.onPress}
-                style={({ pressed }) => ({
+                style={({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: spacing.sm,
                   paddingVertical: spacing.sm,
                   paddingHorizontal: spacing.lg,
-                  backgroundColor: pressed ? colors.surfaceDarkElevated : 'transparent',
+                  backgroundColor: pressed || hovered ? colors.surfaceDarkElevated : 'transparent',
                 })}
               >
                 {r.icon}
