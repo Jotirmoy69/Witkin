@@ -4,11 +4,11 @@
  * A picture of the old theme covers the app while the screens redraw underneath it, then a
  * picture of the new theme grows over that as a circle. The redraw is the slow part, so it
  * happens out of sight with a spinner in an island, and the circle only moves transforms,
- * on the UI thread.
+ * on the UI thread. The Windows app has its own, in the `.web` file.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
@@ -38,6 +38,9 @@ export function switchTheme(x: number, y: number) {
   if (reveal) reveal(x, y);
   else useStudioStore.getState().toggleDarkMode();
 }
+
+/** Only the Windows app has a frame to colour. */
+export function paintFrame() {}
 
 const nextPaint = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 60))));
 
@@ -74,8 +77,8 @@ export function ThemeReveal({ children }: { children: ReactNode }) {
 
     reveal = async (x, y) => {
       if (busy.current) return;
-      // The browser cannot take the picture, and reduced motion asks for none of this.
-      if (still || Platform.OS === 'web') return flip();
+      // Reduced motion asks for none of this.
+      if (still) return flip();
       busy.current = true;
       let flipped = false;
       try {

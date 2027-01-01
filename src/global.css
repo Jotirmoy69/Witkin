@@ -60,3 +60,10 @@
     background: rgba(0, 0, 0, 0.24);
   }
 }
+
+/* A theme change opens as a circle, without the browser's own cross-fade; see ThemeReveal.web.tsx. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

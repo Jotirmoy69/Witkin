@@ -13,9 +13,10 @@ import { PlayerBar } from '@/components/desktop/PlayerBar';
 import { ResizeHandle } from '@/components/desktop/ResizeHandle';
 import { TopBar } from '@/components/desktop/TopBar';
 import { useShortcuts } from '@/components/desktop/useShortcuts';
+import { paintFrame } from '@/components/layout/ThemeReveal';
 import { rubberband, springs } from '@/design/motion';
 import { colors, shadows } from '@/design/tokens';
-import { desktop, isDesktop } from '@/desktop/bridge';
+import { isDesktop } from '@/desktop/bridge';
 import { clamp, libraryWidth, panelFloats, panelRoom, SHELL } from '@/desktop/shell';
 import { usePlayerStore } from '@/store/playerStore';
 import { useShellStore } from '@/store/shellStore';
@@ -64,7 +65,7 @@ export function DesktopChrome() {
   }, [folded, library, panel, panelSize]);
 
   // Mounted again when the theme changes, so this runs once for each.
-  useEffect(() => desktop?.frame(colors.frame, colors.ink), []);
+  useEffect(paintFrame, []);
 
   const left = useAnimatedStyle(() => ({ width: libraryWidth.get() }));
   const right = useAnimatedStyle(() => ({ transform: [{ translateX: panelSize + SHELL.gap - panelRoom.get() }] }));
