@@ -14,6 +14,8 @@ export const SHELL = {
   /** Dragged narrower than `snap`, the library folds down to its covers. */
   library: { min: 240, max: 420, snap: 170, start: 288 },
   panel: { min: 280, max: 420, start: 320 },
+  /** The least the page keeps between the two; wider panels fold the library. */
+  page: 400,
   /** Below this window width an open side panel folds the library. */
   tight: 1120,
   /** Below this, as on a tablet held upright, the library stays folded and the panel lies over the page. */

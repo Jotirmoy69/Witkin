@@ -11,7 +11,7 @@ import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 
-const REPEAT_LABEL = { off: 'Repeat all', all: 'Repeat this song', one: 'Turn repeat off' } as const;
+const REPEAT_LABEL = { off: 'Repeat this song', one: 'Repeat all', all: 'Turn repeat off' } as const;
 
 export function Transport() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);

@@ -2,7 +2,7 @@
 
 import { router, usePathname, type Href } from 'expo-router';
 import { ChevronLeft, ChevronRight, House, Users } from 'lucide-react-native';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
@@ -39,6 +39,9 @@ export function TopBar() {
   const canGoForward = useSyncExternalStore(onPageChange, () => pages?.canGoForward ?? false);
   const home = pathname === '/';
 
+  // The buttons on the right, which grow while signed out.
+  const [buttons, setButtons] = useState(0);
+
   // Centred, until the island is there: then it glides aside.
   const { width } = useWindowDimensions();
   const size = Math.min(width * 0.4, SEARCH_WIDTH);
@@ -46,8 +49,10 @@ export function TopBar() {
     const edge = width / 2 - barIsland.half.get() - spacing.sm;
     const room = Math.min(size, edge - LEFT_ROOM);
     const aside = barIsland.shown.get();
-    const wide = size + (room - size) * aside;
-    const end = (width + size) / 2 + (edge - (width + size) / 2) * aside;
+    const rest = Math.min((width + size) / 2, width - buttons - spacing.sm);
+    const full = Math.min(size, rest - LEFT_ROOM);
+    const wide = full + (room - full) * aside;
+    const end = rest + (edge - rest) * aside;
     return { width: wide, left: end - wide };
   });
 
@@ -81,7 +86,7 @@ export function TopBar() {
       </Animated.View>
 
       {/* No wider than its buttons: it inherits the bar's dragging, and reaching over the search box would take its clicks. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View onLayout={(e) => setButtons(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginRight: SHELL.windowButtons }, HELD]}>
           <AccountButton />
           <BarButton label="Jam: listen together" tip="below" onPress={() => router.navigate('/jam' as Href)}>

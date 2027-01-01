@@ -17,6 +17,7 @@ import { paintFrame } from '@/components/layout/ThemeReveal';
 import { rubberband, springs } from '@/design/motion';
 import { colors, shadows } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
+import { setFullScreen } from '@/desktop/fullScreen';
 import { clamp, libraryWidth, panelFloats, panelRoom, SHELL } from '@/desktop/shell';
 import { usePlayerStore } from '@/store/playerStore';
 import { useShellStore } from '@/store/shellStore';
@@ -37,13 +38,22 @@ export function DesktopChrome() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const narrow = windowWidth < SHELL.narrow;
-  const folded = narrow || collapsed || (panel !== null && windowWidth < SHELL.tight);
+  /** No room for more than its covers, whatever was chosen. */
+  const room = windowWidth - (panel ? panelSize : 0) - SHELL.gap * 4 - SHELL.page;
+  const forced = narrow || (panel !== null && (windowWidth < SHELL.tight || library > room));
+  const folded = forced || collapsed;
 
   // Over the page, the panel would hide the one just opened.
   useLayoutEffect(() => {
     panelFloats.set(narrow);
     if (narrow) useShellStore.setState({ panel: null });
   }, [narrow, pathname]);
+
+  // A page opened from the full-size lyrics or the player would be behind them.
+  useEffect(() => {
+    setFullScreen(false);
+    useShellStore.setState({ bigLyrics: false });
+  }, [pathname]);
 
   // The tab on show, kept while the panel slides away.
   const [tab, setTab] = useState(panel);
@@ -77,7 +87,7 @@ export function DesktopChrome() {
   };
   const dropLibrary = () => {
     if (useShellStore.getState().collapsed) return;
-    const width = clamp(libraryWidth.get(), SHELL.library.min, SHELL.library.max);
+    const width = clamp(libraryWidth.get(), SHELL.library.min, Math.max(SHELL.library.min, Math.min(SHELL.library.max, room)));
     libraryWidth.set(withSpring(width, springs.sheet));
     useShellStore.setState({ library: width });
   };
@@ -95,9 +105,9 @@ export function DesktopChrome() {
     <>
       <Animated.View style={[box, { left: SHELL.gap }, left]}>
         <View style={card}>
-          <LibraryPanel collapsed={folded} fixed={narrow} />
+          <LibraryPanel collapsed={folded} fixed={forced} />
         </View>
-        {isDesktop ? <ResizeHandle label="Resize the library" side="right" start={() => libraryWidth.get()} onDrag={dragLibrary} onEnd={dropLibrary} /> : null}
+        {isDesktop && !forced ? <ResizeHandle label="Resize the library" side="right" start={() => libraryWidth.get()} onDrag={dragLibrary} onEnd={dropLibrary} /> : null}
       </Animated.View>
       {tab ? (
         <Animated.View style={[box, { right: SHELL.gap, width: panelSize }, narrow && { borderRadius: SHELL.radius, ...shadows.float }, right]}>
