@@ -32,7 +32,7 @@ export interface ArtworkProps {
   radius?: number;
   /** Surface the disk sits on. 'dark' = dark vinyl (default); 'light' = cream vinyl. */
   tone?: ArtworkTone;
-  /** Android: exact continuous corners below the size that gets them anyway. Too much work for lists. */
+  /** Android: exact continuous corners, whatever the size. Large covers get them unless this is false, as in lists. */
   exact?: boolean;
 }
 
@@ -97,7 +97,7 @@ interface CoverProps {
 function Cover({ uri, size, radius, placeholder, exact, onError }: CoverProps) {
   const android = Platform.OS === 'android';
   const circle = radius >= size / 2;
-  if (android && !circle && radius > 0 && (exact || size >= LARGE_COVER)) {
+  if (android && !circle && radius > 0 && (exact ?? size >= LARGE_COVER)) {
     return <LargeCover uri={uri} size={size} radius={radius} placeholder={placeholder} onError={onError} />;
   }
   return (

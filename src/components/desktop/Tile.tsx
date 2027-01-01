@@ -52,7 +52,7 @@ export function Tile({ id, title, subtitle, image, width, round, onOpen, onMenu,
         onPressOut={press.pressOut}
         style={{ padding: PAD, gap: spacing.xs }}>
         <Animated.View style={lift}>
-          <Artwork uri={image} size={size} radius={round ? size / 2 : rounded.sm + 2} />
+          <Artwork exact={false} uri={image} size={size} radius={round ? size / 2 : rounded.sm + 2} />
         </Animated.View>
         <View style={{ gap: 2 }}>
           <Text variant="titleSm" numberOfLines={1} style={{ textAlign: round ? 'center' : 'left' }}>
