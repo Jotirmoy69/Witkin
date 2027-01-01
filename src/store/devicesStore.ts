@@ -16,6 +16,7 @@ import { onLibrarySaved, syncLibrary, useAccountStore } from '@/store/accountSto
 import { useJamStore } from '@/store/jamStore';
 import { useOutputStore, type Device } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
+import { appSettled } from '@/store/settled';
 import { toast } from '@/store/toastStore';
 
 /** Changes come in bursts, such as a volume drag; one message covers them. */
@@ -26,6 +27,8 @@ const TICK_MS = 500;
 const GONE_MS = 12_000;
 const RETRY_MS = 60_000;
 const MOVE_MS = 8000;
+/** What the other devices are told about as it changes; the position goes along now and then. */
+const TOLD = ['queue', 'autoplayQueue', 'queuedIds', 'currentIndex', 'isPlaying', 'pendingPlay', 'isBuffering', 'shuffle', 'repeat', 'volume', 'seekToken'] as const;
 
 interface DevicesState {
   /** This device, for as long as the app is installed. */
@@ -125,7 +128,7 @@ async function connect() {
   };
   const presence = { name: deviceName, kind: deviceKind };
   let jamming = inJam();
-  const beat = setInterval(() => !inJam() && own.beat(), BEAT_MS);
+  const beat = setInterval(() => !inJam() && useDevicesStore.getState().others.length && own.beat(), BEAT_MS);
   // Between messages the followed song moves on by itself.
   const tick = setInterval(() => {
     const { isPlaying, position, duration, setPosition } = usePlayerStore.getState();
@@ -138,7 +141,10 @@ async function connect() {
       clearInterval(beat);
       clearInterval(tick);
     },
-    usePlayerStore.subscribe(changed),
+    usePlayerStore.subscribe((s, p) => {
+      // Looking asks the native player, which waits for the screen, so not for every tick of the clock.
+      if (TOLD.some((field) => s[field] !== p[field])) changed();
+    }),
     useOutputStore.subscribe(changed),
     // A jam has its own idea of who plays what.
     useJamStore.subscribe(() => {
@@ -195,7 +201,11 @@ export function startDevices() {
       email = s.email;
       void (email ? connect() : disconnect());
     });
-    if (email) void connect();
+    const opened = email;
+    if (!opened) return;
+    void appSettled().then(() => {
+      if (email === opened && !channel) void connect();
+    });
   };
   const ready = [useDevicesStore, useAccountStore, usePlayerStore].map(
     (store) =>

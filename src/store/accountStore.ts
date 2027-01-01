@@ -10,11 +10,10 @@
  *  · otherwise: the cloud's copy is taken
  */
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { mergeLibraries, toCloud, type CloudLibrary } from '@/lib/cloudLibrary';
 import { isDesktop } from '@/desktop/bridge';
@@ -24,6 +23,8 @@ import { accountsAvailable, supabase } from '@/lib/supabase';
 import { startStateSync, syncState } from '@/store/cloudStateStore';
 import { DOWNLOADED_PLAYLIST_ID, MAX_PLAYLISTS, MAX_SONGS, useLibraryStore } from '@/store/libraryStore';
 import { useLikesStore } from '@/store/likesStore';
+import { savedJson } from '@/store/savedJson';
+import { appSettled } from '@/store/settled';
 import { toast } from '@/store/toastStore';
 
 interface AccountState {
@@ -52,10 +53,26 @@ const phoneLibrary = (): CloudLibrary => ({
   likedArtists: useLikesStore.getState().artists,
 });
 
-const fingerprint = () => JSON.stringify(toCloud(phoneLibrary()));
+/** A playlist or list is replaced when it changes, so the text of one that has not is used again. */
+const texts = new WeakMap<object, string>();
+function textOf(part: object, library: Partial<CloudLibrary>): string {
+  let text = texts.get(part);
+  if (text === undefined) {
+    text = JSON.stringify(toCloud({ playlists: [], likedSongs: [], likedArtists: [], ...library }));
+    texts.set(part, text);
+  }
+  return text;
+}
+
+const fingerprint = ({ playlists, likedSongs, likedArtists } = phoneLibrary()) =>
+  [
+    ...playlists.filter((p) => p.id !== DOWNLOADED_PLAYLIST_ID).map((p) => textOf(p, { playlists: [p] })),
+    textOf(likedSongs, { likedSongs }),
+    textOf(likedArtists, { likedArtists }),
+  ].join('\n');
 
 /** The library as last looked at, to tell real changes from downloads and the like. */
-let seen = '';
+let seen = phoneLibrary();
 let applying = false;
 const listeners = new Set<() => void>();
 
@@ -91,7 +108,7 @@ function applyToPhone(library: CloudLibrary) {
   }));
   useLibraryStore.setState({ playlists: [...downloaded, ...playlists] });
   useLikesStore.setState({ songs: library.likedSongs, artists: library.likedArtists });
-  seen = fingerprint();
+  seen = phoneLibrary();
   applying = false;
 }
 
@@ -148,7 +165,8 @@ export const useAccountStore = create<AccountState>()(
     }),
     {
       name: 'witkin-account',
-      storage: createJSONStorage(() => AsyncStorage),
+      // Every sync fills in the same account again.
+      storage: savedJson(),
       partialize: (state) => ({ email: state.email, name: state.name, photo: state.photo, owner: state.owner, dirty: state.dirty, base: state.base, version: state.version, skipped: state.skipped }),
     },
   ),
@@ -265,14 +283,14 @@ export async function startLibrarySync(): Promise<void> {
   prepareGoogle();
   // Syncing before the saved library is read would overwrite the cloud with an empty one.
   await Promise.all([hydrated(useLibraryStore), hydrated(useLikesStore), hydrated(useAccountStore)]);
-  seen = fingerprint();
+  seen = phoneLibrary();
 
   let timer: ReturnType<typeof setTimeout> | null = null;
   const changed = () => {
     if (applying) return;
-    const next = fingerprint();
-    if (next === seen) return;
-    seen = next;
+    const before = seen;
+    seen = phoneLibrary();
+    if (fingerprint(seen) === fingerprint(before)) return;
     useAccountStore.setState({ dirty: true });
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void syncLibrary(), 3000);
@@ -284,6 +302,8 @@ export async function startLibrarySync(): Promise<void> {
   });
   // A window can stay open for days, with nothing to say the phone has changed something.
   if (isDesktop) setInterval(() => void syncLibrary(), 60_000);
+  // Nobody waits for these, and both go through everything that is saved.
+  await appSettled();
   void syncLibrary();
   void startStateSync();
 }

@@ -17,6 +17,7 @@ import { useEffect } from 'react';
 import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
+import { appSettled } from '@/store/settled';
 
 /** Refill when fewer than this many tracks remain to play (req 2: "less than 3"). */
 const MIN_REMAINING = 3;
@@ -34,7 +35,16 @@ export function useAutoplay(): void {
     // Remaining = upcoming userQueue tracks + everything in the autoplay reserve.
     const remaining = queueLength - 1 - currentIndex + autoplayQueueLength;
     if (remaining >= MIN_REMAINING) return;
-    const seed = usePlayerStore.getState().currentSong();
-    if (seed) ensureAutoplay(seed);
+    let current = true;
+    const refill = () => {
+      const seed = usePlayerStore.getState().currentSong();
+      if (current && seed) ensureAutoplay(seed);
+    };
+    // The queue left from last time can wait; one started now cannot.
+    if (usePlayerStore.getState().queueEpoch > 0) refill();
+    else void appSettled().then(refill);
+    return () => {
+      current = false;
+    };
   }, [currentIndex, queueLength, autoplayQueueLength, elsewhere, ensureAutoplay]);
 }

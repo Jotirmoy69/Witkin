@@ -22,14 +22,23 @@ export function downloadedSongs(): Song[] {
   return portable(useLibraryStore.getState().playlists.find((p) => p.id === DOWNLOADED_PLAYLIST_ID)?.songs);
 }
 
+/** Parts as last made. Long ones are copied only when what they are made from has been replaced. */
+const made = new Map<Part, { from: unknown[]; value: object }>();
+function keep<T extends object>(part: Part, from: unknown[], make: () => T): T {
+  const last = made.get(part);
+  if (last && from.every((value, i) => Object.is(value, last.from[i]))) return last.value as T;
+  const value = make();
+  made.set(part, { from, value });
+  return value;
+}
+
 /** `pending` are songs downloaded before a reinstall and not fetched again yet. */
 export function snapshot(pending: Song[]): Parts {
   const player = usePlayerStore.getState();
   const stats = useListeningStore.getState();
   const studio = useStudioStore.getState();
   const equalizer = useEqualizerStore.getState();
-  const downloaded = downloadedSongs();
-  const have = new Set(downloaded.map((song) => song.id));
+  const files = useLibraryStore.getState().playlists.find((p) => p.id === DOWNLOADED_PLAYLIST_ID)?.songs;
 
   return {
     playing: {
@@ -42,25 +51,33 @@ export function snapshot(pending: Song[]): Parts {
       volume: player.volume,
       playbackRate: player.playbackRate,
     },
-    queue: {
-      queue: portable(player.queue),
-      autoplayQueue: portable(player.autoplayQueue),
-      queuedIds: player.queuedIds,
-      savedQueue: portable(player.savedQueue),
-      savedIndex: player.savedIndex,
-      savedPosition: player.savedPosition,
-    },
-    history: { recentlyPlayed: portable(player.recentlyPlayed) },
-    stats: {
+    queue: keep(
+      'queue',
+      [player.queue, player.autoplayQueue, player.queuedIds, player.savedQueue, player.savedIndex, player.savedPosition],
+      () => ({
+        queue: portable(player.queue),
+        autoplayQueue: portable(player.autoplayQueue),
+        queuedIds: player.queuedIds,
+        savedQueue: portable(player.savedQueue),
+        savedIndex: player.savedIndex,
+        savedPosition: player.savedPosition,
+      }),
+    ),
+    history: keep('history', [player.recentlyPlayed], () => ({ recentlyPlayed: portable(player.recentlyPlayed) })),
+    stats: keep('stats', [stats.totalSeconds, stats.days, stats.songs, stats.artists, stats.since], () => ({
       totalSeconds: stats.totalSeconds,
       days: stats.days,
       songs: stats.songs,
       artists: stats.artists,
       since: stats.since,
-    },
+    })),
     settings: { settings: studio.settings, profile: studio.profile },
     equalizer: { enabled: equalizer.enabled, preset: equalizer.preset, custom: equalizer.custom },
-    downloads: { songs: [...downloaded, ...pending.filter((song) => !have.has(song.id))] },
+    downloads: keep('downloads', [files, pending], () => {
+      const downloaded = portable(files);
+      const have = new Set(downloaded.map((song) => song.id));
+      return { songs: [...downloaded, ...pending.filter((song) => !have.has(song.id))] };
+    }),
   };
 }
 

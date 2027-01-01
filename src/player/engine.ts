@@ -12,12 +12,15 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { resolvePlayableUri } from '@/lib/audioCache';
 import { playsElsewhere, useOutputStore } from '@/store/outputStore';
 import { planUpcoming, usePlayerStore } from '@/store/playerStore';
+import { appSettled } from '@/store/settled';
 import { startSleepTimer } from '@/store/sleepStore';
 import { toast } from '@/store/toastStore';
 import type { Song } from '@/types';
 
 /** How many songs to have ready behind the current one. */
 const AHEAD = 2;
+/** While paused, only one in this many looks at the position is taken. */
+const PAUSED_TICKS = 4;
 
 type State = ReturnType<typeof usePlayerStore.getState>;
 
@@ -40,6 +43,15 @@ let plannedFrom: unknown[] = [];
 let filling: Promise<void> | null = null;
 let fillAgain = false;
 let failures = 0;
+/** The first screen is done, or a song was asked for before that. */
+let awake = false;
+/** Something has been played since the app was opened. */
+let wanted = false;
+let ticks = 0;
+/** Where the player was when last asked. Asking waits for the screen's thread, so it is shared. */
+let progress: { at: number; position: number; duration: number } | null = null;
+
+export const lastProgress = () => progress;
 
 const toItem = (song: Song, url: string): MediaItem => ({
   mediaId: song.id,
@@ -111,6 +123,11 @@ export function startPlayerEngine() {
       usePlayerStore.subscribe(sync);
       useOutputStore.subscribe(sync);
       sync();
+      // The last song is made ready for Play, which can mean fetching it.
+      void appSettled().then(() => {
+        awake = true;
+        sync();
+      });
       setInterval(pollProgress, 500);
     }, 300);
   };
@@ -143,6 +160,9 @@ function rest() {
 function sync() {
   if (playsElsewhere()) return rest();
   const state = store();
+  wanted ||= wantsPlay(state);
+  awake ||= wanted;
+  if (!awake) return;
   const key = keyOf(state);
   if (key !== loadedKey) {
     loadedKey = key;
@@ -151,6 +171,8 @@ function sync() {
   }
   if (!loadedId) return;
   apply(state);
+  // Nothing is fetched ahead of a song nobody has started.
+  if (!wanted) return;
 
   const inputs = [loadedKey, state.queue, state.autoplayQueue, state.shuffle, state.repeat, state.queuedIds];
   if (inputs.some((value, i) => value !== plannedFrom[i])) {
@@ -316,7 +338,10 @@ function replaceUpcoming(id: string, items: MediaItem[], planIds: string[]) {
 function pollProgress() {
   if (!loadedId) return;
   const state = store();
+  // Paused, it only moves when the notification's bar is dragged.
+  if (!playing && !state.pendingPlay && ++ticks % PAUSED_TICKS) return;
   const { position, duration } = TrackPlayer.getProgress();
+  progress = { at: Date.now(), position, duration };
   if (Math.abs(position - state.position) >= 0.25) state.setPosition(position);
   if (duration > 0 && duration !== state.duration) state.setDuration(duration);
   if (state.pendingPlay && TrackPlayer.isPlaying()) onPlayingChanged();

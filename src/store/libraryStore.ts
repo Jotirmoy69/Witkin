@@ -2,10 +2,10 @@
  * libraryStore - user-created playlists plus the protected downloaded playlist.
  */
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
+import { savedJson } from '@/store/savedJson';
 import { toast } from '@/store/toastStore';
 import type { MissingSong, Playlist, Song } from '@/types';
 
@@ -232,7 +232,8 @@ export const useLibraryStore = create<LibraryState>()(
     }),
     {
       name: 'witkin-library',
-      storage: createJSONStorage(() => AsyncStorage),
+      // At once: the account remembers what it last sent, and the two must match.
+      storage: savedJson(),
       partialize: (state) => ({ playlists: state.playlists }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<LibraryState> | undefined;

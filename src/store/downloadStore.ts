@@ -1,10 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import { loadLyrics } from '@/hooks/useLyrics';
 import { useLibraryStore } from '@/store/libraryStore';
+import { savedJson } from '@/store/savedJson';
 import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
 import { cacheAudio, streamUrl } from '@/lib/audioCache';
@@ -205,6 +206,8 @@ export const useDownloadStore = create<DownloadState>()(
       },
 
       shareDownloads: async (songs) => {
+        // Only Android has such a folder.
+        if (Platform.OS !== 'android') return;
         for (const song of songs) {
           const record = get().records[song.id];
           if (!record || record.inPhoneLibrary) continue;
@@ -240,7 +243,8 @@ export const useDownloadStore = create<DownloadState>()(
     },
     {
       name: 'witkin-downloads',
-      storage: createJSONStorage(() => AsyncStorage),
+      // The progress of a download is not saved.
+      storage: savedJson(500),
       partialize: (state) => ({ records: state.records }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<DownloadState> | undefined;

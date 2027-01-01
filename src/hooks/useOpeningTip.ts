@@ -5,8 +5,8 @@ import { useEffect } from 'react';
 import { isDesktop } from '@/desktop/bridge';
 import { useTipStore } from '@/store/tipStore';
 
-/** Once the first page has settled. */
-const TELL_AFTER_MS = 2500;
+/** Once the first page has settled, and what waits for that has had its turn. */
+const TELL_AFTER_MS = 6500;
 /** Shorter in the desktop app, where it lies over the search box. */
 const HIDE_AFTER_MS = isDesktop ? 8000 : 12_000;
 

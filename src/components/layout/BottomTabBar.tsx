@@ -71,19 +71,29 @@ function TabCircle({ active }: { active: boolean }) {
   );
 }
 
+/** On its own, and chosen as text, so a second passing redraws these words and not the bar. */
+function Timer() {
+  const time = usePlayerStore((s) => {
+    const song = s.currentSong();
+    if (!song) return '00:00 - 00:00';
+    return `${formatDuration(s.position)} - ${formatDuration(s.duration > 0 ? s.duration : (song.durationSeconds ?? 0))}`;
+  });
+  return (
+    <Text
+      variant="bodySm"
+      color="onDark"
+      numberOfLines={1}
+      ellipsizeMode="tail"
+      style={{ fontVariant: ['tabular-nums'], textAlign: 'center', flexShrink: 1 }}>
+      {time}
+    </Text>
+  );
+}
+
 export function BottomTabBar() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const active = activeHref(pathname);
-
-  const song = usePlayerStore((s) => s.currentSong());
-  const position = usePlayerStore((s) => s.position);
-  const duration = usePlayerStore((s) => s.duration);
-  const fallbackDuration = song?.durationSeconds ?? 0;
-
-  const timer = song
-    ? `${formatDuration(position)} - ${formatDuration(duration > 0 ? duration : fallbackDuration)}`
-    : '00:00 - 00:00';
 
   const renderTab = (item: Side) => {
     const isActive = active === item.href;
@@ -135,14 +145,7 @@ export function BottomTabBar() {
 
       {/* Centre — now-playing timer */}
       <View style={{ flex: 1.35, alignItems: 'center', justifyContent: 'center', minWidth: 0 }}>
-        <Text
-          variant="bodySm"
-          color="onDark"
-          numberOfLines={1}
-          ellipsizeMode="tail"
-          style={{ fontVariant: ['tabular-nums'], textAlign: 'center', flexShrink: 1 }}>
-          {timer}
-        </Text>
+        <Timer />
       </View>
 
       {RIGHT.map(renderTab)}

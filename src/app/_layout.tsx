@@ -117,13 +117,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready) {
       void SplashScreen.hideAsync();
+      void startLibrarySync();
+      startDevices();
     }
   }, [ready]);
-
-  useEffect(() => {
-    void startLibrarySync();
-    startDevices();
-  }, []);
 
   if (!ready) {
     return null;

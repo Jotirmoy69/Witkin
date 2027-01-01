@@ -11,10 +11,10 @@
  * player ref.
  */
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
+import { savedJson } from '@/store/savedJson';
 import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
 import type { RepeatMode, Song } from '@/types';
@@ -591,7 +591,8 @@ export const usePlayerStore = create<PlayerState>()(
     }),
     {
       name: 'witkin-player',
-      storage: createJSONStorage(() => AsyncStorage),
+      // The position ticks all the time and is not saved; a tap on a song should not wait for a long queue to be written.
+      storage: savedJson(1000),
       partialize: (state) => ({
         queue: state.queue,
         autoplayQueue: state.autoplayQueue,

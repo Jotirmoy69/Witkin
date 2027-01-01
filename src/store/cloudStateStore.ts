@@ -20,6 +20,8 @@ import { useEqualizerStore } from '@/store/equalizerStore';
 import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
 import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
+import { writeAll } from '@/store/savedJson';
+import { breathe } from '@/store/settled';
 import { useStudioStore } from '@/store/studioStore';
 import type { Song } from '@/types';
 
@@ -69,18 +71,35 @@ export const useCloudStateStore = create<CloudState>()(
   ),
 );
 
+/** Characters to go through before something else gets a turn. */
+const SLICE = 20_000;
+/** `snapshot` gives the same object again for a part that has not changed. */
+const printed = new WeakMap<object, string>();
+
 /** Length and FNV-1a: enough to tell whether a part has changed. */
-function print(value: unknown): string {
+async function print(value: object): Promise<string> {
+  const known = printed.get(value);
+  if (known) return known;
   const text = JSON.stringify(value);
   let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return `${text.length}:${hash >>> 0}`;
+  for (let i = 0; i < text.length; i++) {
+    // A long library takes a phone a good part of a second.
+    if (i % SLICE === SLICE - 1) await breathe();
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  }
+  const result = `${text.length}:${hash >>> 0}`;
+  printed.set(value, result);
+  return result;
 }
 
-const prints = (parts: Parts, keys: string[]) =>
-  Object.fromEntries(keys.map((key) => [key, print(parts[key as Part])]));
+async function prints(parts: Parts, keys: string[]): Promise<Partial<Record<Part, string>>> {
+  const result: Partial<Record<Part, string>> = {};
+  for (const key of keys as Part[]) if (parts[key]) result[key] = await print(parts[key]);
+  return result;
+}
 
-async function run(): Promise<boolean> {
+/** `soon` is for a change just made: the listening time, which is long and always changing, waits its turn. */
+async function run(soon: boolean): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return false;
@@ -101,33 +120,37 @@ async function run(): Promise<boolean> {
       }
     }
     applyParts(parts);
+    // Before this phone counts as in step: what it has is sent from then on.
+    writeAll();
     const songs: Song[] = parts.downloads?.songs ?? [];
     const { records } = useDownloadStore.getState();
     const missing = songs.filter((song) => !records[song.id]);
     useCloudStateStore.setState({ downloads: missing, ask: missing.length > 0 });
-    useCloudStateStore.setState({ user: user.id, sent: prints(snapshot(missing), Object.keys(parts)) });
+    const sent = await prints(snapshot(missing), Object.keys(parts));
+    useCloudStateStore.setState({ user: user.id, sent });
   }
 
   const { sent, downloads } = useCloudStateStore.getState();
   const parts = snapshot(downloads);
-  const now = prints(parts, Object.keys(parts));
-  const changed = (Object.keys(parts) as Part[]).filter((key) => !PHONE_ONLY.includes(key) && now[key] !== sent[key]);
+  const keys = (Object.keys(parts) as Part[]).filter((key) => !PHONE_ONLY.includes(key) && !(soon && key === 'stats'));
+  const now = await prints(parts, keys);
+  const changed = keys.filter((key) => now[key] !== sent[key]);
   if (!changed.length) return true;
 
   const { error } = await supabase
     .from('user_state')
     .upsert(changed.map((key) => ({ user_id: user.id, key, value: parts[key] })));
   if (error) throw error;
-  useCloudStateStore.setState((s) => ({ sent: { ...s.sent, ...prints(parts, changed) } }));
+  useCloudStateStore.setState((s) => ({ sent: { ...s.sent, ...Object.fromEntries(changed.map((key) => [key, now[key]])) } }));
   return true;
 }
 
 let queue: Promise<boolean> = Promise.resolve(true);
 
 /** One at a time. False when it could not be saved. */
-export function syncState(): Promise<boolean> {
+export function syncState(soon = false): Promise<boolean> {
   queue = queue.then(() =>
-    run().catch((error) => {
+    run(soon).catch((error) => {
       console.warn('State sync failed', error);
       return false;
     }),
@@ -155,7 +178,7 @@ export async function startStateSync(): Promise<void> {
   onPartsChanged(() => {
     timer ??= setTimeout(() => {
       timer = null;
-      void syncState();
+      void syncState(true);
     }, SOON_MS);
   });
   setInterval(() => void syncState(), EVERY_MS);

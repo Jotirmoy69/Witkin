@@ -16,7 +16,8 @@ export function BusyWatch() {
   const isHost = useJamStore((s) => s.isHost);
   const alone = useJamStore((s) => s.members.length <= 1);
   const song = usePlayerStore((s) => s.currentSong() !== null);
-  const loading = usePlayerStore((s) => s.pendingPlay || s.isBuffering);
+  // Getting the last song ready on opening is nothing anyone waits for.
+  const loading = usePlayerStore((s) => s.pendingPlay || (s.isPlaying && s.isBuffering));
   const signing = useAccountStore((s) => s.busy);
   const signedIn = useAccountStore((s) => s.email !== null);
 

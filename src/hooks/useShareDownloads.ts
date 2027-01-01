@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import { useDownloadStore } from '@/store/downloadStore';
 import { useLibraryStore } from '@/store/libraryStore';
+import { appSettled } from '@/store/settled';
 
 type Persisted = { persist: { hasHydrated: () => boolean; onFinishHydration: (done: () => void) => () => void } };
 
@@ -16,7 +17,7 @@ const hydrated = (store: Persisted) =>
 
 export function useShareDownloads() {
   useEffect(() => {
-    void Promise.all([hydrated(useDownloadStore), hydrated(useLibraryStore)]).then(() => {
+    void Promise.all([appSettled(), hydrated(useDownloadStore), hydrated(useLibraryStore)]).then(() => {
       const songs = useLibraryStore.getState().playlists.flatMap((playlist) => playlist.songs);
       return useDownloadStore.getState().shareDownloads(songs);
     });

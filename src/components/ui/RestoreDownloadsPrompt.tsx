@@ -9,8 +9,10 @@ import { spacing } from '@/design/tokens';
 import { useCloudStateStore } from '@/store/cloudStateStore';
 
 export function RestoreDownloadsPrompt() {
-  const { ask, downloads, downloadAgain, notNow } = useCloudStateStore();
-  const count = downloads.length;
+  const ask = useCloudStateStore((s) => s.ask);
+  const count = useCloudStateStore((s) => s.downloads.length);
+  const downloadAgain = useCloudStateStore((s) => s.downloadAgain);
+  const notNow = useCloudStateStore((s) => s.notNow);
 
   return (
     <Dialog visible={ask && count > 0} onClose={notNow} title="Download your songs again?">
