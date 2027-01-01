@@ -13,6 +13,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
@@ -24,9 +25,12 @@ export interface DialogProps {
   onClose: () => void;
   title?: string;
   children: React.ReactNode;
+  /** Sits near the top, so the keyboard never covers its buttons. */
+  hasInput?: boolean;
 }
 
-export function Dialog({ visible, onClose, title, children }: DialogProps) {
+export function Dialog({ visible, onClose, title, children, hasInput }: DialogProps) {
+  const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
@@ -73,7 +77,14 @@ export function Dialog({ visible, onClose, title, children }: DialogProps) {
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: hasInput ? 'flex-start' : 'center',
+          padding: spacing.lg,
+          ...(hasInput ? { paddingTop: insets.top + spacing.base } : null),
+        }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrimStyle]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>

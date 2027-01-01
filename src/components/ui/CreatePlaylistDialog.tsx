@@ -28,7 +28,7 @@ export function CreatePlaylistDialog({ visible, onClose }: CreatePlaylistDialogP
   };
 
   return (
-    <Dialog visible={visible} onClose={onClose} title="New playlist">
+    <Dialog hasInput visible={visible} onClose={onClose} title="New playlist">
       <SquircleInput
         value={name}
         onChangeText={setName}

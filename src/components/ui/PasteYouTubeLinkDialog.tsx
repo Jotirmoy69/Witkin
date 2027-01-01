@@ -54,7 +54,7 @@ export function PasteYouTubeLinkDialog({ visible, onClose }: PasteYouTubeLinkDia
   };
 
   return (
-    <Dialog visible={visible} onClose={close} title="Play from YouTube">
+    <Dialog hasInput visible={visible} onClose={close} title="Play from YouTube">
       <Text variant="bodySm" color="body">
         Paste a YouTube link and it plays as audio.
       </Text>

@@ -23,7 +23,7 @@ export function EditPlaylistDialog({ visible, initialName, onClose, onSave }: Ed
   };
 
   return (
-    <Dialog visible={visible} onClose={onClose} title="Rename playlist">
+    <Dialog hasInput visible={visible} onClose={onClose} title="Rename playlist">
       <SquircleInput
         value={name}
         onChangeText={setName}
