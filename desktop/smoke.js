@@ -29,7 +29,14 @@ async function open() {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setPosition(-4000, 0));
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.getByText('Your Library').waitFor();
+  // In the top bar at every size; the library folds to its covers on a build server's small screen.
+  await page
+    .getByLabel('Search for music')
+    .waitFor()
+    .catch(async (error) => {
+      await page.screenshot({ path: path.join(out, 'smoke.png') }).catch(() => {});
+      throw new Error([error.message, ...errors].join('\n'));
+    });
   return { app, page, errors };
 }
 
