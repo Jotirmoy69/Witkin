@@ -84,13 +84,11 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
         );
       }
 
-      const playlist = addPlaylist(imported.name, imported.tracks.map(toSong));
+      const playlist = addPlaylist(imported.name, imported.tracks.map(toSong), imported.missing);
       const count = playlist.songs.length;
       let message = `Added ${count} of ${imported.total} songs to "${playlist.name}".`;
-      const missing = imported.missing ?? [];
-      if (missing.length) {
-        const more = missing.length > 3 ? ` and ${missing.length - 3} more` : '';
-        message += ` Not found: ${missing.slice(0, 3).join(', ')}${more}.`;
+      if (imported.missing?.length) {
+        message += ` ${imported.missing.length} could not be found; they are greyed out at the end of the playlist.`;
       }
       if (imported.truncated) message += ' The playlist is longer than what could be read.';
       if (imported.youtubeBlocked) {
@@ -115,7 +113,7 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
   };
 
   return (
-    <Dialog visible={kind !== null} onClose={close} title={kind ? COPY[kind].title : undefined}>
+    <Dialog hasInput visible={kind !== null} onClose={close} title={kind ? COPY[kind].title : undefined}>
       {result ? (
         <>
           <Text variant="bodySm" color="body">

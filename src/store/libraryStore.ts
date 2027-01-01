@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import type { Playlist, Song } from '@/types';
+import type { MissingSong, Playlist, Song } from '@/types';
 
 export const DOWNLOADED_PLAYLIST_ID = 'downloaded';
 
@@ -37,7 +37,11 @@ interface LibraryState {
 
   createPlaylist: (name: string) => Playlist;
   /** Create a playlist already holding `songs`, without repeats. */
-  addPlaylist: (name: string, songs: Song[]) => Playlist;
+  addPlaylist: (name: string, songs: Song[], missing?: MissingSong[]) => Playlist;
+  /** Forget the songs an import could not find. */
+  clearMissing: (playlistId: string) => void;
+  /** Add the ones since found to the playlist, and keep listing the rest. */
+  fillMissing: (playlistId: string, found: Song[], missing: MissingSong[]) => void;
   deletePlaylist: (playlistId: string) => void;
   renamePlaylist: (playlistId: string, name: string) => void;
   updatePlaylistDescription: (playlistId: string, description: string) => void;
@@ -76,10 +80,29 @@ export const useLibraryStore = create<LibraryState>()(
         return playlist;
       },
 
-      addPlaylist: (name, songs) => {
+      clearMissing: (playlistId) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) => (p.id === playlistId ? { ...p, missing: undefined } : p)),
+        })),
+
+      fillMissing: (playlistId, found, missing) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) =>
+            p.id === playlistId
+              ? {
+                  ...p,
+                  songs: [...new Map([...p.songs, ...found].map((s) => [s.id, s])).values()],
+                  missing: missing.length ? missing : undefined,
+                }
+              : p,
+          ),
+        })),
+
+      addPlaylist: (name, songs, missing) => {
         const playlist: Playlist = {
           ...get().createPlaylist(name),
           songs: [...new Map(songs.map((s) => [s.id, s])).values()],
+          ...(missing?.length ? { missing } : null),
         };
         set((state) => ({ playlists: state.playlists.map((p) => (p.id === playlist.id ? playlist : p)) }));
         return playlist;

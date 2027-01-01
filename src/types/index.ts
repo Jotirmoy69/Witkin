@@ -29,6 +29,14 @@ export interface Song {
   durationSeconds: number | null;
 }
 
+/** A song an import could not find: listed, greyed out, but never played. */
+export interface MissingSong {
+  title: string;
+  artist: string;
+  /** Seconds, to tell the song from others with its name. */
+  duration: number;
+}
+
 export interface Playlist {
   id: string;
   name: string;
@@ -42,6 +50,7 @@ export interface Playlist {
   /** The code it was copied from, when a friend shared it. */
   sharedFrom?: string;
   songs: Song[];
+  missing?: MissingSong[];
   /** Created timestamp (ms epoch) for stable ordering. */
   createdAt: number;
 }

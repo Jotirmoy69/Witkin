@@ -16,6 +16,7 @@ import { SquircleInput } from '@/components/ui/Squircle';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { MissingSongs } from '@/components/ui/MissingSongs';
 import { SongRow } from '@/components/ui/SongRow';
 import { SortableHandle } from '@/components/ui/SortableHandle';
 import { Text } from '@/components/ui/Text';
@@ -304,9 +305,14 @@ export function PlaylistScreen() {
         );
       }}
       ListFooterComponent={
-        dropIndex !== null && draggingIndex !== null && dropIndex !== draggingIndex && dropIndex >= playlist.songs.length - 1 ? (
-          <View style={styles.insertionLine} />
-        ) : null
+        <>
+          {dropIndex !== null && draggingIndex !== null && dropIndex !== draggingIndex && dropIndex >= playlist.songs.length - 1 ? (
+            <View style={styles.insertionLine} />
+          ) : null}
+          {playlist.missing?.length ? (
+            <MissingSongs playlistId={playlist.id} songs={playlist.missing} />
+          ) : null}
+        </>
       }
     />
     <TopFade />

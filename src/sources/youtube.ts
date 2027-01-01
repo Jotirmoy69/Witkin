@@ -141,6 +141,35 @@ const resolveWithRetry: typeof resolve = (videoId, quality, signal) =>
     return resolve(videoId, quality, signal);
   });
 
+/**
+ * Ordinary YouTube's search. The importer turns to it when YouTube Music refuses
+ * or has no match; the results play like any other YouTube song.
+ */
+export async function searchVideoSite(query: string, signal?: AbortSignal): Promise<Track[]> {
+  const data = await post(
+    'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
+    { context: { client: { clientName: 'WEB', clientVersion: '2.20261201.00.00', hl: 'en', gl: 'US' } }, query },
+    { Origin: 'https://www.youtube.com' },
+    signal,
+  );
+  return findAll(data, 'videoRenderer').flatMap((video: any): Track[] => {
+    const title: string | undefined = video.title?.runs?.[0]?.text;
+    const length: string = video.lengthText?.simpleText ?? '';
+    // Live streams have no length.
+    if (!video.videoId || !title || !length) return [];
+    return [
+      {
+        source: 'youtube',
+        id: video.videoId,
+        title,
+        artist: String(video.ownerText?.runs?.[0]?.text ?? '').replace(/ - Topic$/, ''),
+        artwork: `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`,
+        duration: seconds(length),
+      },
+    ];
+  });
+}
+
 export const youtube: MusicSource = {
   id: 'youtube',
 

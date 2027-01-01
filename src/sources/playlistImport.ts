@@ -1,11 +1,13 @@
 /**
  * Read a public Spotify or YouTube playlist from its link, without an account or
  * API key. Spotify only gives the song names, so each one is then matched on
- * YouTube Music (or JioSaavn). Unofficial; either site can change its pages.
+ * YouTube Music, JioSaavn or YouTube. Unofficial; any of them can change its pages.
  */
+import type { MissingSong } from '@/types';
+
 import { jiosaavn } from './jiosaavn';
 import type { Track } from './types';
-import { youtube } from './youtube';
+import { searchVideoSite, youtube } from './youtube';
 
 export type ImportKind = 'spotify' | 'youtube';
 
@@ -18,8 +20,8 @@ export interface ImportedPlaylist {
   truncated: boolean;
   /** YouTube stopped answering searches, so some songs came from JioSaavn only or are missing. */
   youtubeBlocked?: boolean;
-  /** Titles of the songs that could not be found. */
-  missing?: string[];
+  /** Songs that could not be found anywhere. */
+  missing?: MissingSong[];
 }
 
 export type ImportProgress = (done: number, total: number) => void;
@@ -27,12 +29,6 @@ export type ImportProgress = (done: number, total: number) => void;
 /** Spotify's public page lists no more than this. */
 export const SPOTIFY_LIMIT = 100;
 const YOUTUBE_LIMIT = 1000;
-
-interface SpotifySong {
-  title: string;
-  artist: string;
-  duration: number;
-}
 
 export function parsePlaylistLink(kind: ImportKind, link: string): { type: string; id: string } | null {
   const text = link.trim();
@@ -61,7 +57,7 @@ async function readSpotify(type: string, id: string, signal?: AbortSignal) {
   const entity = json ? JSON.parse(json).props?.pageProps?.state?.data?.entity : undefined;
   if (!entity?.trackList?.length) throw new Error('Spotify did not show that playlist. Is it public?');
 
-  const songs: SpotifySong[] = entity.trackList.map((t: any) => ({
+  const songs: MissingSong[] = entity.trackList.map((t: any) => ({
     title: String(t.title ?? ''),
     artist: String(t.subtitle ?? '').replace(/\u00a0/g, ' '),
     duration: Math.round((t.duration ?? 0) / 1000),
@@ -73,37 +69,79 @@ async function readSpotify(type: string, id: string, signal?: AbortSignal) {
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 
 /**
- * Both searches return something for almost any words, including covers and
- * other songs with the same name, so a result only counts if the title matches
- * and it is by one of the song's artists.
+ * Every search returns something for almost any words, including covers and other
+ * songs with the same name, so a result only counts if the title matches and it
+ * is by one of the song's artists. Where the artist is written differently, or an
+ * upload is by a record label, a length within a couple of seconds stands in.
  */
-function sameSong(song: SpotifySong, track: Track): boolean {
+function sameSong(song: MissingSong, track: Track, anyUploader: boolean): boolean {
   // The title without "(feat. …)" or " - Remastered".
   const title = plain(song.title.split(/ \(| - /)[0]);
-  const by = plain(track.artist);
-  return (
-    plain(track.title).includes(title) &&
-    song.artist.split(/,|&/).some((name) => plain(name) !== '' && by.includes(plain(name))) &&
-    !/karaoke/i.test(`${track.title} ${track.artist}`)
-  );
+  if (!plain(track.title).includes(title) || /karaoke/i.test(`${track.title} ${track.artist}`)) return false;
+  // Videos often name the artist in the title rather than as the channel.
+  const by = plain(anyUploader ? `${track.artist} ${track.title}` : track.artist);
+  const named = song.artist.split(/,|&/).some((name) => plain(name) !== '' && by.includes(plain(name)));
+  const off = Math.abs(track.duration - song.duration);
+  // A video may open or close with more than the song.
+  if (anyUploader) return named ? off <= 30 : off <= 2 && title.length >= 6;
+  return named || (off <= 2 && title.length >= 6);
 }
 
-async function match(song: SpotifySong, state: { blocked: boolean }, signal?: AbortSignal): Promise<Track | null> {
-  const query = `${song.title} ${song.artist}`;
-  // Once YouTube refuses, asking again only makes the block last longer.
-  for (const source of state.blocked ? [jiosaavn] : [youtube, jiosaavn]) {
-    try {
-      const results = await source.search(query, signal);
-      const found = results.filter((t) => sameSong(song, t)).slice(0, 5);
-      // The first result of about the right length, else the first result.
-      const best = found.find((t) => Math.abs(t.duration - song.duration) <= 5) ?? found[0];
-      if (best) return best;
-    } catch (error) {
-      if (signal?.aborted) throw new Error('Import cancelled');
-      if (source.id === 'youtube' && /returned (403|429)/.test(String(error))) state.blocked = true;
+interface Place {
+  id: 'youtube' | 'jiosaavn' | 'video';
+  search: (query: string, signal?: AbortSignal) => Promise<Track[]>;
+}
+const PLACES: Place[] = [
+  { id: 'youtube', search: youtube.search },
+  { id: 'jiosaavn', search: jiosaavn.search },
+  { id: 'video', search: searchVideoSite },
+];
+
+/** Places that have started refusing; asking again only makes the block last longer. */
+type Blocked = Set<Place['id']>;
+
+async function match(song: MissingSong, blocked: Blocked, signal?: AbortSignal): Promise<Track | null> {
+  const title = song.title.split(/ \(| - /)[0];
+  const first = song.artist.split(/,|&/)[0].trim();
+  for (const place of PLACES) {
+    // A long list of artists can find nothing where fewer words do.
+    const queries = place.id === 'jiosaavn' ? [`${song.title} ${song.artist}`, `${title} ${first}`, title] : [`${song.title} ${song.artist}`];
+    for (const query of new Set(queries)) {
+      if (blocked.has(place.id)) break;
+      try {
+        const results = await place.search(query, signal);
+        const found = results.filter((t) => sameSong(song, t, place.id === 'video')).slice(0, 5);
+        // The first result of about the right length, else the first result.
+        const best = found.find((t) => Math.abs(t.duration - song.duration) <= 5) ?? found[0];
+        if (best) return best;
+      } catch (error) {
+        if (signal?.aborted) throw new Error('Import cancelled');
+        if (/returned (403|429)/.test(String(error))) blocked.add(place.id);
+      }
     }
   }
   return null;
+}
+
+/** Looks each song up, keeping their order; null where none of the places has it. */
+export async function findSongs(songs: MissingSong[], onProgress?: ImportProgress, signal?: AbortSignal) {
+  const matches: (Track | null)[] = new Array(songs.length).fill(null);
+  let next = 0;
+  let done = 0;
+  const blocked: Blocked = new Set();
+  onProgress?.(0, songs.length);
+
+  // Two searches at a time (more gets the network blocked), keeping the playlist's order.
+  const worker = async () => {
+    while (next < songs.length) {
+      if (signal?.aborted) throw new Error('Import cancelled');
+      const index = next++;
+      matches[index] = await match(songs[index], blocked, signal);
+      onProgress?.(++done, songs.length);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  return { matches, blocked };
 }
 
 async function importSpotify(
@@ -113,30 +151,15 @@ async function importSpotify(
   signal?: AbortSignal,
 ): Promise<ImportedPlaylist> {
   const { name, songs } = await readSpotify(type, id, signal);
-  const matches: (Track | null)[] = new Array(songs.length).fill(null);
-  let next = 0;
-  let done = 0;
-  const state = { blocked: false };
-  onProgress?.(0, songs.length);
-
-  // Two searches at a time (more gets the network blocked), keeping the playlist's order.
-  const worker = async () => {
-    while (next < songs.length) {
-      if (signal?.aborted) throw new Error('Import cancelled');
-      const index = next++;
-      matches[index] = await match(songs[index], state, signal);
-      onProgress?.(++done, songs.length);
-    }
-  };
-  await Promise.all([worker(), worker()]);
+  const { matches, blocked } = await findSongs(songs, onProgress, signal);
 
   return {
     name,
     tracks: matches.filter((t): t is Track => t !== null),
     total: songs.length,
     truncated: songs.length >= SPOTIFY_LIMIT,
-    youtubeBlocked: state.blocked,
-    missing: songs.filter((_, index) => !matches[index]).map((song) => song.title),
+    youtubeBlocked: blocked.has('youtube'),
+    missing: songs.filter((_, index) => !matches[index]),
   };
 }
 
