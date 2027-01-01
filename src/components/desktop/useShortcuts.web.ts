@@ -8,9 +8,10 @@ import { nudgeVolume, toggleMute } from '@/desktop/volume';
 import { usePlayerStore } from '@/store/playerStore';
 import { useShellStore } from '@/store/shellStore';
 
-/** Somewhere the key already means something. */
-const busy = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'BUTTON', 'A'].includes(target.tagName));
+/** Somewhere the key already means something: any key where text is typed, Space on a button. */
+const busy = ({ target, key }: KeyboardEvent) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ['INPUT', 'TEXTAREA', ...(key === ' ' ? ['BUTTON', 'A'] : [])].includes(target.tagName));
 /** A menu or dialog closes itself with Escape. */
 const covered = () => document.querySelector('[aria-modal="true"]') !== null;
 
@@ -39,17 +40,34 @@ function act(event: KeyboardEvent): boolean {
 export function useShortcuts() {
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if (!event.defaultPrevented && !event.repeat && (event.key === 'Escape' ? !covered() : !busy(event.target)) && act(event)) event.preventDefault();
+      if (!event.defaultPrevented && !event.repeat && (event.key === 'Escape' ? !covered() : !busy(event)) && act(event)) event.preventDefault();
     };
     const point = (event: PointerEvent) => {
       pointer.x = event.clientX;
       pointer.y = event.clientY;
     };
+    // A menu opened with the keyboard grows out of its button, not from the last click.
+    const keyed = (event: KeyboardEvent) => {
+      const on = document.activeElement;
+      if ((event.key !== 'Enter' && event.key !== ' ') || !on || on === document.body) return;
+      const box = on.getBoundingClientRect();
+      pointer.x = box.left + box.width / 2;
+      pointer.y = box.top + box.height / 2;
+    };
+    window.addEventListener('keydown', keyed, true);
     window.addEventListener('keydown', press);
+    // A clicked button keeps the keyboard, so Space would press it again instead of pausing.
+    const clicked = (event: MouseEvent) => {
+      const on = document.activeElement;
+      if (event.detail > 0 && on instanceof HTMLElement && ['BUTTON', 'A'].includes(on.tagName)) on.blur();
+    };
     window.addEventListener('pointerdown', point, true);
+    window.addEventListener('click', clicked, true);
     return () => {
+      window.removeEventListener('keydown', keyed, true);
       window.removeEventListener('keydown', press);
       window.removeEventListener('pointerdown', point, true);
+      window.removeEventListener('click', clicked, true);
     };
   }, []);
 }

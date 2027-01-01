@@ -5,7 +5,9 @@ import { View, type NativeSyntheticEvent, type TextInputKeyPressEventData } from
 
 import { SearchDropdown } from '@/components/desktop/SearchDropdown';
 import { SearchField } from '@/components/desktop/SearchField';
+import { setFullScreen } from '@/desktop/fullScreen';
 import { useSearchBox } from '@/hooks/useSearchBox';
+import { useShellStore } from '@/store/shellStore';
 
 export function SearchBox() {
   const search = useSearchBox();
@@ -16,11 +18,16 @@ export function SearchBox() {
     const focus = (event: KeyboardEvent) => {
       if (!event.ctrlKey || (event.key !== 'k' && event.key !== 'l')) return;
       event.preventDefault();
+      // The full-size lyrics lie over the box.
+      setFullScreen(false);
+      useShellStore.setState({ bigLyrics: false });
       input.current?.focus();
+      (input.current as unknown as HTMLInputElement | null)?.select();
       setOpen(true);
     };
-    window.addEventListener('keydown', focus);
-    return () => window.removeEventListener('keydown', focus);
+    // Early: the text field keeps the keys pressed in it to itself.
+    window.addEventListener('keydown', focus, true);
+    return () => window.removeEventListener('keydown', focus, true);
   }, [input, setOpen]);
 
   useEffect(() => {
