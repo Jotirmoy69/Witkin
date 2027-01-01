@@ -12,6 +12,7 @@ import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
 import { useBrowse } from '@/hooks/useBrowse';
 import { searchAlbums, searchArtists } from '@/sources/youtubeBrowse';
+import { useBusy } from '@/store/busyStore';
 
 export type BrowseKind = 'artists' | 'albums';
 
@@ -41,6 +42,7 @@ async function load(kind: BrowseKind, query: string, signal: AbortSignal): Promi
 export function SearchBrowseResults({ kind, query }: { kind: BrowseKind; query: string }) {
   const { data, error, retry } = useBrowse(`search-${kind}:${query}`, (signal) => load(kind, query, signal));
   const [width, setWidth] = useState(0);
+  useBusy('browse-search', !data && !error ? 'Searching' : null);
 
   const columns = Math.max(2, Math.floor(width / 166));
   const size = Math.floor((width - 2 * spacing.base - (columns - 1) * spacing.md) / columns);

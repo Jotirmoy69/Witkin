@@ -13,6 +13,8 @@ import { searchVideos } from '@/api/youtube';
 
 import type { ApiErrorKind, Song } from '@/types';
 
+import { useBusy } from '@/store/busyStore';
+
 export type SearchStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error';
 
 export interface UseYouTubeSearchResult {
@@ -83,6 +85,8 @@ export function useYouTubeSearch(): UseYouTubeSearchResult {
       controller.abort();
     };
   }, [submittedQuery]);
+
+  useBusy('search', status === 'loading' ? 'Searching' : null);
 
   return { query, submittedQuery, setQuery, submitSearch: () => setSubmittedQuery(query.trim()), status, results, errorKind, errorMessage };
 }

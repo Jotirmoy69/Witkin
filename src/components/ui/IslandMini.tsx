@@ -4,7 +4,9 @@
  */
 
 import { ArrowDownCircle, CheckCircle2 } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui/Text';
@@ -37,6 +39,21 @@ function Ring({ progress }: { progress: number }) {
         transform={`rotate(-90 ${MARK / 2} ${MARK / 2})`}
       />
     </Svg>
+  );
+}
+
+/** A turning arc, for a wait with no telling how long is left. */
+function Spinner() {
+  const turn = useSharedValue(0);
+  useEffect(() => {
+    turn.set(withRepeat(withTiming(360, { duration: 900, easing: Easing.linear }), -1));
+  }, [turn]);
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
+
+  return (
+    <Animated.View style={spin}>
+      <Ring progress={0.28} />
+    </Animated.View>
   );
 }
 
@@ -75,6 +92,15 @@ export function SongsMini() {
     <View style={styles.mini} accessibilityLabel={`${done} of ${total} songs downloaded`} accessibilityLiveRegion="polite">
       {over && done === total ? <CheckCircle2 size={MARK} color={colors.onDark} /> : <Ring progress={arrived / total} />}
       <Count>{`${done}/${total}`}</Count>
+    </View>
+  );
+}
+
+export function BusyMini({ label, progress }: { label: string; progress: number | null }) {
+  return (
+    <View style={styles.mini} accessibilityLabel={label} accessibilityLiveRegion="polite">
+      {progress === null ? <Spinner /> : <Ring progress={progress} />}
+      <Count>{label}</Count>
     </View>
   );
 }

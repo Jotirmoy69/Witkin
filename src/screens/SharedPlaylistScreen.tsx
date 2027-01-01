@@ -18,6 +18,7 @@ import { accountsAvailable } from '@/lib/supabase';
 import { useAccountStore } from '@/store/accountStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { usePlayerStore } from '@/store/playerStore';
+import { useBusy } from '@/store/busyStore';
 
 export function SharedPlaylistScreen() {
   const { code = '' } = useLocalSearchParams<{ code: string }>();
@@ -31,6 +32,8 @@ export function SharedPlaylistScreen() {
     setShared(undefined);
     fetchSharedPlaylist(code.toUpperCase()).then(setShared, () => setFailed(true));
   }, [code]);
+
+  useBusy('shared', accountsAvailable && email && shared === undefined && !failed ? 'Loading' : null);
 
   // A link may arrive before signing in; only a signed-in listener can fetch.
   useEffect(() => {

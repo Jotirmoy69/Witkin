@@ -6,6 +6,7 @@
 
 import { useCallback } from 'react';
 
+import { busy } from '@/store/busyStore';
 import { useDownloadStore } from '@/store/downloadStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
@@ -55,7 +56,8 @@ export function useSongActions() {
     async (seed: Song) => {
       const localSeed = localize(seed);
       playSong(localSeed, [localSeed]);
-      const recs = await songRadio(seed);
+      busy.set('radio', 'Loading');
+      const recs = await songRadio(seed).finally(() => busy.done('radio'));
       const localRecs = localizeContext(recs) ?? recs;
       if (recs.length === 0) return toast.error('Could not find similar songs. Try again later.');
       // Add behind the seed, which is already playing.

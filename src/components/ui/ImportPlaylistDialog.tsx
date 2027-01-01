@@ -1,20 +1,20 @@
 /**
  * ImportPlaylistDialog - paste a public Spotify or YouTube playlist link and
- * save it as a playlist in the Library. Closing it cancels the import.
+ * save it as a playlist in the Library. A long import carries on in the island;
+ * closing the dialog before then, or on opening it again, cancels it.
  */
 
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, View } from 'react-native';
 
 import { SquircleInput } from '@/components/ui/Squircle';
-import { toSong } from '@/api/youtube';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
-import { importPlaylist, SPOTIFY_LIMIT, type ImportKind } from '@/sources/playlistImport';
-import { useLibraryStore } from '@/store/libraryStore';
+import { SPOTIFY_LIMIT, type ImportKind } from '@/sources/playlistImport';
+import { useImportStore } from '@/store/importStore';
 
 const COPY = {
   spotify: {
@@ -35,74 +35,40 @@ export interface ImportPlaylistDialogProps {
   onClose: () => void;
 }
 
-export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProps) {
-  const addPlaylist = useLibraryStore((s) => s.addPlaylist);
-  const [link, setLink] = useState('');
-  const [status, setStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ id: string; message: string } | null>(null);
-  const running = useRef<AbortController | null>(null);
-  const busy = status !== null;
+/** The dialog stays this long once the import starts. */
+const TUCK_AFTER_MS = 2000;
 
-  useEffect(() => () => running.current?.abort(), []);
+export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProps) {
+  const [link, setLink] = useState('');
+  const job = useImportStore();
+  const mine = job.kind === kind;
+  const status = mine ? job.status : null;
+  const error = mine ? job.error : null;
+  const result = mine ? job.result : null;
+  const busy = status !== null;
+  const { tucked, tuck } = job;
+
+  // A long import is left to the island. Opened again, the dialog stays, to cancel from.
+  useEffect(() => {
+    if (!kind || !busy || tucked) return;
+    const timer = setTimeout(() => {
+      tuck();
+      setLink('');
+      onClose();
+    }, TUCK_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [kind, busy, tucked, tuck, onClose]);
 
   const close = () => {
-    running.current?.abort();
-    running.current = null;
+    job.reset();
     setLink('');
-    setStatus(null);
-    setError(null);
-    setResult(null);
     onClose();
   };
 
-  const submit = async () => {
-    // The ref, not `busy`: one tap calls this twice before the screen has redrawn.
-    if (!kind || running.current || !link.trim()) return;
+  const submit = () => {
+    if (!kind || !link.trim()) return;
     Keyboard.dismiss();
-    const controller = new AbortController();
-    running.current = controller;
-    setError(null);
-    setStatus('Reading the playlist…');
-    try {
-      const imported = await importPlaylist(
-        kind,
-        link,
-        (done, total) => {
-          if (!controller.signal.aborted) {
-            setStatus(total ? `Finding songs: ${done} of ${total}` : `Reading songs: ${done}`);
-          }
-        },
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      if (!imported.tracks.length) {
-        throw new Error(
-          imported.youtubeBlocked
-            ? 'YouTube is refusing searches from your network for now. Try again later.'
-            : 'None of the songs could be found.',
-        );
-      }
-
-      const playlist = addPlaylist(imported.name, imported.tracks.map(toSong), imported.missing);
-      const count = playlist.songs.length;
-      let message = `Added ${count} of ${imported.total} songs to "${playlist.name}".`;
-      if (imported.missing?.length) {
-        message += ` ${imported.missing.length} could not be found; they are greyed out at the end of the playlist.`;
-      }
-      if (imported.truncated) message += ' The playlist is longer than what could be read.';
-      if (imported.youtubeBlocked) {
-        message += ' YouTube is refusing searches for now, so some songs are missing. Import again later for the rest.';
-      }
-      setResult({ id: playlist.id, message });
-      setStatus(null);
-      running.current = null;
-    } catch (e) {
-      if (controller.signal.aborted) return;
-      setError(e instanceof Error ? e.message : 'Import failed. Try again.');
-      setStatus(null);
-      running.current = null;
-    }
+    void job.start(kind, link);
   };
 
   const open = () => {
@@ -131,7 +97,7 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
             value={link}
             onChangeText={(text) => {
               setLink(text);
-              setError(null);
+              if (error) job.reset();
             }}
             editable={!busy}
             placeholder={COPY[kind].placeholder}

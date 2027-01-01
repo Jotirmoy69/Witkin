@@ -24,6 +24,7 @@ import '@/global.css';
 // Applies the saved equalizer from launch, before Studio is ever opened.
 import '@/store/equalizerStore';
 import { Redraw } from '@/components/layout/Redraw';
+import { BusyWatch } from '@/components/layout/BusyWatch';
 import { ThemeReveal } from '@/components/layout/ThemeReveal';
 import { AppChrome } from '@/components/layout/AppChrome';
 import { WelcomeGate } from '@/components/layout/WelcomeGate';
@@ -125,6 +126,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style={darkMode ? 'light' : 'dark'} />
+        <BusyWatch />
         <ThemeReveal>
           <AppShell />
         </ThemeReveal>

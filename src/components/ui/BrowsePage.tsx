@@ -10,6 +10,7 @@ import { IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton, SkeletonRow } from '@/components/ui/Skeleton';
 import { colors, spacing } from '@/design/tokens';
+import { useBusy } from '@/store/busyStore';
 
 export interface BrowsePageProps {
   error?: string;
@@ -23,6 +24,7 @@ export interface BrowsePageProps {
 export function BrowsePage({ error, onRetry, children, round }: BrowsePageProps) {
   const insets = useSafeAreaInsets();
   const size = round ? 128 : 200;
+  useBusy('browse', !children && !error ? 'Loading' : null);
 
   return (
     <>

@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { downloadUpdate, findUpdate, installApk, openReleasePage, type Update } from '@/lib/appUpdate';
+import { busy } from '@/store/busyStore';
 import { toast } from '@/store/toastStore';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -35,6 +36,7 @@ export const useUpdateStore = create<UpdateState>()(
       check: async (manual = false) => {
         if (get().checking || (!manual && Date.now() - get().lastCheck < DAY)) return;
         set({ checking: true });
+        if (manual) busy.set('update-check', 'Checking');
         try {
           const update = await findUpdate();
           set({ lastCheck: Date.now(), update });
@@ -44,6 +46,7 @@ export const useUpdateStore = create<UpdateState>()(
           if (manual) toast.error('Could not check for updates.');
         } finally {
           set({ checking: false });
+          busy.done('update-check');
         }
       },
 

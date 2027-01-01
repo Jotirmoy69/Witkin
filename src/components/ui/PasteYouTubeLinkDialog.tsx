@@ -14,7 +14,9 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Text } from '@/components/ui/Text';
 import { songFromYouTubeUrl } from '@/api/youtube';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
+import { busy as waiting } from '@/store/busyStore';
 import { usePlayerStore } from '@/store/playerStore';
+import { toast } from '@/store/toastStore';
 
 export interface PasteYouTubeLinkDialogProps {
   visible: boolean;
@@ -38,6 +40,13 @@ export function PasteYouTubeLinkDialog({ visible, onClose }: PasteYouTubeLinkDia
     if (busy) return;
     setError(null);
     setBusy(true);
+    waiting.set('link', 'Loading');
+    // A slow link is left to the island.
+    let tucked = false;
+    const tuck = setTimeout(() => {
+      tucked = true;
+      close();
+    }, 2000);
     try {
       const song = await songFromYouTubeUrl(url);
       if (!song) {
@@ -48,8 +57,12 @@ export function PasteYouTubeLinkDialog({ visible, onClose }: PasteYouTubeLinkDia
       playSong(song, [song]);
       close();
     } catch {
-      setError('Could not load that link. Try again.');
+      if (tucked) toast.error('Could not load that link. Try again.');
+      setError(tucked ? null : 'Could not load that link. Try again.');
       setBusy(false);
+    } finally {
+      clearTimeout(tuck);
+      waiting.done('link');
     }
   };
 

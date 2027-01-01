@@ -1,6 +1,6 @@
 /**
- * IslandHost - what the Dynamic Island shows: toasts, downloads, and the offer to
- * install a new release. A toast covers the rest for as long as it lasts.
+ * IslandHost - what the Dynamic Island shows: toasts, downloads, other long waits,
+ * and the offer to install a new release. A toast covers the rest for as long as it lasts.
  */
 
 import { AlertCircle, CheckCircle2, X } from 'lucide-react-native';
@@ -8,10 +8,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DynamicIsland } from '@/components/ui/DynamicIsland';
-import { SongsMini, UpdateMini } from '@/components/ui/IslandMini';
+import { BusyMini, SongsMini, UpdateMini } from '@/components/ui/IslandMini';
 import { Text } from '@/components/ui/Text';
 import { UpdateNotice } from '@/components/ui/UpdateNotice';
 import { colors, spacing } from '@/design/tokens';
+import { useBusyStore } from '@/store/busyStore';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useToastStore } from '@/store/toastStore';
 import { useUpdateStore } from '@/store/updateStore';
@@ -31,6 +32,9 @@ export function IslandHost() {
   const updating = useUpdateStore((s) => s.progress !== null);
   const hasSongs = useDownloadStore((s) => s.run !== null);
 
+  // The newest wait that has gone on long enough to show.
+  const wait = useBusyStore((s) => s.tasks.findLast((t) => t.visible));
+
   const [tucked, setTucked] = useState(false);
   if (!updating && tucked) setTucked(false);
   useEffect(() => {
@@ -47,18 +51,22 @@ export function IslandHost() {
         : 'update'
       : hasSongs
         ? 'songs'
-        : hasUpdate
-          ? 'update'
-          : null;
+        : wait
+          ? 'busy'
+          : hasUpdate
+            ? 'update'
+            : null;
   const viewKey = view === 'toast' ? `toast:${tone}:${message}` : view;
 
   return (
-    <DynamicIsland viewKey={viewKey} compact={view === 'update-mini' || view === 'songs'}>
+    <DynamicIsland viewKey={viewKey} compact={view === 'update-mini' || view === 'songs' || view === 'busy'}>
       {(maxWidth) =>
         view === 'update-mini' ? (
           <UpdateMini />
         ) : view === 'songs' ? (
           <SongsMini />
+        ) : view === 'busy' && wait ? (
+          <BusyMini label={wait.label} progress={wait.progress} />
         ) : message ? (
           <View
             style={styles.toast}
