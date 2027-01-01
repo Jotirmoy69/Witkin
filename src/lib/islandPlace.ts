@@ -9,10 +9,10 @@ export interface Camera {
 }
 
 /**
- * The compact island of an iPhone 18 Pro. Apple gives no numbers for it: these are the
- * iPhone 17 Pro's (230 by 36.67, around a 125 wide camera) with the camera 35% narrower.
+ * The phone's compact island: as high as an iPhone 17 Pro's, and in width between an
+ * iPhone 18 Pro's (about 186) and a 17 Pro Max's (230).
  */
-export const COMPACT = { width: 186, height: 36.67 };
+export const COMPACT = { width: 208, height: 36.67 };
 /** The Windows app's: an iPhone 17 Pro Max's, with something in it and without. */
 export const WINDOW_ISLAND = { compact: 230, resting: 125 };
 
@@ -22,6 +22,8 @@ const FROM_EDGE = 1;
 const OFF_CENTRE = 12;
 /** Room the island keeps round the camera. */
 const AROUND = 4;
+/** A camera wider than this is not one to go round. */
+const WIDEST_CAMERA = 93;
 /** iPhones with an island have a status bar of at least this; with a notch it is 50 or less. */
 const IPHONE_ISLAND_BAR = 51;
 const EDGE = 4;
@@ -39,6 +41,6 @@ export function islandTop(screen: { os: string; width: number; statusBar: number
   if (maker && OWN_ISLAND.some((name) => maker.toLowerCase().includes(name))) return null;
   if (!camera || camera.top < FROM_EDGE) return null;
   if (Math.abs((camera.left + camera.right) / 2 - width / 2) > OFF_CENTRE) return null;
-  if (camera.right - camera.left > COMPACT.width / 2 || camera.bottom - camera.top + AROUND * 2 > COMPACT.height) return null;
+  if (camera.right - camera.left > WIDEST_CAMERA || camera.bottom - camera.top + AROUND * 2 > COMPACT.height) return null;
   return Math.max(Math.min(EDGE, camera.top), (camera.top + camera.bottom - COMPACT.height) / 2);
 }

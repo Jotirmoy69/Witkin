@@ -58,12 +58,12 @@ function Spinner() {
   );
 }
 
-/** Round the camera, and in the Windows app, it is as wide as an iPhone's, to leave the middle clear; elsewhere only as wide as it needs. */
+/** Round the camera, and in the Windows app, it is an island's full width, to leave the middle clear; elsewhere as wide as it needs, but not narrow. */
 function Mini({ label, children }: { label?: string; children?: ReactNode }) {
   const roundCamera = useIslandTop() !== null;
 
   return (
-    <View style={[styles.mini, isDesktop ? styles.window : roundCamera && styles.wide]} accessibilityLabel={label} accessibilityLiveRegion="polite">
+    <View style={[styles.mini, isDesktop ? styles.window : roundCamera ? styles.wide : styles.hung]} accessibilityLabel={label} accessibilityLiveRegion="polite">
       {children}
     </View>
   );
@@ -127,6 +127,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   wide: { width: COMPACT.width },
+  hung: { minWidth: 160 },
   window: { width: WINDOW_ISLAND.compact, paddingHorizontal: 13 },
   count: { fontVariant: ['tabular-nums'] },
 });

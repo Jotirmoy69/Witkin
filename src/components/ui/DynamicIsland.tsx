@@ -27,8 +27,8 @@ import { useWindowInsets } from '@/hooks/useResponsive';
 import { COMPACT, WINDOW_ISLAND } from '@/lib/islandPlace';
 import { useStudioStore } from '@/store/studioStore';
 
-/** At rest: as wide as the camera part of an iPhone 18 Pro, or of a 17 Pro Max in the Windows app. */
-const PILL = isDesktop ? { width: WINDOW_ISLAND.resting, height: COMPACT.height } : { width: 82, height: 37 };
+/** At rest: a little narrower than an iPhone 17 Pro Max's on a phone, and as wide as it in the Windows app. */
+const PILL = isDesktop ? { width: WINDOW_ISLAND.resting, height: COMPACT.height } : { width: 104, height: 37 };
 /** In the middle of the Windows app's top bar. */
 const IN_BAR = (SHELL.top - COMPACT.height) / 2;
 const MAX_WIDTH = 420;
