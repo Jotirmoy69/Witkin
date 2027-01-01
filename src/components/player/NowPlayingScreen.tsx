@@ -40,17 +40,22 @@ import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
 import { useBrowseLinks } from '@/hooks/useBrowseLinks';
 import { project, rubberband, springs } from '@/design/motion';
+import { useDesktopLayout } from '@/hooks/useResponsive';
+import { isDesktop } from '@/desktop/bridge';
 import { useBluetoothName } from '@/hooks/useBluetoothName';
 import { shareSong } from '@/lib/shareSong';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 
-/** Smaller only where the screen is too low for it, as on a tablet on its side. */
+/** Smaller only where the screen is too low for it. */
 const COVER = 270;
+/** On a tablet, where the bar under the page has the buttons and the song line. */
+const TABLET_COVER = 560;
 
 export function NowPlayingScreen() {
-  const [room, setRoom] = useState(COVER * 2);
+  const [room, setRoom] = useState({ width: COVER * 2, height: COVER * 2 });
+  const tablet = useDesktopLayout() && !isDesktop;
   const insets = useSafeAreaInsets();
   const song = usePlayerStore((s) => s.currentSong());
   const position = usePlayerStore((s) => s.position);
@@ -132,6 +137,8 @@ export function NowPlayingScreen() {
   }
 
   const progress = duration > 0 ? position / duration : 0;
+  const space = tablet ? Math.min(room.width - spacing.md * 2, room.height - spacing.xl) : room.height - spacing.base;
+  const cover = Math.round(Math.min(tablet ? TABLET_COVER : COVER, Math.max(space, 96)));
   const percent = `${Math.round(progress * 100)}%`;
 
   return (
@@ -159,12 +166,12 @@ export function NowPlayingScreen() {
         </View>
 
         {/* Artwork — large vinyl, vertically centred in the upper area */}
-        <View onLayout={(e) => setRoom(e.nativeEvent.layout.height)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <View onLayout={(e) => setRoom(e.nativeEvent.layout)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           {/* A vinyl spins; a cover stays still. */}
           <Animated.View style={artStyle}>
             <Animated.View key={song.id} entering={FadeIn.duration(300)}>
               <Animated.View style={showsPoster ? undefined : diskStyle}>
-                <Artwork uri={song.thumbnail} size={Math.round(Math.min(COVER, Math.max(room - spacing.base, 96)))} />
+                <Artwork uri={song.thumbnail} size={cover} />
               </Animated.View>
             </Animated.View>
           </Animated.View>
@@ -190,80 +197,84 @@ export function NowPlayingScreen() {
           <LikeButton song={song} size={28} />
         </View>
 
-        {/* Progress */}
-        <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
-          <ProgressBar
-            progress={progress}
-            onSeek={(f) => seekTo(f * duration)}
-            showThumb
-            thumbLabel={percent}
-            height={4}
-            color={colors.ink}
-          />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-            <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
-              {formatDuration(position)}
-            </Text>
-            <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
-              {isBuffering ? 'Buffering…' : formatDuration(duration)}
-            </Text>
-          </View>
-        </View>
+        {tablet ? null : (
+          <>
+            {/* Progress */}
+            <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.lg }}>
+              <ProgressBar
+                progress={progress}
+                onSeek={(f) => seekTo(f * duration)}
+                showThumb
+                thumbLabel={percent}
+                height={4}
+                color={colors.ink}
+              />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+                <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+                  {formatDuration(position)}
+                </Text>
+                <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+                  {isBuffering ? 'Buffering…' : formatDuration(duration)}
+                </Text>
+              </View>
+            </View>
 
-        {/* Transport — repeat · play · next */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: spacing.xl,
-            paddingBottom: spacing.base,
-          }}>
-          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel={`Repeat ${repeat}`} hitSlop={10} onPress={cycleRepeat}>
-            <IconSwap id={repeat}>
-              {repeat === 'one' ? (
-                <Repeat1 size={26} color={colors.ink} />
-              ) : (
-                <Repeat size={26} color={repeat === 'all' ? colors.ink : colors.muted} />
-              )}
-            </IconSwap>
-          </PressableScale>
+            {/* Transport — repeat · play · next */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: spacing.xl,
+                paddingBottom: spacing.base,
+              }}>
+              <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel={`Repeat ${repeat}`} hitSlop={10} onPress={cycleRepeat}>
+                <IconSwap id={repeat}>
+                  {repeat === 'one' ? (
+                    <Repeat1 size={26} color={colors.ink} />
+                  ) : (
+                    <Repeat size={26} color={repeat === 'all' ? colors.ink : colors.muted} />
+                  )}
+                </IconSwap>
+              </PressableScale>
 
-          <PressableScale scale={0.86} dim={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'}
-            onPress={() => {
-              haptics.impact();
-              togglePlay();
-            }}
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: rounded.full,
-              backgroundColor: colors.ink,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            {pendingPlay ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : (
-              <IconSwap id={isPlaying ? 'pause' : 'play'}>
-                {isPlaying ? (
-                  <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
+              <PressableScale scale={0.86} dim={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'}
+                onPress={() => {
+                  haptics.impact();
+                  togglePlay();
+                }}
+                style={{
+                  width: 72,
+                  height: 72,
+                  borderRadius: rounded.full,
+                  backgroundColor: colors.ink,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                {pendingPlay ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
-                  <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 3 }} />
+                  <IconSwap id={isPlaying ? 'pause' : 'play'}>
+                    {isPlaying ? (
+                      <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
+                    ) : (
+                      <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 3 }} />
+                    )}
+                  </IconSwap>
                 )}
-              </IconSwap>
-            )}
-          </PressableScale>
+              </PressableScale>
 
-          <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={() => {
-            haptics.impact();
-            next();
-          }}>
-            <SkipForward size={28} color={colors.ink} fill={colors.ink} />
-          </PressableScale>
-        </View>
+              <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={() => {
+                haptics.impact();
+                next();
+              }}>
+                <SkipForward size={28} color={colors.ink} fill={colors.ink} />
+              </PressableScale>
+            </View>
+          </>
+        )}
 
         {/* Where the sound is going. The row keeps its height, so nothing jumps. */}
         <View style={{ height: 20, flexDirection: 'row', justifyContent: 'center', gap: spacing.base, paddingHorizontal: spacing.xl, marginBottom: insets.bottom + spacing.base }}>
