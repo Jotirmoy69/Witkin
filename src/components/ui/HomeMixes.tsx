@@ -13,8 +13,9 @@ import { useBrowse } from '@/hooks/useBrowse';
 import { useSongActions } from '@/hooks/useSongActions';
 import { searchPlaylists } from '@/sources/youtubeDiscover';
 import { usePlayerStore } from '@/store/playerStore';
+import type { Song } from '@/types';
 
-const SHELVES = [
+export const SHELVES = [
   { title: 'Punjabi bangers', query: 'punjabi hits' },
   { title: 'Love songs', query: 'love songs hindi' },
   { title: 'Bangla', query: 'bangla hits' },
@@ -38,16 +39,22 @@ export const HomeMixes = memo(function HomeMixes() {
   );
 });
 
+/** Each artist heard lately, with the newest song of theirs. */
+export function artistMixes(recents: Song[]): Map<string, Song> {
+  const mixes = new Map<string, Song>();
+  for (const song of recents) {
+    const artist = song.artist.split(/,| & | feat\.? | ft\.? /i)[0].trim();
+    if (song.source !== 'local' && artist && !mixes.has(artist) && mixes.size < MAX_MIXES) mixes.set(artist, song);
+  }
+  return mixes;
+}
+
 /** One song per artist heard lately; songs like it follow when it ends. */
 function MadeForYou() {
   const recents = usePlayerStore((s) => s.recentlyPlayed);
   const { play } = useSongActions();
 
-  const mixes = new Map<string, (typeof recents)[number]>();
-  for (const song of recents) {
-    const artist = song.artist.split(/,| & | feat\.? | ft\.? /i)[0].trim();
-    if (song.source !== 'local' && artist && !mixes.has(artist) && mixes.size < MAX_MIXES) mixes.set(artist, song);
-  }
+  const mixes = artistMixes(recents);
   if (mixes.size === 0) return null;
 
   return (

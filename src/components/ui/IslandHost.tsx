@@ -1,6 +1,6 @@
 /**
  * IslandHost - what the Dynamic Island shows: toasts, downloads, other long waits,
- * and the offer to install a new release. A toast covers the rest for as long as it lasts.
+ * the offer to install a new release, and tips. A toast covers the rest for as long as it lasts.
  */
 
 import { AlertCircle, CheckCircle2, X } from 'lucide-react-native';
@@ -10,10 +10,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { DynamicIsland } from '@/components/ui/DynamicIsland';
 import { BusyMini, SongsMini, UpdateMini } from '@/components/ui/IslandMini';
 import { Text } from '@/components/ui/Text';
+import { TipNotice } from '@/components/ui/TipNotice';
 import { UpdateNotice } from '@/components/ui/UpdateNotice';
 import { colors, spacing } from '@/design/tokens';
 import { useBusyStore } from '@/store/busyStore';
 import { useDownloadStore } from '@/store/downloadStore';
+import { useTipStore } from '@/store/tipStore';
 import { useToastStore } from '@/store/toastStore';
 import { useUpdateStore } from '@/store/updateStore';
 
@@ -28,6 +30,7 @@ export function IslandHost() {
   const tone = useToastStore((s) => s.tone);
   const dismiss = useToastStore((s) => s.dismiss);
   const hasUpdate = useUpdateStore((s) => s.update !== null);
+  const tip = useTipStore((s) => s.tip);
 
   const updating = useUpdateStore((s) => s.progress !== null);
   const hasSongs = useDownloadStore((s) => s.run !== null);
@@ -55,11 +58,13 @@ export function IslandHost() {
           ? 'busy'
           : hasUpdate
             ? 'update'
-            : null;
-  const viewKey = view === 'toast' ? `toast:${tone}:${message}` : view;
+            : tip
+              ? 'tip'
+              : null;
+  const viewKey = view === 'toast' ? `toast:${tone}:${message}` : view === 'tip' ? `tip:${tip?.id}` : view;
 
   return (
-    <DynamicIsland viewKey={viewKey} compact={view === 'update-mini' || view === 'songs' || view === 'busy'}>
+    <DynamicIsland host viewKey={viewKey} compact={view === 'update-mini' || view === 'songs' || view === 'busy'}>
       {(maxWidth) =>
         view === 'update-mini' ? (
           <UpdateMini />
@@ -88,6 +93,8 @@ export function IslandHost() {
               <X size={ICON} color={colors.onDarkSoft} />
             </Pressable>
           </View>
+        ) : view === 'tip' && tip ? (
+          <TipNotice tip={tip} width={maxWidth} />
         ) : (
           <UpdateNotice width={maxWidth} />
         )

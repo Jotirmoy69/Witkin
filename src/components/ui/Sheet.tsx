@@ -18,9 +18,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DesktopSheet } from '@/components/desktop/DesktopSheet';
 import { squircle } from '@/components/ui/Squircle';
 import { project, rubberband, springs, timings } from '@/design/motion';
 import { colors, rounded, spacing, themed } from '@/design/tokens';
+import { isDesktop } from '@/desktop/bridge';
 
 export interface SheetProps {
   visible: boolean;
@@ -28,9 +30,15 @@ export interface SheetProps {
   children: React.ReactNode;
   /** 'light' (default) is a cream sheet; 'dark' is the charcoal context menu. */
   tone?: 'light' | 'dark';
+  /** In the desktop app: a menu at the pointer (dark sheets) or a dialog (light ones). */
+  place?: 'menu' | 'dialog';
 }
 
-export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps) {
+export function Sheet(props: SheetProps) {
+  return isDesktop ? <DesktopSheet {...props} /> : <BottomSheet {...props} />;
+}
+
+function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const reduced = useReducedMotion();

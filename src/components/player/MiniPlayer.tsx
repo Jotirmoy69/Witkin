@@ -23,6 +23,7 @@ import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
 import { useBluetoothName } from '@/hooks/useBluetoothName';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
+import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 
 export interface MiniPlayerProps {
@@ -39,7 +40,9 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const device = useBluetoothName();
+  const bluetooth = useBluetoothName();
+  const elsewhere = useOutputStore((s) => s.elsewhere?.name);
+  const device = elsewhere ?? bluetooth;
 
   if (!song) return null;
 
@@ -78,10 +81,10 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
             <Text variant="titleSm" color="ink" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
               {song.title}
             </Text>
-            {/* While a Bluetooth device is playing, its name takes the artist's line. */}
+            {/* While another device is playing, its name takes the artist's line. */}
             {device ? (
               <View style={{ flexDirection: 'row' }}>
-                <OutputDevice name={device} />
+                <OutputDevice name={device} remote={!!elsewhere} />
               </View>
             ) : (
               <Text

@@ -27,11 +27,12 @@ import { Redraw } from '@/components/layout/Redraw';
 import { BusyWatch } from '@/components/layout/BusyWatch';
 import { ThemeReveal } from '@/components/layout/ThemeReveal';
 import { AppChrome } from '@/components/layout/AppChrome';
+import { ContentPane } from '@/components/layout/ContentPane';
 import { WelcomeGate } from '@/components/layout/WelcomeGate';
-import { colors, sizes } from '@/design/tokens';
-import { useResponsive } from '@/hooks/useResponsive';
+import { colors } from '@/design/tokens';
 import { accountsAvailable } from '@/lib/supabase';
 import { startLibrarySync, useAccountStore } from '@/store/accountStore';
+import { startDevices } from '@/store/devicesStore';
 import { useStudioStore } from '@/store/studioStore';
 
 void SplashScreen.preventAutoHideAsync();
@@ -44,12 +45,11 @@ function AppShell() {
   // The compiler would keep the old canvas colour: it cannot see the palette change.
   'use no memo';
   useStudioStore((s) => s.settings.darkMode);
-  const { isWide } = useResponsive();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       {/* Inset the routed content past the left nav rail on wide screens. */}
-      <View style={{ flex: 1, paddingLeft: isWide ? sizes.navRailWidth : 0 }}>
+      <ContentPane>
         <Stack
           // The tabs redraw their own screens.
           screenLayout={({ route, navigation, children }) => (route.name === '(tabs)' ? children : <Redraw navigation={navigation}>{children}</Redraw>)}
@@ -79,7 +79,7 @@ function AppShell() {
             }}
           />
         </Stack>
-      </View>
+      </ContentPane>
 
       {/* Global player + navigation overlay (floats above all routes). */}
       <AppChrome />
@@ -116,6 +116,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     void startLibrarySync();
+    startDevices();
   }, []);
 
   if (!ready) {

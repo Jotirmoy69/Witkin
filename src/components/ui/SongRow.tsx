@@ -20,7 +20,14 @@ export interface SongRowProps {
   index?: number;
   onPress?: () => void;
   trailing?: React.ReactNode;
+  /** In a list whose songs are dragged by holding them; a screen reader moves one place at a time. */
+  onNudge?: (by: -1 | 1) => void;
 }
+
+const MOVES = [
+  { name: 'up', label: 'Move up' },
+  { name: 'down', label: 'Move down' },
+];
 
 export function SongRow({
   song,
@@ -28,6 +35,7 @@ export function SongRow({
   index,
   onPress,
   trailing,
+  onNudge,
 }: SongRowProps) {
   const { play } = useSongActions();
   const currentId = usePlayerStore((s) => s.currentSong()?.id);
@@ -74,10 +82,13 @@ export function SongRow({
         <View style={{ flex: 1, minWidth: 0, overflow: 'hidden', padding: spacing.xs }}>
           <Pressable
             onPress={onPress ?? (() => play(song, context))}
-            onLongPress={() => {
+            // Holding lifts a song that can be dragged; its menu is behind the three dots.
+            onLongPress={onNudge ? undefined : () => {
               haptics.longPress();
               setMenuOpen(true);
             }}
+            accessibilityActions={onNudge ? MOVES : undefined}
+            onAccessibilityAction={onNudge ? ({ nativeEvent }) => onNudge(nativeEvent.actionName === 'up' ? -1 : 1) : undefined}
             onPressIn={press.pressIn}
             onPressOut={press.pressOut}
             accessibilityRole="button"

@@ -1,6 +1,7 @@
 # Builds a signed Android APK on every push to main and publishes it as a
 # GitHub release. The app looks for the newest release to update itself.
-# An unsigned iPhone IPA (ios.yml) is added to the same release afterwards.
+# An unsigned iPhone IPA (ios.yml) and a Windows installer (windows.yml) are added
+# to the same release afterwards.
 #
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
 #   ANDROID_KEYSTORE_BASE64    the signing keystore, base64 encoded
@@ -133,3 +134,26 @@ jobs:
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Version 1.0.$GITHUB_RUN_NUMBER"
           git push --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" altstore
+
+  # Also after the APK, and apart from the iPhone build: neither holds the other back.
+  windows:
+    needs: android
+    uses: ./.github/workflows/windows.yml
+
+  publish-windows:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+
+      # Installed Windows apps read latest.yml, so it goes last, when its installer is there.
+      - name: Add the installer to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "v1.0.$GITHUB_RUN_NUMBER" witkin-*.exe witkin-*.exe.blockmap --clobber
+          gh release upload "v1.0.$GITHUB_RUN_NUMBER" latest.yml --clobber

@@ -17,6 +17,7 @@ import { usePathname } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DesktopChrome } from '@/components/desktop/DesktopChrome';
 import { BottomTabBar } from '@/components/layout/BottomTabBar';
 import { NavRail } from '@/components/layout/NavRail';
 import { Redraw } from '@/components/layout/Redraw';
@@ -25,10 +26,14 @@ import { PlayerHost } from '@/components/player/PlayerHost';
 import { IslandHost } from '@/components/ui/IslandHost';
 import { RestoreDownloadsPrompt } from '@/components/ui/RestoreDownloadsPrompt';
 import { sizes, spacing } from '@/design/tokens';
+import { isDesktop } from '@/desktop/bridge';
 import { useAutoplay } from '@/hooks/useAutoplay';
+import { useOpeningTip } from '@/hooks/useOpeningTip';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useShareDownloads } from '@/hooks/useShareDownloads';
 import { useUpdateCheck } from '@/hooks/useUpdateCheck';
+import { accountsAvailable } from '@/lib/supabase';
+import { useAccountStore } from '@/store/accountStore';
 
 /** Routes presented as full-screen modals — they hide the visible chrome. */
 const MODAL_ROUTES = ['/now-playing', '/queue'];
@@ -42,6 +47,9 @@ export function AppChrome() {
   useAutoplay();
   useShareDownloads();
   useUpdateCheck();
+  // Not behind the welcome page, which covers all of this until someone signs in.
+  const welcomed = useAccountStore((s) => s.email !== null);
+  useOpeningTip(isDesktop || !accountsAvailable || welcomed);
 
   const onModal = MODAL_ROUTES.includes(pathname);
 
@@ -49,12 +57,19 @@ export function AppChrome() {
     <View style={styles.overlay}>
       {/* Audio player — always mounted so playback survives navigation. */}
       <PlayerHost />
-      <Redraw>
-        <IslandHost />
-      </Redraw>
+      {isDesktop ? (
+        <Redraw>
+          <DesktopChrome />
+        </Redraw>
+      ) : null}
+      <View style={styles.island}>
+        <Redraw>
+          <IslandHost />
+        </Redraw>
+      </View>
       <RestoreDownloadsPrompt />
 
-      {isWide ? (
+      {isDesktop ? null : isWide ? (
         <>
           {/* Left navigation rail, full height, always visible on wide screens. */}
           <View style={[styles.rail, { paddingTop: insets.top }]}>
@@ -91,6 +106,15 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    pointerEvents: 'box-none',
+  },
+  island: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 100,
     pointerEvents: 'box-none',
   },
   rail: {

@@ -13,11 +13,12 @@ import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
+import { isDesktop } from '@/desktop/bridge';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { useSleepStore } from '@/store/sleepStore';
 
 /** The web player has no sleep timer. */
-export const sleepTimerAvailable = Platform.OS !== 'web';
+export const sleepTimerAvailable = Platform.OS !== 'web' || isDesktop;
 
 const MINUTES = [5, 15, 30, 45, 60];
 const SONGS = [1, 2, 3, 5];

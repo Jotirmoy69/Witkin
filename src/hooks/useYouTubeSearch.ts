@@ -7,10 +7,11 @@
  * - Surfaces a typed error kind so the UI can show the right empty state.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { searchVideos } from '@/api/youtube';
 
+import { isDesktop } from '@/desktop/bridge';
 import type { ApiErrorKind, Song } from '@/types';
 
 import { useBusy } from '@/store/busyStore';
@@ -21,6 +22,8 @@ export interface UseYouTubeSearchResult {
   query: string;
   submittedQuery: string;
   setQuery: (value: string) => void;
+  /** Fill in the box and search for it at once. */
+  search: (text: string) => void;
   submitSearch: () => void;
   status: SearchStatus;
   results: Song[];
@@ -86,7 +89,13 @@ export function useYouTubeSearch(): UseYouTubeSearchResult {
     };
   }, [submittedQuery]);
 
-  useBusy('search', status === 'loading' ? 'Searching' : null);
+  // The desktop app shows the wait under its search box instead.
+  useBusy('search', status === 'loading' && !isDesktop ? 'Searching' : null);
 
-  return { query, submittedQuery, setQuery, submitSearch: () => setSubmittedQuery(query.trim()), status, results, errorKind, errorMessage };
+  const search = useCallback((text: string) => {
+    setQuery(text);
+    setSubmittedQuery(text.trim());
+  }, []);
+
+  return { query, submittedQuery, setQuery, search, submitSearch: () => setSubmittedQuery(query.trim()), status, results, errorKind, errorMessage };
 }

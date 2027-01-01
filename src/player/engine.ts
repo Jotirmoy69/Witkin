@@ -10,6 +10,7 @@ import TrackPlayer, { Event, PlaybackState, PlayerCommand, RepeatMode, type Medi
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import { resolvePlayableUri } from '@/lib/audioCache';
+import { playsElsewhere, useOutputStore } from '@/store/outputStore';
 import { planUpcoming, usePlayerStore } from '@/store/playerStore';
 import { startSleepTimer } from '@/store/sleepStore';
 import { toast } from '@/store/toastStore';
@@ -108,6 +109,7 @@ export function startPlayerEngine() {
     setTimeout(() => {
       adopt();
       usePlayerStore.subscribe(sync);
+      useOutputStore.subscribe(sync);
       sync();
       setInterval(pollProgress, 500);
     }, 300);
@@ -127,7 +129,19 @@ function adopt() {
   usePlayerStore.setState({ isPlaying: playing });
 }
 
+/** Another device has the music: silence, and nothing loaded that could start. */
+function rest() {
+  if (!loadedKey) return;
+  loadedKey = '';
+  loadedId = null;
+  playing = false;
+  plannedFrom = [];
+  TrackPlayer.pause();
+  TrackPlayer.clear();
+}
+
 function sync() {
+  if (playsElsewhere()) return rest();
   const state = store();
   const key = keyOf(state);
   if (key !== loadedKey) {

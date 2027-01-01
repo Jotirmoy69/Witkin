@@ -5,19 +5,22 @@
  * `owner` is whose library is on this phone, and `dirty` says it has changes the
  * cloud has not seen. Together they decide which copy wins:
  *  · first sign-in on this phone: both are combined
- *  · same listener, unsaved changes: the phone's copy is saved
+ *  · same listener, unsaved changes: they are added to whatever the cloud has,
+ *    using `base`, the library as it was when the two last matched
  *  · otherwise: the cloud's copy is taken
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
-import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { mergeLibraries, toCloud, type CloudLibrary } from '@/lib/cloudLibrary';
-import { accountsAvailable, GOOGLE_WEB_CLIENT_ID, supabase } from '@/lib/supabase';
+import { isDesktop } from '@/desktop/bridge';
+import { cancelGoogle, prepareGoogle, signInWithGoogle, signOutOfGoogle } from '@/lib/googleAccount';
+import { mergeChanges, sameContents, toBase, type LibraryBase } from '@/lib/libraryMerge';
+import { accountsAvailable, supabase } from '@/lib/supabase';
 import { startStateSync, syncState } from '@/store/cloudStateStore';
 import { DOWNLOADED_PLAYLIST_ID, MAX_PLAYLISTS, MAX_SONGS, useLibraryStore } from '@/store/libraryStore';
 import { useLikesStore } from '@/store/likesStore';
@@ -30,8 +33,13 @@ interface AccountState {
   photo: string | null;
   owner: string | null;
   dirty: boolean;
+  base: LibraryBase | null;
+  /** When the cloud's copy was last changed, as far as this device knows. */
+  version: string | null;
   busy: boolean;
   signIn: () => Promise<void>;
+  /** Stops waiting for the browser. */
+  cancelSignIn: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -46,8 +54,13 @@ const fingerprint = () => JSON.stringify(toCloud(phoneLibrary()));
 /** The library as last looked at, to tell real changes from downloads and the like. */
 let seen = '';
 let applying = false;
-/** Each column of the library as last sent, while the app runs. */
-const sentColumns: Record<string, string> = {};
+const listeners = new Set<() => void>();
+
+/** Calls back after this device has saved a change for the others to fetch. */
+export const onLibrarySaved = (saved: () => void) => {
+  listeners.add(saved);
+  return () => listeners.delete(saved);
+};
 
 function googleProfile(user: User | null | undefined) {
   const info = (user?.user_metadata ?? {}) as { full_name?: string; name?: string; avatar_url?: string; picture?: string };
@@ -87,20 +100,16 @@ export const useAccountStore = create<AccountState>()(
       photo: null,
       owner: null,
       dirty: false,
+      base: null,
+      version: null,
       busy: false,
 
       signIn: async () => {
         set({ busy: true });
         try {
-          await GoogleSignin.hasPlayServices();
-          const response = await GoogleSignin.signIn();
-          if (!isSuccessResponse(response) || !response.data.idToken) return;
-          const { data, error } = await supabase.auth.signInWithIdToken({
-            provider: 'google',
-            token: response.data.idToken,
-          });
-          if (error) throw error;
-          set(googleProfile(data.user));
+          const user = await signInWithGoogle();
+          if (!user) return;
+          set(googleProfile(user));
           await syncLibrary();
           await syncState();
         } catch (error) {
@@ -113,6 +122,8 @@ export const useAccountStore = create<AccountState>()(
         }
       },
 
+      cancelSignIn: cancelGoogle,
+
       signOut: async () => {
         set({ busy: true });
         try {
@@ -122,7 +133,7 @@ export const useAccountStore = create<AccountState>()(
             return;
           }
           await supabase.auth.signOut({ scope: 'local' });
-          await GoogleSignin.signOut();
+          await signOutOfGoogle();
           set({ email: null, name: null, photo: null });
         } finally {
           set({ busy: false });
@@ -132,10 +143,19 @@ export const useAccountStore = create<AccountState>()(
     {
       name: 'witkin-account',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ email: state.email, name: state.name, photo: state.photo, owner: state.owner, dirty: state.dirty }),
+      partialize: (state) => ({ email: state.email, name: state.name, photo: state.photo, owner: state.owner, dirty: state.dirty, base: state.base, version: state.version }),
     },
   ),
 );
+
+interface LibraryRow {
+  playlists: CloudLibrary['playlists'];
+  liked_songs: CloudLibrary['likedSongs'];
+  liked_artists: CloudLibrary['likedArtists'];
+  updated_at: string;
+}
+
+const EMPTY: CloudLibrary = { playlists: [], likedSongs: [], likedArtists: [] };
 
 async function runSync(): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
@@ -145,63 +165,68 @@ async function runSync(): Promise<boolean> {
   useAccountStore.setState(googleProfile(user));
 
   const before = fingerprint();
-  const { owner, dirty } = useAccountStore.getState();
-  // With changes of our own to send, the saved copy is not read: ours replaces it.
-  const sending = owner === user.id && dirty;
-  const { data: row, error } = await supabase
-    .from('user_library')
-    .select(sending ? 'user_id' : 'playlists, liked_songs, liked_artists')
-    .returns<{ playlists?: CloudLibrary['playlists']; liked_songs?: CloudLibrary['likedSongs']; liked_artists?: CloudLibrary['likedArtists'] }[]>()
-    .maybeSingle();
+  const { owner, dirty, base, version } = useAccountStore.getState();
+  const sameOwner = owner === user.id;
+
+  // The small question first: most of the time nothing has changed anywhere.
+  const head = await supabase.from('user_library').select('updated_at').maybeSingle<{ updated_at: string }>();
+  if (head.error) throw head.error;
+  const unchanged = sameOwner && !!head.data && head.data.updated_at === version;
+  if (unchanged && !dirty && fingerprint() === before) return true;
+
+  const { data: row, error } = unchanged || !head.data
+    ? { data: null, error: null }
+    : await supabase
+        .from('user_library')
+        .select('playlists, liked_songs, liked_artists, updated_at')
+        .maybeSingle<LibraryRow>();
   if (error) throw error;
   // Something changed while we waited: go again with the newer copy.
   if (fingerprint() !== before) return runSync();
 
-  const cloud: CloudLibrary = {
-    playlists: row?.playlists ?? [],
-    likedSongs: row?.liked_songs ?? [],
-    likedArtists: row?.liked_artists ?? [],
-  };
-  const sameOwner = owner === user.id;
-  let push: CloudLibrary | null = null;
+  const mine = toCloud(phoneLibrary());
+  const cloud = row ? { playlists: row.playlists, likedSongs: row.liked_songs, likedArtists: row.liked_artists } : EMPTY;
+  let result = cloud;
+  if (owner === null) result = mergeLibraries(mine, cloud);
+  else if (unchanged || (sameOwner && !head.data)) result = mine;
+  else if (sameOwner && dirty) result = base ? mergeChanges(base, mine, cloud) : mergeLibraries(mine, cloud);
+  if (result !== mine) applyToPhone(result);
+  const sent = fingerprint();
 
-  if (owner === null) {
-    push = mergeLibraries(toCloud(phoneLibrary()), cloud);
-    applyToPhone(push);
-  } else if (sameOwner && (dirty || !row)) {
-    push = toCloud(phoneLibrary());
-  } else {
-    applyToPhone(cloud);
-  }
-  useAccountStore.setState({ owner: user.id });
+  let savedAt = row?.updated_at ?? head.data?.updated_at ?? null;
+  const columns = { playlists: result.playlists, liked_songs: result.likedSongs, liked_artists: result.likedArtists };
+  // Against what the cloud is known to hold, so an unchanged column is not sent again.
+  const known = unchanged && base ? { playlists: base.playlists, liked_songs: base.likedSongs, liked_artists: base.likedArtists } : null;
+  const now = toBase(result);
+  const nowBase = { playlists: now.playlists, liked_songs: now.likedSongs, liked_artists: now.likedArtists };
+  const changed = (Object.keys(columns) as (keyof typeof columns)[]).filter((name) =>
+    known ? !sameContents(known[name], nowBase[name]) : !row || !sameContents(row[name], columns[name]),
+  );
 
-  if (push) {
-    const sent = fingerprint();
-    const columns = { playlists: push.playlists, liked_songs: push.likedSongs, liked_artists: push.likedArtists };
-    const now = Object.entries(columns).map(([name, value]) => [name, JSON.stringify(value)] as const);
-    // A column that has not changed since we last sent it is left out.
-    const changed = now.filter(([name, text]) => !row || sentColumns[name] !== `${user.id}${text}`);
-    const saved = changed.length
-      ? await supabase
-          .from('user_library')
-          .upsert({ user_id: user.id, ...Object.fromEntries(changed.map(([name]) => [name, columns[name as keyof typeof columns]])) })
-      : { error: null };
-    if (saved.error) {
-      useAccountStore.setState({ dirty: true });
-      throw saved.error;
+  if (changed.length && (owner === null || dirty || !head.data)) {
+    const values = Object.fromEntries(changed.map((name) => [name, columns[name]]));
+    const table = supabase.from('user_library');
+    // Only over the copy we looked at: another device may have saved in the meantime.
+    const saved = head.data
+      ? await table.update(values).eq('user_id', user.id).eq('updated_at', savedAt!).select('updated_at').maybeSingle<{ updated_at: string }>()
+      : await table.insert({ user_id: user.id, ...values }).select('updated_at').maybeSingle<{ updated_at: string }>();
+    if (saved.error || !saved.data) {
+      // What is here now holds our changes and the cloud's, so that is what it is compared with next time.
+      useAccountStore.setState({ owner: user.id, dirty: true, ...(row ? { base: toBase(cloud), version: savedAt } : null) });
+      if (saved.error) throw saved.error;
+      return runSync();
     }
-    for (const [name, text] of changed) sentColumns[name] = `${user.id}${text}`;
-    useAccountStore.setState({ dirty: fingerprint() !== sent });
-  } else {
-    useAccountStore.setState({ dirty: false });
+    savedAt = saved.data.updated_at;
+    listeners.forEach((listener) => listener());
   }
+  useAccountStore.setState({ owner: user.id, dirty: fingerprint() !== sent, base: now, version: savedAt });
   return true;
 }
 
 let queue: Promise<boolean> = Promise.resolve(true);
 
 /** One sync at a time. False when the library could not be saved. */
-function syncLibrary(): Promise<boolean> {
+export function syncLibrary(): Promise<boolean> {
   queue = queue.then(() =>
     runSync().catch((error) => {
       console.warn('Library sync failed', error);
@@ -231,7 +256,7 @@ let started = false;
 export async function startLibrarySync(): Promise<void> {
   if (!accountsAvailable || started) return;
   started = true;
-  GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+  prepareGoogle();
   // Syncing before the saved library is read would overwrite the cloud with an empty one.
   await Promise.all([hydrated(useLibraryStore), hydrated(useLikesStore), hydrated(useAccountStore)]);
   seen = fingerprint();
@@ -251,6 +276,8 @@ export async function startLibrarySync(): Promise<void> {
   AppState.addEventListener('change', (state) => {
     if (state === 'active' || useAccountStore.getState().dirty) void syncLibrary();
   });
+  // A window can stay open for days, with nothing to say the phone has changed something.
+  if (isDesktop) setInterval(() => void syncLibrary(), 60_000);
   void syncLibrary();
   void startStateSync();
 }

@@ -30,6 +30,7 @@ import { Text } from '@/components/ui/Text';
 import { TopFade } from '@/components/ui/TopFade';
 import { IslandHost } from '@/components/ui/IslandHost';
 import { fonts } from '@/design/tokens';
+import { isDesktop } from '@/desktop/bridge';
 import { accountsAvailable } from '@/lib/supabase';
 import { useAccountStore } from '@/store/accountStore';
 
@@ -201,6 +202,8 @@ function Welcome() {
 
 export function WelcomeGate() {
   const email = useAccountStore((s) => s.email);
+  // The Windows app can be used without an account; its top bar offers one.
+  if (isDesktop) return null;
   // Mounted only while needed, so the entrance plays again after signing out.
   return accountsAvailable && !email ? <Welcome /> : null;
 }

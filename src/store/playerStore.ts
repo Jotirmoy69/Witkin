@@ -104,6 +104,8 @@ interface PlayerState {
   removeFromQueue: (songId: string) => void;
   clearQueue: () => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
+  /** Put a coming song at place `to` among those after the current one. */
+  moveUpcoming: (songId: string, to: number) => void;
   saveQueueSnapshot: () => void;
   restoreQueueSnapshot: () => void;
 
@@ -506,6 +508,22 @@ export const usePlayerStore = create<PlayerState>()(
       currentIndex: Math.max(0, Math.min(nextIndex, nextQueue.length - 1)),
     });
   },
+
+  moveUpcoming: (songId, to) =>
+    set((state) => {
+      const head = state.queue.slice(0, state.currentIndex + 1);
+      const coming = state.queue.slice(state.currentIndex + 1);
+      const from = coming.findIndex((s) => s.id === songId);
+      const place = Math.max(0, Math.min(to, coming.length - 1));
+      if (from < 0 || from === place) return state;
+      const [song] = coming.splice(from, 1);
+      coming.splice(place, 0, song);
+      // Queued songs play first, and shuffle picks at random. Everything up to the last
+      // song put somewhere by hand counts as queued, so the order on screen is what plays.
+      const lastQueued = coming.findLastIndex((s) => state.queuedIds.includes(s.id));
+      const byHand = Math.max(lastQueued, state.shuffle ? place : -1);
+      return { queue: [...head, ...coming], queuedIds: coming.slice(0, byHand + 1).map((s) => s.id) };
+    }),
 
   saveQueueSnapshot: () => {
     const { queue, currentIndex, position } = get();

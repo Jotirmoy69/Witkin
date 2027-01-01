@@ -1,3 +1,5 @@
+const path = require('node:path');
+
 const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
 
@@ -23,6 +25,15 @@ config.resolver = {
   ...resolver,
   assetExts: resolver.assetExts.filter((ext) => ext !== 'svg'),
   sourceExts: [...resolver.sourceExts, 'svg'],
+};
+
+// expo-file-system has no web version; the Windows app brings its own.
+const FILE_SYSTEM = path.join(__dirname, 'src/desktop/fileSystem.ts');
+config.resolver.resolveRequest = (context, name, platform) => {
+  if (platform === 'web' && name === 'expo-file-system') return { type: 'sourceFile', filePath: FILE_SYSTEM };
+  // An extra of @rntp/player for streaming formats this app does not use.
+  if (platform === 'web' && name.startsWith('shaka-player')) return { type: 'empty' };
+  return context.resolveRequest(context, name, platform);
 };
 
 module.exports = withNativeWind(config, { input: './src/global.css' });

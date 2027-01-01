@@ -26,6 +26,8 @@ import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useYouTubeSearch } from '@/hooks/useYouTubeSearch';
 import { usePlayerStore } from '@/store/playerStore';
+import { isDesktop } from '@/desktop/bridge';
+import { useSearchBoxStore } from '@/store/searchBoxStore';
 import { useStudioStore } from '@/store/studioStore';
 
 const TABS: { id: 'songs' | BrowseKind; label: string }[] = [
@@ -43,7 +45,7 @@ function Heading({ children }: { children: string }) {
 }
 
 export function SearchScreen() {
-  const { query, submittedQuery, setQuery, submitSearch, status, results, errorKind, errorMessage } = useYouTubeSearch();
+  const { query, submittedQuery, setQuery, search, submitSearch, status, results, errorKind, errorMessage } = useYouTubeSearch();
   const pushHistory = useStudioStore((s) => s.pushSearchHistory);
   const recents = usePlayerStore((s) => s.recentlyPlayed);
   const recentRow = recents;
@@ -52,8 +54,14 @@ export function SearchScreen() {
   // Songs keeps its own states below; the other two load when their chip is picked.
   const browsing = searched && tab !== 'songs' ? tab : null;
 
+  // The desktop app searches from its top bar.
+  const boxText = useSearchBoxStore((s) => s.text);
   useEffect(() => {
-    if ((status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);
+    if (isDesktop) search(boxText);
+  }, [boxText, search]);
+
+  useEffect(() => {
+    if (!isDesktop && (status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);
   }, [status, submittedQuery, pushHistory]);
 
   const runSearch = () => {
@@ -64,6 +72,7 @@ export function SearchScreen() {
   return (
     <Screen scroll={false} padded={false}>
       <View style={{ paddingHorizontal: spacing.base, gap: spacing.base, marginBottom: spacing.lg }}>
+        {isDesktop ? null : <>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text variant="displayLg">Search</Text>
           <HeaderActionButton label="Open settings" onPress={() => router.navigate('/studio')}>
@@ -107,6 +116,7 @@ export function SearchScreen() {
           ) : null}
           <Button label="Search" variant="secondary" onPress={runSearch} style={{ height: 36, alignSelf: 'center' }} />
         </View>
+        </>}
 
         {searched ? (
           <SegmentedControl options={TABS} value={tab} onChange={setTab} />

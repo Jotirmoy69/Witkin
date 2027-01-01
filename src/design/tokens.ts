@@ -47,6 +47,7 @@ const light = {
   // lighter (cream) on top of it, lifted by a hairline + soft shadow.
   canvas: '#eae7e2', // page background (warm greige)
   canvasSoft: '#eae7e2',
+  frame: '#d9d5ce', // behind the panels of the desktop app
   canvasDeep: '#131313', // dark surface: bottom bar, mini-player, context menu, vinyl body
   surfaceCard: '#f5f3f1', // light cards + song rows
   surfaceStrong: '#ebe7e3', // vinyl label / pressed light state
@@ -112,6 +113,7 @@ const dark: Palette = {
   hairlineStrong: 'rgba(255, 255, 255, 0.22)',
   canvas: '#0f0f0e',
   canvasSoft: '#0f0f0e',
+  frame: '#000000',
   canvasDeep: '#262523',
   surfaceCard: '#1b1a19',
   surfaceStrong: '#2a2927',

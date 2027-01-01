@@ -1,3 +1,3 @@
-import { HomeScreen } from '@/screens/HomeScreen';
+import HomeRoute from '@/screens/HomeRoute';
 
-export default HomeScreen;
+export default HomeRoute;

@@ -4,18 +4,18 @@
  */
 
 import { ArrowDownCircle, CheckCircle2 } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui/Text';
 import { colors } from '@/design/tokens';
+import { useIslandTop } from '@/hooks/useIslandTop';
+import { COMPACT } from '@/lib/islandPlace';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useUpdateStore } from '@/store/updateStore';
 
-/** The compact island of an iPhone 17 Pro Max, in points. */
-const MINI = { width: 250, height: 36.67 };
 const MARK = 22;
 const STROKE = 3;
 const RADIUS = (MARK - STROKE) / 2;
@@ -57,6 +57,17 @@ function Spinner() {
   );
 }
 
+/** Round the camera it is as wide as an iPhone's, to leave the middle clear; elsewhere only as wide as it needs. */
+function Mini({ label, children }: { label?: string; children?: ReactNode }) {
+  const roundCamera = useIslandTop() !== null;
+
+  return (
+    <View style={[styles.mini, roundCamera && styles.wide]} accessibilityLabel={label} accessibilityLiveRegion="polite">
+      {children}
+    </View>
+  );
+}
+
 function Count({ children }: { children: string }) {
   return (
     <Text variant="bodySm" color="onDark" style={styles.count}>
@@ -70,17 +81,17 @@ export function UpdateMini() {
   const percent = `${Math.round(progress * 100)}%`;
 
   return (
-    <View style={styles.mini} accessibilityLabel={`Downloading the update, ${percent}`} accessibilityLiveRegion="polite">
+    <Mini label={`Downloading the update, ${percent}`}>
       <ArrowDownCircle size={MARK} color={colors.onDark} />
       <Count>{percent}</Count>
-    </View>
+    </Mini>
   );
 }
 
 export function SongsMini() {
   const run = useDownloadStore((s) => s.run);
   const active = useDownloadStore((s) => s.active);
-  if (!run) return <View style={styles.mini} />;
+  if (!run) return <Mini />;
 
   const total = run.ids.length;
   const done = run.ids.filter((id) => run.ended[id]).length;
@@ -89,30 +100,31 @@ export function SongsMini() {
   const arrived = run.ids.reduce((sum, id) => sum + (id in run.ended ? 1 : (active[id]?.bytesWritten ?? 0)), 0);
 
   return (
-    <View style={styles.mini} accessibilityLabel={`${done} of ${total} songs downloaded`} accessibilityLiveRegion="polite">
+    <Mini label={`${done} of ${total} songs downloaded`}>
       {over && done === total ? <CheckCircle2 size={MARK} color={colors.onDark} /> : <Ring progress={arrived / total} />}
       <Count>{`${done}/${total}`}</Count>
-    </View>
+    </Mini>
   );
 }
 
 export function BusyMini({ label, progress }: { label: string; progress: number | null }) {
   return (
-    <View style={styles.mini} accessibilityLabel={label} accessibilityLiveRegion="polite">
+    <Mini label={label}>
       {progress === null ? <Spinner /> : <Ring progress={progress} />}
       <Count>{label}</Count>
-    </View>
+    </Mini>
   );
 }
 
 const styles = StyleSheet.create({
   mini: {
-    width: MINI.width,
-    height: MINI.height,
-    paddingHorizontal: 12,
+    height: COMPACT.height,
+    paddingHorizontal: 11,
+    gap: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  wide: { width: COMPACT.width },
   count: { fontVariant: ['tabular-nums'] },
 });

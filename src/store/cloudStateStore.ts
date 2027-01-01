@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { applyParts, onPartsChanged, resetParts, snapshot, type Part, type Parts } from '@/lib/cloudState';
+import { isDesktop } from '@/desktop/bridge';
 import { supabase } from '@/lib/supabase';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useEqualizerStore } from '@/store/equalizerStore';
@@ -25,6 +26,12 @@ import type { Song } from '@/types';
 /** Soon after a change, and now and then for the listening time. */
 const SOON_MS = 5000;
 const EVERY_MS = 5 * 60 * 1000;
+
+/**
+ * Parts the Windows app leaves to the phone: it would write its own downloads,
+ * equalizer and listening time over the phone's.
+ */
+const PHONE_ONLY: Part[] = isDesktop ? ['downloads', 'equalizer', 'settings', 'stats'] : [];
 
 interface CloudState {
   /** Whose state is on this phone. */
@@ -84,6 +91,15 @@ async function run(): Promise<boolean> {
     const parts = Object.fromEntries(saved.data.map((row) => [row.key, row.value])) as Partial<Parts>;
     // Someone else used this phone before: nothing of theirs comes along.
     if (useCloudStateStore.getState().user !== null) resetParts();
+    if (isDesktop) {
+      delete parts.downloads;
+      delete parts.equalizer;
+      // Signing in must not stop the song that is on.
+      if (usePlayerStore.getState().isPlaying) {
+        delete parts.queue;
+        delete parts.playing;
+      }
+    }
     applyParts(parts);
     const songs: Song[] = parts.downloads?.songs ?? [];
     const { records } = useDownloadStore.getState();
@@ -95,7 +111,7 @@ async function run(): Promise<boolean> {
   const { sent, downloads } = useCloudStateStore.getState();
   const parts = snapshot(downloads);
   const now = prints(parts, Object.keys(parts));
-  const changed = (Object.keys(parts) as Part[]).filter((key) => now[key] !== sent[key]);
+  const changed = (Object.keys(parts) as Part[]).filter((key) => !PHONE_ONLY.includes(key) && now[key] !== sent[key]);
   if (!changed.length) return true;
 
   const { error } = await supabase

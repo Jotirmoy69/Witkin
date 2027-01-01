@@ -14,6 +14,7 @@
 
 import { useEffect } from 'react';
 
+import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
 
@@ -24,14 +25,16 @@ export function useAutoplay(): void {
   const currentIndex = usePlayerStore((s) => s.currentIndex);
   const queueLength = usePlayerStore((s) => s.queue.length);
   const autoplayQueueLength = usePlayerStore((s) => s.autoplayQueue.length);
+  // The device that plays looks after its own queue.
+  const elsewhere = useOutputStore((s) => s.elsewhere !== null);
   const ensureAutoplay = useRecommendationStore((s) => s.ensureAutoplay);
 
   useEffect(() => {
-    if (currentIndex < 0 || queueLength === 0) return;
+    if (elsewhere || currentIndex < 0 || queueLength === 0) return;
     // Remaining = upcoming userQueue tracks + everything in the autoplay reserve.
     const remaining = queueLength - 1 - currentIndex + autoplayQueueLength;
     if (remaining >= MIN_REMAINING) return;
     const seed = usePlayerStore.getState().currentSong();
     if (seed) ensureAutoplay(seed);
-  }, [currentIndex, queueLength, autoplayQueueLength, ensureAutoplay]);
+  }, [currentIndex, queueLength, autoplayQueueLength, elsewhere, ensureAutoplay]);
 }

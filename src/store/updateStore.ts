@@ -5,11 +5,20 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { downloadUpdate, findUpdate, installApk, openReleasePage, type Update } from '@/lib/appUpdate';
+import {
+  downloadUpdate,
+  findUpdate,
+  installApk,
+  openReleasePage,
+  restartToUpdate,
+  updatesItself,
+  type Update,
+} from '@/lib/appUpdate';
 import { busy } from '@/store/busyStore';
 import { toast } from '@/store/toastStore';
 
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const CHECK_EVERY = updatesItself ? HOUR : 24 * HOUR;
 
 interface UpdateState {
   lastCheck: number;
@@ -20,7 +29,7 @@ interface UpdateState {
   progress: number | null;
   /** `manual` is the Settings button: it always checks and reports the result. */
   check: (manual?: boolean) => Promise<void>;
-  /** Installs the update on Android; opens its download page on an iPhone. */
+  /** Installs the update on Android and Windows; opens its download page on iPhones. */
   install: () => Promise<void>;
   dismiss: () => void;
 }
@@ -34,11 +43,17 @@ export const useUpdateStore = create<UpdateState>()(
       progress: null,
 
       check: async (manual = false) => {
-        if (get().checking || (!manual && Date.now() - get().lastCheck < DAY)) return;
+        if (get().checking || (!manual && Date.now() - get().lastCheck < CHECK_EVERY)) return;
         set({ checking: true });
         if (manual) busy.set('update-check', 'Checking');
         try {
           const update = await findUpdate();
+          // Offered once it is here, so that a restart is all it takes.
+          if (update && updatesItself) {
+            await downloadUpdate(update, (value) => {
+              if (manual) busy.set('update-check', 'Updating', value);
+            });
+          }
           set({ lastCheck: Date.now(), update });
           if (manual && !update) toast.info('You have the latest version.');
         } catch (error) {
@@ -53,7 +68,16 @@ export const useUpdateStore = create<UpdateState>()(
       install: async () => {
         const { update, progress } = get();
         if (!update || progress !== null) return;
-        if (Platform.OS === 'ios') {
+        if (updatesItself) {
+          try {
+            await restartToUpdate();
+          } catch (error) {
+            console.warn('Update failed', error);
+            toast.error('The update could not be installed.');
+          }
+          return;
+        }
+        if (Platform.OS !== 'android') {
           try {
             await openReleasePage(update);
             set({ update: null });

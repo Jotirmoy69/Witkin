@@ -139,7 +139,7 @@ function Trending({ id }: { id: string }) {
 }
 
 /** Chips in columns that scroll sideways, so dozens of genres stay short. */
-function Moods({ group }: { group: MoodGroup }) {
+export function Moods({ group }: { group: MoodGroup }) {
   const perColumn = 3;
   const columns = Array.from({ length: Math.ceil(group.moods.length / perColumn) }, (_, i) =>
     group.moods.slice(i * perColumn, (i + 1) * perColumn),

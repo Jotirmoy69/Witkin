@@ -19,6 +19,9 @@
 import { useEffect, useRef } from 'react';
 import type { PLAYER_STATES, YoutubeIframeRef } from 'react-native-youtube-iframe';
 
+import '@/desktop/fetch';
+import { DesktopPlayerHost } from '@/components/player/DesktopPlayerHost';
+import { isDesktop } from '@/desktop/bridge';
 import { useYouTubePlayer } from '@/hooks/useYouTubePlayer';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -75,7 +78,10 @@ function loadYouTubeAPI(): Promise<void> {
   return apiPromise;
 }
 
-export function PlayerHost() {
+/** The Windows app plays songs itself; only a plain browser needs YouTube's player. */
+export const PlayerHost = isDesktop ? DesktopPlayerHost : YouTubePlayerHost;
+
+function YouTubePlayerHost() {
   const { playerRef, videoId, play, loadingTrack, onReady, onChangeState, onError } = useYouTubePlayer();
   const volume = usePlayerStore((s) => s.volume);
 

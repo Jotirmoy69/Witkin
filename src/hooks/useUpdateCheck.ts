@@ -1,8 +1,9 @@
-/** useUpdateCheck - looks for a new release once a day, when the app is opened or brought back. */
+/** useUpdateCheck - looks for a new release now and then, when the app is opened or brought back. */
 
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 
+import { updatesAvailable } from '@/lib/appUpdate';
 import { useUpdateStore } from '@/store/updateStore';
 
 export function useUpdateCheck() {
@@ -10,7 +11,7 @@ export function useUpdateCheck() {
 
   useEffect(() => {
     // A development build cannot be replaced by a release build, so don't ask.
-    if (Platform.OS === 'web' || __DEV__) return;
+    if (!updatesAvailable || __DEV__) return;
     const checkIfDue = () => void check();
     if (useUpdateStore.persist.hasHydrated()) checkIfDue();
     const stopHydration = useUpdateStore.persist.onFinishHydration(checkIfDue);

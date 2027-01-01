@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, EllipsisVertical, MicVocal, Pause, Play, Repeat, Repeat1, Share2, SkipForward } from 'lucide-react-native';
 
 import { LyricsSheet } from '@/components/player/LyricsSheet';
+import { DevicesButton } from '@/components/player/DevicesButton';
 import { OutputDevice } from '@/components/player/OutputDevice';
 import { SleepTimerButton } from '@/components/player/SleepTimer';
 import { Artwork, useShowsPoster } from '@/components/ui/Artwork';
@@ -42,6 +43,7 @@ import { project, rubberband, springs } from '@/design/motion';
 import { useBluetoothName } from '@/hooks/useBluetoothName';
 import { shareSong } from '@/lib/shareSong';
 import { colors, rounded, spacing } from '@/design/tokens';
+import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 
 export function NowPlayingScreen() {
@@ -62,6 +64,7 @@ export function NowPlayingScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const device = useBluetoothName();
+  const elsewhere = useOutputStore((s) => s.elsewhere !== null);
   const rotation = useSharedValue(0);
 
   useEffect(() => {
@@ -259,8 +262,9 @@ export function NowPlayingScreen() {
         </View>
 
         {/* Where the sound is going. The row keeps its height, so nothing jumps. */}
-        <View style={{ height: 20, flexDirection: 'row', justifyContent: 'center', paddingHorizontal: spacing.xl, marginBottom: insets.bottom + spacing.base }}>
-          {device ? <OutputDevice name={device} size={14} /> : null}
+        <View style={{ height: 20, flexDirection: 'row', justifyContent: 'center', gap: spacing.base, paddingHorizontal: spacing.xl, marginBottom: insets.bottom + spacing.base }}>
+          {device && !elsewhere ? <OutputDevice name={device} size={14} /> : null}
+          <DevicesButton />
         </View>
 
         <SongMenu song={song} visible={menuOpen} onClose={() => setMenuOpen(false)} />

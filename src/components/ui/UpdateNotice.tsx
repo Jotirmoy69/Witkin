@@ -8,7 +8,12 @@ import { Text } from '@/components/ui/Text';
 import { colors, rounded, sizes, spacing, themed } from '@/design/tokens';
 import { useUpdateStore } from '@/store/updateStore';
 
-const ios = Platform.OS === 'ios';
+const action = Platform.select({ ios: 'Download', android: 'Update', default: 'Restart' });
+const how = Platform.select({
+  ios: 'Update it in SideStore or AltStore, or install the new IPA over this app.',
+  android: 'Android will ask you to confirm the install.',
+  default: 'It goes in when you close the app, or restart now.',
+});
 
 export function UpdateNotice({ width }: { width: number }) {
   const version = useUpdateStore((s) => s.update?.version);
@@ -22,9 +27,7 @@ export function UpdateNotice({ width }: { width: number }) {
         Update available
       </Text>
       <Text variant="bodySm" color="onDarkSoft">
-        {ios
-          ? `Version ${version} is ready. Update it in SideStore or AltStore, or install the new IPA over this app.`
-          : `Version ${version} is ready. Android will ask you to confirm the install.`}
+        {`Version ${version} is ready. ${how}`}
       </Text>
       <View style={styles.actions}>
         <PressableScale
@@ -37,7 +40,7 @@ export function UpdateNotice({ width }: { width: number }) {
           </Text>
         </PressableScale>
         <Button
-          label={progress === null ? (ios ? 'Download' : 'Update') : `Downloading ${Math.round(progress * 100)}%`}
+          label={progress === null ? action : `Downloading ${Math.round(progress * 100)}%`}
           variant="secondary"
           onPress={() => void install()}
         />

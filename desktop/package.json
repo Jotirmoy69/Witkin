@@ -1,0 +1,62 @@
+{
+  "name": "witkins-desktop",
+  "productName": "Witkins",
+  "version": "1.3.3",
+  "description": "A personal music player",
+  "author": "Jotirmoy",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "web": "cd .. && npx expo export --platform web --output-dir desktop/web",
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.jotirmoy.witkin.desktop",
+    "directories": {
+      "output": "out",
+      "buildResources": "."
+    },
+    "files": [
+      "main.js",
+      "files.js",
+      "proxy.js",
+      "signin.js",
+      "updater.js",
+      "preload.js",
+      "package.json",
+      "web/**/*"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "witkin-setup.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Jotirmoy69",
+      "repo": "Witkin"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

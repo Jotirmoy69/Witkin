@@ -26,6 +26,16 @@ export interface Update {
   page: string;
 }
 
+/** False where a release cannot replace the app, such as a browser. */
+export const updatesAvailable = true;
+
+/** Only the Windows app downloads a release by itself; see `appUpdate.web.ts`. */
+export const updatesItself: boolean = false;
+
+export async function restartToUpdate(): Promise<void> {
+  throw new Error('Only the Windows app restarts to update');
+}
+
 export const installedVersion = () =>
   `${Application.nativeApplicationVersion ?? '?'} (build ${Application.nativeBuildVersion ?? '?'})`;
 

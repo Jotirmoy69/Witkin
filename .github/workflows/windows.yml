@@ -1,0 +1,68 @@
+# Builds the Windows installer and checks that the app opens. release.yml runs it
+# for every release; push to a branch named windows/... to try a build without one.
+# The installer is not signed, so Windows warns about it the first time.
+
+name: Windows
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ['windows/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - run: npm ci
+
+      - run: npm ci
+        working-directory: desktop
+
+      - name: Build the screens
+        working-directory: desktop
+        run: npm run web
+
+      - name: Build the installer
+        working-directory: desktop
+        run: |
+          # The same numbering as release.yml, by which the app finds updates.
+          BUILD=$((100 + GITHUB_RUN_NUMBER))
+          # latest.yml will name this file, so it is not renamed afterwards.
+          npm run dist -- -c.nsis.artifactName="witkin-$BUILD.exe" -c.extraMetadata.version="$((BUILD / 100)).$((BUILD / 10 % 10)).$((BUILD % 10))"
+
+      - name: Check that it opens
+        run: node desktop/smoke.js desktop/out/win-unpacked/Witkins.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshot
+          path: desktop/out/smoke.png
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            desktop/out/witkin-*.exe
+            desktop/out/witkin-*.exe.blockmap
+            desktop/out/latest.yml
+          if-no-files-found: error

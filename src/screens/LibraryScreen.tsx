@@ -7,7 +7,7 @@
 
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { ArrowDownCircle, Heart, Link, Pin, Play, Plus } from 'lucide-react-native';
 
 import { Screen } from '@/components/layout/Screen';
@@ -113,7 +113,7 @@ export function LibraryScreen() {
             <LibraryCard {...c} key={c.key} width={cardWidth} />
           ))}
         </View>
-        <OnPhoneRow />
+        {Platform.OS === 'web' ? null : <OnPhoneRow />}
       </ScrollView>
 
       <CreatePlaylistDialog visible={createOpen} onClose={() => setCreateOpen(false)} />

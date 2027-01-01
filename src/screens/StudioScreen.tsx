@@ -7,7 +7,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
 import { ChartColumn, ChevronLeft, Gauge, Image as ImageIcon, Infinity as InfinityIcon, Info, ListMusic, Moon, RefreshCw, SquarePlay } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Platform, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Screen } from '@/components/layout/Screen';
@@ -23,7 +23,7 @@ import { Group, Row } from '@/components/ui/SettingsGroup';
 import { Switch } from '@/components/ui/Switch';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
-import { installedVersion } from '@/lib/appUpdate';
+import { installedVersion, updatesAvailable } from '@/lib/appUpdate';
 import { accountsAvailable } from '@/lib/supabase';
 import { equalizerBands } from '@/store/equalizerStore';
 import type { ImportKind } from '@/sources/playlistImport';
@@ -150,7 +150,7 @@ export function StudioScreen() {
 
       <QualitySettings />
 
-      {Platform.OS !== 'web' ? (
+      {updatesAvailable ? (
         <Group title="Updates">
           <Row icon={Info} label="Version" value={installedVersion()} />
           <Row icon={RefreshCw} label={checking ? 'Checking...' : 'Check for updates'} onPress={() => void checkForUpdate(true)} />

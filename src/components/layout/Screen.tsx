@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TopFade } from '@/components/ui/TopFade';
 import { colors, sizes, spacing } from '@/design/tokens';
+import { isDesktop } from '@/desktop/bridge';
 import { useResponsive } from '@/hooks/useResponsive';
 
 const androidStatusBarPad = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
@@ -25,7 +26,7 @@ export function Screen({ children, scroll = true, padded = true, scrollProps }: 
   const insets = useSafeAreaInsets();
   const { isWide } = useResponsive();
 
-  const bottomPad = (isWide ? 96 : 150) + (isWide ? 0 : insets.bottom);
+  const bottomPad = (isDesktop ? spacing.xl : isWide ? 96 : 150) + (isWide ? 0 : insets.bottom);
   const topPad = Math.max(insets.top, androidStatusBarPad) + spacing.sm;
   const maxWidth = isWide ? sizes.webMaxContent : undefined;
 

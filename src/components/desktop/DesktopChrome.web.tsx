@@ -1,0 +1,104 @@
+/** DesktopChrome — everything around the page in the desktop app, and the springs that move it. */
+
+import { useEffect, useRef, useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+
+import { BigLyrics } from '@/components/desktop/BigLyrics';
+import { LibraryPanel } from '@/components/desktop/LibraryPanel';
+import { NowPanel } from '@/components/desktop/NowPanel';
+import { PlayerBar } from '@/components/desktop/PlayerBar';
+import { ResizeHandle } from '@/components/desktop/ResizeHandle';
+import { TopBar } from '@/components/desktop/TopBar';
+import { useShortcuts } from '@/components/desktop/useShortcuts';
+import { rubberband, springs } from '@/design/motion';
+import { colors } from '@/design/tokens';
+import { desktop } from '@/desktop/bridge';
+import { clamp, libraryWidth, panelRoom, SHELL } from '@/desktop/shell';
+import { usePlayerStore } from '@/store/playerStore';
+import { useShellStore } from '@/store/shellStore';
+
+/** Follows the pointer inside the limits and pulls back past them. */
+const held = (width: number, { min, max }: { min: number; max: number }) =>
+  width < min ? min - rubberband(min - width, min) : width > max ? max + rubberband(width - max, max) : width;
+
+/** How long a closing panel keeps its content: until it has left. */
+const LEAVING_MS = 450;
+
+export function DesktopChrome() {
+  useShortcuts();
+  const { width: windowWidth } = useWindowDimensions();
+  const { library, collapsed, panel, panelSize, setCollapsed } = useShellStore();
+  const bigLyrics = useShellStore((s) => s.bigLyrics);
+  const song = usePlayerStore((s) => s.currentSong());
+  const folded = collapsed || (panel !== null && windowWidth < SHELL.tight);
+
+  // The tab on show, kept while the panel slides away.
+  const [tab, setTab] = useState(panel);
+  if (panel && panel !== tab) setTab(panel);
+  useEffect(() => {
+    if (panel) return;
+    const timer = setTimeout(() => setTab(null), LEAVING_MS);
+    return () => clearTimeout(timer);
+  }, [panel]);
+
+  // The first placement is not a change, so nothing slides on opening the app.
+  const placed = useRef(false);
+  useEffect(() => {
+    const left = folded ? SHELL.collapsed : library;
+    const right = panel ? panelSize + SHELL.gap : 0;
+    libraryWidth.set(placed.current ? withSpring(left, springs.smooth) : left);
+    panelRoom.set(placed.current ? withSpring(right, springs.smooth) : right);
+    placed.current = true;
+  }, [folded, library, panel, panelSize]);
+
+  // Mounted again when the theme changes, so this runs once for each.
+  useEffect(() => desktop?.frame(colors.frame, colors.ink), []);
+
+  const left = useAnimatedStyle(() => ({ width: libraryWidth.get() }));
+  const right = useAnimatedStyle(() => ({ transform: [{ translateX: panelSize + SHELL.gap - panelRoom.get() }] }));
+
+  const dragLibrary = (width: number) => {
+    const fold = width < SHELL.library.snap;
+    if (fold !== collapsed) setCollapsed(fold);
+    if (!fold) libraryWidth.set(held(width, SHELL.library));
+  };
+  const dropLibrary = () => {
+    if (useShellStore.getState().collapsed) return;
+    const width = clamp(libraryWidth.get(), SHELL.library.min, SHELL.library.max);
+    libraryWidth.set(withSpring(width, springs.sheet));
+    useShellStore.setState({ library: width });
+  };
+  // The panel's own width follows too, so its content is never cut off mid-drag.
+  const dragPanel = (width: number) => {
+    const size = clamp(width, SHELL.panel.min, SHELL.panel.max);
+    panelRoom.set(size + SHELL.gap);
+    useShellStore.setState({ panelSize: size });
+  };
+
+  const box = { position: 'absolute', top: SHELL.top, bottom: SHELL.player } as const;
+  const card = { flex: 1, borderRadius: SHELL.radius, overflow: 'hidden', backgroundColor: colors.canvas } as const;
+
+  return (
+    <>
+      <Animated.View style={[box, { left: SHELL.gap }, left]}>
+        <View style={card}>
+          <LibraryPanel collapsed={folded} />
+        </View>
+        <ResizeHandle label="Resize the library" side="right" start={() => libraryWidth.get()} onDrag={dragLibrary} onEnd={dropLibrary} />
+      </Animated.View>
+      {tab ? (
+        <Animated.View style={[box, { right: SHELL.gap, width: panelSize }, right]}>
+          <View style={card}>
+            <NowPanel tab={tab} width={panelSize} />
+          </View>
+          <ResizeHandle label="Resize the side panel" side="left" start={() => panelSize} onDrag={dragPanel} onEnd={() => {}} />
+        </Animated.View>
+      ) : null}
+      {/* After the panels, so the names of its buttons show over them. */}
+      <TopBar />
+      {song && bigLyrics ? <BigLyrics song={song} /> : null}
+      <PlayerBar />
+    </>
+  );
+}
