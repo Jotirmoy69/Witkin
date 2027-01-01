@@ -44,7 +44,8 @@ export function PlayerBar() {
       <View style={{ flex: 4, maxWidth: 680 }}>
         <Transport />
       </View>
-      <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: touch ? spacing.xs : 2 }, narrow ? { marginLeft: spacing.sm } : { flex: 3 }]}>
+      {/* A new view for each shape: Android keeps the old width when this one gains its `flex` on turning a tablet. */}
+      <View key={narrow ? 'snug' : 'third'} style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: touch ? spacing.xs : 2 }, narrow ? { marginLeft: spacing.sm } : { flex: 3 }]}>
         <Sides />
       </View>
     </View>
