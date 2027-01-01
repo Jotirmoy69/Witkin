@@ -83,7 +83,7 @@ export function SmoothInput({ style, value = '', multiline, onFocus, onBlur, onS
           {value}
         </Text>
       </View>
-      <Animated.View pointerEvents="none" style={[styles.caret, { height: fontSize * 1.25 }, caret]} />
+      <Animated.View pointerEvents="none" style={[styles.caret, { height: fontSize * 1.25, backgroundColor: flat.color ?? colors.ink }, caret]} />
     </View>
   );
 }
@@ -91,5 +91,5 @@ export function SmoothInput({ style, value = '', multiline, onFocus, onBlur, onS
 const styles = StyleSheet.create({
   measure: { position: 'absolute', left: 0, top: 0, width: 4000, opacity: 0 },
   line: { alignSelf: 'flex-start' },
-  caret: { position: 'absolute', left: 0, width: CARET_WIDTH, borderRadius: 1, backgroundColor: colors.ink },
+  caret: { position: 'absolute', left: 0, width: CARET_WIDTH, borderRadius: 1 },
 });

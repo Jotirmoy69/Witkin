@@ -22,7 +22,7 @@ export function AddSharedDialog({ visible, onClose }: { visible: boolean; onClos
   };
 
   return (
-    <Dialog hasInput visible={visible} onClose={onClose} title="Add a shared playlist">
+    <Dialog visible={visible} onClose={onClose} title="Add a shared playlist">
       <SquircleInput
         value={text}
         onChangeText={setText}

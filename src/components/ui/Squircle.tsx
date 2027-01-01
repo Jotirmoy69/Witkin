@@ -14,7 +14,9 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type TextInputProps, type ViewProps, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { useOnDark } from '@/components/ui/onDark';
 import { SmoothInput } from '@/components/ui/SmoothInput';
+import { colors } from '@/design/tokens';
 
 /** As soft as it goes: no circular arc, the curve eases in along the whole corner. */
 const SMOOTHING = 1;
@@ -115,13 +117,16 @@ const BOX_KEYS = [
   'margin', 'marginBottom', 'marginHorizontal', 'marginLeft', 'marginRight', 'marginTop', 'marginVertical', 'width',
 ];
 
-export function SquircleInput({ style, ...rest }: TextInputProps) {
-  const entries = Object.entries(StyleSheet.flatten(style) ?? {});
+export function SquircleInput({ style, placeholderTextColor, ...rest }: TextInputProps) {
+  const onDark = useOnDark();
+  const entries = Object.entries(StyleSheet.flatten([style, onDark && darkField]) ?? {});
   const box = Object.fromEntries(entries.filter(([key]) => BOX_KEYS.includes(key)));
   const text = Object.fromEntries(entries.filter(([key]) => !BOX_KEYS.includes(key)));
   return (
     <Squircle style={box}>
-      <SmoothInput style={text} {...rest} />
+      <SmoothInput style={text} placeholderTextColor={onDark ? colors.onDarkSoft : placeholderTextColor} {...rest} />
     </Squircle>
   );
 }
+
+const darkField = { color: colors.onDark, backgroundColor: colors.surfaceDarkElevated, borderColor: colors.surfaceDarkElevated };

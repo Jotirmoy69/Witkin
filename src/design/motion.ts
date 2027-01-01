@@ -17,6 +17,10 @@ export const springs = {
   sheet: { duration: 350, dampingRatio: 0.86 },
   /** A heart filling: the one tap that is allowed to bounce. */
   pop: { duration: 450, dampingRatio: 0.45 },
+  /** The Dynamic Island growing and shrinking: a long glide with barely any bounce. */
+  island: { duration: 800, dampingRatio: 0.8 },
+  /** What is inside the island, a touch livelier than its shell. */
+  islandContent: { duration: 800, dampingRatio: 0.65 },
 } as const;
 
 export const timings = {

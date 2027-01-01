@@ -5,9 +5,10 @@
 
 import { ActivityIndicator, View, type PressableProps } from 'react-native';
 
+import { useOnDark } from '@/components/ui/onDark';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, shadows, sizes } from '@/design/tokens';
+import { colors, rounded, shadows, sizes, type ColorToken } from '@/design/tokens';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'outline';
 
@@ -26,6 +27,14 @@ const VARIANT_BG: Record<Variant, string> = {
   outline: 'transparent',
 };
 
+/** On a dark surface the primary button is the light one. */
+const DARK_BG: Record<Variant, string> = {
+  primary: colors.surfaceCard,
+  secondary: colors.surfaceDarkElevated,
+  ghost: 'transparent',
+  outline: 'transparent',
+};
+
 export function Button({
   label,
   variant = 'primary',
@@ -36,6 +45,10 @@ export function Button({
   style,
   ...rest
 }: ButtonProps) {
+  const onDark = useOnDark();
+  const primary = variant === 'primary';
+  const ink: ColorToken = onDark ? (primary ? 'surfaceDark' : 'onDark') : primary ? 'onPrimary' : 'ink';
+
   return (
     <PressableScale
       accessibilityRole="button"
@@ -50,7 +63,7 @@ export function Button({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          backgroundColor: VARIANT_BG[variant],
+          backgroundColor: (onDark ? DARK_BG : VARIANT_BG)[variant],
           borderWidth: variant === 'outline' ? 1 : 0,
           borderColor: colors.hairlineStrong,
           opacity: disabled ? 0.45 : 1,
@@ -60,11 +73,11 @@ export function Button({
       ]}
       {...rest}>
       {loading ? (
-        <ActivityIndicator size="small" color={variant === 'primary' ? colors.onPrimary : colors.ink} />
+        <ActivityIndicator size="small" color={colors[ink]} />
       ) : (
         <>
           {icon ? <View>{icon}</View> : null}
-          <Text variant="button" color={variant === 'primary' ? 'onPrimary' : 'ink'}>
+          <Text variant="button" color={ink}>
             {label}
           </Text>
         </>

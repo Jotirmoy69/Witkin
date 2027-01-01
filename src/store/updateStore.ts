@@ -12,7 +12,7 @@ const DAY = 24 * 60 * 60 * 1000;
 interface UpdateState {
   lastCheck: number;
   checking: boolean;
-  /** A newer release, while its dialog is open. */
+  /** A newer release, while the island offers it. */
   update: Update | null;
   /** Download progress from 0 to 1, or null when not downloading. */
   progress: number | null;
@@ -51,7 +51,7 @@ export const useUpdateStore = create<UpdateState>()(
         set({ progress: 0 });
         try {
           const apk = await downloadUpdate(update, (value) => set({ progress: value }));
-          // The dialog stays open: if Android first asks for permission, Update can be pressed again.
+          // The offer stays open: if Android first asks for permission, Update can be pressed again.
           await installApk(apk);
         } catch (error) {
           console.warn('Update failed', error);
