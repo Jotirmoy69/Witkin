@@ -27,6 +27,8 @@ interface Shot {
   next?: string;
   width: number;
   height: number;
+  /** The old theme is the dark one, so the island over it has to be light. */
+  onDark: boolean;
 }
 
 let reveal: ((x: number, y: number) => void) | null = null;
@@ -79,8 +81,9 @@ export function ThemeReveal({ children }: { children: ReactNode }) {
       try {
         const old = await picture();
         const { width, height } = size.current;
+        const onDark = useStudioStore.getState().settings.darkMode;
         const covered = onScreen();
-        setShot({ x, y, old, width, height });
+        setShot({ x, y, old, width, height, onDark });
         await covered;
         flip();
         flipped = true;
@@ -88,7 +91,7 @@ export function ThemeReveal({ children }: { children: ReactNode }) {
         const next = await picture();
         const ready = onScreen();
         grow.set(DOT);
-        setShot({ x, y, old, next, width, height });
+        setShot({ x, y, old, next, width, height, onDark });
         await ready;
         grow.set(
           withTiming(1, { duration: 550, easing: Easing.bezier(0.4, 0, 0.2, 1) }, () => {
@@ -139,9 +142,9 @@ export function ThemeReveal({ children }: { children: ReactNode }) {
               </Animated.View>
             </Animated.View>
           ) : (
-            <View style={[styles.island, { top: insets.top + 6 }]} accessibilityLiveRegion="polite">
-              <ActivityIndicator size="small" color="#ffffff" />
-              <Text style={styles.label}>Switching theme</Text>
+            <View style={[styles.island, { top: insets.top + 6, backgroundColor: shot.onDark ? '#f5f3f1' : '#000000' }]} accessibilityLiveRegion="polite">
+              <ActivityIndicator size="small" color={shot.onDark ? '#0a0a0a' : '#ffffff'} />
+              <Text style={[styles.label, { color: shot.onDark ? '#0a0a0a' : '#ffffff' }]}>Switching theme</Text>
             </View>
           )}
         </View>
@@ -160,7 +163,8 @@ const styles = StyleSheet.create({
     height: 37,
     paddingHorizontal: 16,
     borderRadius: 19,
-    backgroundColor: '#000000',
+    // Lifts it off the page in either theme.
+    elevation: 6,
   },
-  label: { color: '#ffffff', fontFamily: fonts.interMedium, fontSize: 13, letterSpacing: -0.08 },
+  label: { fontFamily: fonts.interMedium, fontSize: 13, letterSpacing: -0.08 },
 });

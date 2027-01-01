@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { springs, timings } from '@/design/motion';
 import { colors, rounded, shadows, spacing, themed } from '@/design/tokens';
+import { useStudioStore } from '@/store/studioStore';
 
 const PILL = { width: 126, height: 37 };
 const MAX_WIDTH = 420;
@@ -63,6 +64,7 @@ export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
+  const dark = useStudioStore((s) => s.settings.darkMode);
   const maxWidth = Math.min(window.width - spacing.base * 2, MAX_WIDTH);
   const open = viewKey !== null;
 
@@ -92,7 +94,7 @@ export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
 
   return (
     <View style={[styles.wrap, { top: insets.top + spacing.xs }]}>
-      <Animated.View style={[styles.shell, shellStyle, !open && styles.closed]}>
+      <Animated.View style={[styles.shell, dark && lifted.shell, shellStyle, !open && styles.closed]}>
         {/* A fixed width, so content is measured at its own size, not the shell's. */}
         <View style={[styles.stage, { width: maxWidth }]}>
           {open ? (
@@ -124,3 +126,8 @@ const styles = themed(() => StyleSheet.create({
   // Absolute, or Android cuts wrapped text to the height the shell has before it grows.
   stage: { position: 'absolute', top: 0, minHeight: PILL.height, alignItems: 'center' },
 }));
+
+// A black pill vanishes into the dark page, so there it is lifted to a grey with a lit rim.
+const lifted = StyleSheet.create({
+  shell: { backgroundColor: '#2c2b29', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.34)' },
+});
