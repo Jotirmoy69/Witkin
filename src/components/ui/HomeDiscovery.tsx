@@ -11,6 +11,7 @@ import { FlatList, ScrollView, View } from 'react-native';
 import { toSong } from '@/api/youtube';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { HomeMixes } from '@/components/ui/HomeMixes';
 import { MediaCard } from '@/components/ui/MediaCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Shelf } from '@/components/ui/Shelf';
@@ -29,6 +30,7 @@ export const HomeDiscovery = memo(function HomeDiscovery() {
 
   return (
     <View style={{ marginTop: spacing.xl }}>
+      <HomeMixes />
       {today ? <Trending id={today.id} /> : null}
       {!charts.data && !charts.error ? <Loading /> : null}
 

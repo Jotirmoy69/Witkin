@@ -58,6 +58,21 @@ const playlistCards = (node: any): PlaylistSummary[] =>
     }),
   );
 
+/** YouTube Music's own playlists only: they are curated and plainly named. */
+const FEATURED_FILTER = 'EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D';
+
+export async function searchPlaylists(query: string, signal?: AbortSignal): Promise<PlaylistSummary[]> {
+  const data = await api('search', { query, params: FEATURED_FILTER }, signal, null);
+  return unique(
+    rows(data).flatMap((item) => {
+      const endpoint = item.navigationEndpoint?.browseEndpoint;
+      if (pageType(endpoint) !== 'MUSIC_PAGE_TYPE_PLAYLIST') return [];
+      const title = text(item.flexColumns?.[0]?.musicResponsiveListItemFlexColumnRenderer?.text);
+      return [{ id: endpoint.browseId, title, subtitle: '', artwork: image(item.thumbnail) }];
+    }),
+  );
+}
+
 /** What YouTube Music would play after a song: the same feel, and well-known songs. */
 export async function getRadio(videoId: string, signal?: AbortSignal): Promise<Track[]> {
   const data = await api('next', { videoId, playlistId: `RDAMVM${videoId}`, isAudioOnly: true }, signal, null);
