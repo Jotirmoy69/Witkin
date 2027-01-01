@@ -53,6 +53,8 @@ export function PlaylistScreen() {
   const togglePinned = useLibraryStore((s) => s.togglePinned);
 
   const [editing, setEditing] = useState(false);
+  /** As typed: what is saved has the spaces around it removed, which would swallow each new word's. */
+  const [name, setName] = useState('');
   const [sharing, setSharing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -143,8 +145,12 @@ export function PlaylistScreen() {
       {editing ? (
         <View style={{ gap: spacing.sm, marginVertical: spacing.lg }}>
           <SquircleInput
-            value={playlist.name}
-            onChangeText={(t) => renamePlaylist(playlist.id, t)}
+            value={name}
+            editable={playlist.id !== DOWNLOADED_PLAYLIST_ID}
+            onChangeText={(t) => {
+              setName(t);
+              renamePlaylist(playlist.id, t);
+            }}
             placeholder="Playlist name"
             placeholderTextColor={colors.muted}
             style={inputStyles.input}
@@ -166,7 +172,10 @@ export function PlaylistScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Edit playlist details"
-          onPress={() => setEditing(true)}
+          onPress={() => {
+            setName(playlist.name);
+            setEditing(true);
+          }}
           style={{ marginVertical: spacing.lg, alignItems: 'center', gap: 4 }}>
           <Text variant="displayMd" style={{ textAlign: 'center' }} numberOfLines={2}>
             {playlist.name}
