@@ -40,7 +40,7 @@ export interface Net {
     close(): unknown;
     on(event: string, listener: (...args: any[]) => void): unknown;
   };
-  createConnection(options: { port: number; host: string }, done?: () => void): any;
+  createConnection(options: { port: number; host: string; connectTimeout?: number }, done?: () => void): any;
 }
 
 /** One line of JSON per message, plain ASCII so no character is ever cut in two. */
@@ -96,6 +96,7 @@ export function hostHotspot({ net, port = HOTSPOT_PORT, me, read, onMessage, onP
       if (guests.delete(socket)) changed();
     };
     socket.on('error', gone);
+    socket.on('end', gone);
     socket.on('close', gone);
     socket.on(
       'data',
@@ -157,7 +158,7 @@ export async function findHost(net: Net, addresses: string[], port = HOTSPOT_POR
       const timer = setTimeout(finish, waitMs);
       for (const host of addresses.slice(at, at + together)) {
         left++;
-        const socket: Socket = net.createConnection({ port, host }, () => {
+        const socket: Socket = net.createConnection({ port, host, connectTimeout: waitMs }, () => {
           if (winner) return;
           winner = socket;
           finish();
@@ -215,6 +216,8 @@ export function guestHotspot({ socket, me, create, onMessage, onPeers, onSong, o
   };
 
   socket.on('error', gone);
+  // Comes before 'close', which can wait a long time behind other connections.
+  socket.on('end', gone);
   socket.on('close', gone);
   socket.on(
     'data',

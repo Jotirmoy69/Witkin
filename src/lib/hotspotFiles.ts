@@ -16,7 +16,8 @@ import type { Song } from '@/types';
 /** Loaded only when used, so an older build without the library still opens. */
 export function hotspotNet(): Net | null {
   if (!NativeModules.TcpSockets) return null;
-  return require('react-native-tcp-socket').default as Net;
+  // The library replaces its exports, so there is no `default`.
+  return require('react-native-tcp-socket') as Net;
 }
 
 export async function ownAddress(): Promise<string> {
