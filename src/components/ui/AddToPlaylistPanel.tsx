@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
-import { colors, fonts, rounded, spacing } from '@/design/tokens';
+import { colors, fonts, rounded, spacing, themed } from '@/design/tokens';
 import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
 import type { Playlist, Song } from '@/types';
 
@@ -169,11 +169,11 @@ export function AddToPlaylistPanel({ song, onBack, onDone }: AddToPlaylistPanelP
   );
 }
 
-const styles = {
+const styles = themed(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs } as const,
   tile: { width: TILE, height: TILE, borderRadius: rounded.md, alignItems: 'center', justifyContent: 'center' } as const,
   round: { width: 32, height: 32, borderRadius: rounded.full, alignItems: 'center', justifyContent: 'center' } as const,
   check: { width: 26, height: 26, borderWidth: 1.5, borderColor: colors.onDarkSoft } as const,
-};
+}));
 
 export default AddToPlaylistPanel;

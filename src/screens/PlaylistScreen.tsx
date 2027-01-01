@@ -20,7 +20,7 @@ import { MissingSongs } from '@/components/ui/MissingSongs';
 import { SongRow } from '@/components/ui/SongRow';
 import { SortableHandle } from '@/components/ui/SortableHandle';
 import { Text } from '@/components/ui/Text';
-import { colors, fonts, rounded, shadows, spacing } from '@/design/tokens';
+import { colors, fonts, rounded, shadows, spacing, themed } from '@/design/tokens';
 import { useSmartShuffle } from '@/hooks/useSmartShuffle';
 import { haptics } from '@/lib/haptics';
 import { pickPlaylistCover } from '@/lib/playlistCover';
@@ -176,7 +176,7 @@ export function PlaylistScreen() {
             onChangeText={(t) => renamePlaylist(playlist.id, t)}
             placeholder="Playlist name"
             placeholderTextColor={colors.muted}
-            style={inputStyle}
+            style={inputStyles.input}
           />
           <SquircleInput
             value={playlist.description ?? ''}
@@ -184,7 +184,7 @@ export function PlaylistScreen() {
             placeholder="Add a description"
             placeholderTextColor={colors.muted}
             multiline
-            style={[inputStyle, { minHeight: 64 }]}
+            style={[inputStyles.input, { minHeight: 64 }]}
           />
           {showPoster && playlist.cover ? (
             <Button label="Remove my picture" variant="ghost" onPress={() => setPlaylistCover(playlist.id, undefined)} />
@@ -335,7 +335,7 @@ export function PlaylistScreen() {
   );
 }
 
-const styles = {
+const styles = themed(() => ({
   barButton: { backgroundColor: colors.surfaceCard },
   capsule: {
     flexDirection: 'row' as const,
@@ -371,7 +371,7 @@ const styles = {
     width: 44,
     height: 44,
     borderRadius: rounded.full,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bubble,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     ...shadows.card,
@@ -383,17 +383,19 @@ const styles = {
     borderRadius: rounded.pill,
     backgroundColor: colors.accent,
   },
-};
-const inputStyle = {
-  color: colors.ink,
-  backgroundColor: colors.surfaceCard,
-  borderRadius: rounded.md,
-  borderWidth: 1,
-  borderColor: colors.hairline,
-  paddingHorizontal: spacing.sm,
-  paddingVertical: spacing.sm,
-  fontFamily: fonts.interRegular,
-  fontSize: 15, letterSpacing: -0.23,
-} as const;
+}));
+const inputStyles = themed(() => ({
+  input: {
+    color: colors.ink,
+    backgroundColor: colors.surfaceCard,
+    borderRadius: rounded.md,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    fontFamily: fonts.interRegular,
+    fontSize: 15, letterSpacing: -0.23,
+  } as const,
+}));
 
 export default PlaylistScreen;

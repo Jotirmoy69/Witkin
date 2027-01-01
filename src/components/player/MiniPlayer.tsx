@@ -47,7 +47,7 @@ export function MiniPlayer({ wide }: MiniPlayerProps) {
           marginHorizontal: wide ? 0 : spacing.base,
           marginBottom: wide ? 0 : spacing.xs,
           borderRadius: wide ? 0 : rounded.mini,
-          backgroundColor: '#fef3ec',
+          backgroundColor: colors.miniSurface,
           borderWidth: wide ? 0 : 0.5,
           borderColor: colors.miniStroke,
           overflow: 'hidden',

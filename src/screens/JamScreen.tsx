@@ -30,7 +30,7 @@ import { Artwork } from '@/components/ui/Artwork';
 import { Button, HeaderActionButton } from '@/components/ui/Button';
 import { ProfilePhoto } from '@/components/ui/ProfilePhoto';
 import { Text } from '@/components/ui/Text';
-import { colors, spacing } from '@/design/tokens';
+import { colors, spacing, themed, isDark } from '@/design/tokens';
 import { accountsAvailable } from '@/lib/supabase';
 import { useJamStore } from '@/store/jamStore';
 
@@ -132,7 +132,7 @@ export function JamScreen() {
           {entering ? (
             // On to the bottom of the screen, or the frost ends in a line under the keyboard.
             <Animated.View entering={FadeIn.duration(250)} style={[StyleSheet.absoluteFill, { bottom: -screenHeight }]}>
-              <BlurView blurTarget={behind} blurMethod="dimezisBlurView" intensity={50} tint="light" style={StyleSheet.absoluteFill} />
+              <BlurView blurTarget={behind} blurMethod="dimezisBlurView" intensity={50} tint={isDark() ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
             </Animated.View>
           ) : null}
         </View>
@@ -160,13 +160,13 @@ export function JamScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   // Reaches past the page padding, so shadows and the blur are not cut off square.
   room: { margin: -spacing.base },
   // Painted, or shadows and the blur show as grey squares inside the target.
   inset: { padding: spacing.base, backgroundColor: colors.canvas },
   // Kept outside the blur target, which cuts shadows into squares, and drawn over it.
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg, zIndex: 1 },
-});
+}));
 
 export default JamScreen;

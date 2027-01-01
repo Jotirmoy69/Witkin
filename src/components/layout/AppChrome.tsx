@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomTabBar } from '@/components/layout/BottomTabBar';
 import { NavRail } from '@/components/layout/NavRail';
+import { Redraw } from '@/components/layout/Redraw';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlayerHost } from '@/components/player/PlayerHost';
 import { IslandHost } from '@/components/ui/IslandHost';
@@ -48,27 +49,35 @@ export function AppChrome() {
     <View style={styles.overlay}>
       {/* Audio player — always mounted so playback survives navigation. */}
       <PlayerHost />
-      <IslandHost />
+      <Redraw>
+        <IslandHost />
+      </Redraw>
       <RestoreDownloadsPrompt />
 
       {isWide ? (
         <>
           {/* Left navigation rail, full height, always visible on wide screens. */}
           <View style={[styles.rail, { paddingTop: insets.top }]}>
-            <NavRail />
+            <Redraw>
+              <NavRail />
+            </Redraw>
           </View>
           {/* Full-width player bar to the right of the rail. */}
           {!onModal ? (
             <View style={[styles.wideBar, { bottom: insets.bottom }]}>
-              <MiniPlayer wide />
+              <Redraw>
+                <MiniPlayer wide />
+              </Redraw>
             </View>
           ) : null}
         </>
       ) : !onModal ? (
         <View style={styles.mobileBar}>
-          <MiniPlayer />
-          <View style={{ height: spacing.xs }} />
-          <BottomTabBar />
+          <Redraw>
+            <MiniPlayer />
+            <View style={{ height: spacing.xs }} />
+            <BottomTabBar />
+          </Redraw>
         </View>
       ) : null}
     </View>

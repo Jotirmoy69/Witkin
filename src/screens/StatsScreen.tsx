@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SongRow } from '@/components/ui/SongRow';
 import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, shadows, spacing } from '@/design/tokens';
+import { colors, rounded, shadows, spacing, themed } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
 import { formatListened, lastDays, top, type SongStat } from '@/lib/listeningStats';
 import { useListeningStore } from '@/store/listeningStore';
@@ -20,14 +20,16 @@ import type { Song } from '@/types';
 
 const CHART_HEIGHT = 120;
 
-const card = {
-  backgroundColor: colors.surfaceCard,
-  borderRadius: rounded.lg,
-  borderWidth: 0.5,
-  borderColor: colors.hairlineStrong,
-  padding: spacing.base,
-  ...shadows.card,
-};
+const cardStyles = themed(() => ({
+  card: {
+    backgroundColor: colors.surfaceCard,
+    borderRadius: rounded.lg,
+    borderWidth: 0.5,
+    borderColor: colors.hairlineStrong,
+    padding: spacing.base,
+    ...shadows.card,
+  },
+}));
 
 const toSong = ({ seconds, plays, ...info }: SongStat): Song => ({ ...info, duration: '' });
 
@@ -60,7 +62,7 @@ export function StatsScreen() {
           Listening stats
         </Text>
 
-        <Squircle style={card}>
+        <Squircle style={cardStyles.card}>
           <Text variant="captionUpper" color="muted">
             Total listening time
           </Text>
@@ -74,7 +76,7 @@ export function StatsScreen() {
           <Tile label="Last 7 days" seconds={weekTotal} />
         </View>
 
-        <Squircle style={[card, { marginTop: spacing.sm }]}>
+        <Squircle style={[cardStyles.card, { marginTop: spacing.sm }]}>
           <View style={{ flexDirection: 'row', gap: spacing.xs }}>
             {week.map((day, i) => (
               <View
@@ -147,7 +149,7 @@ export function StatsScreen() {
           <Text variant="displaySm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
             Top artists
           </Text>
-          <Squircle style={[card, { paddingVertical: spacing.xs }]}>
+          <Squircle style={[cardStyles.card, { paddingVertical: spacing.xs }]}>
             {topArtists.map((artist, i) => (
               <View key={artist.name} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
                 <Text variant="caption" color="muted" style={{ width: 20 }}>
@@ -170,7 +172,7 @@ export function StatsScreen() {
 
 function Tile({ label, seconds }: { label: string; seconds: number }) {
   return (
-    <Squircle style={[card, { flex: 1 }]}>
+    <Squircle style={[cardStyles.card, { flex: 1 }]}>
       <Text variant="captionUpper" color="muted">
         {label}
       </Text>

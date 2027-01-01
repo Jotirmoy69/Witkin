@@ -107,7 +107,7 @@ export function BottomTabBar() {
           }}>
           <TabCircle active={isActive} />
           <Icon
-            color={isActive ? colors.onPrimary : colors.onDarkSoft}
+            color={isActive ? colors.onDark : colors.onDarkSoft}
             width={24}
             height={24}
           />

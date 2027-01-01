@@ -63,8 +63,8 @@ export function SleepTimerPanel({ onBack, onDone }: { onBack?: () => void; onDon
           onPress();
           onDone();
         }}
-        style={[styles.chip, { backgroundColor: on ? colors.surfaceCard : colors.surfaceDarkElevated }]}>
-        <Text variant="titleSm" color={on ? 'ink' : 'onDark'}>
+        style={[styles.chip, { backgroundColor: on ? colors.onDark : colors.surfaceDarkElevated }]}>
+        <Text variant="titleSm" color={on ? 'surfaceDark' : 'onDark'}>
           {text}
         </Text>
       </PressableScale>

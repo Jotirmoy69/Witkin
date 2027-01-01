@@ -8,7 +8,7 @@ import { ActivityIndicator, View, type PressableProps } from 'react-native';
 import { useOnDark } from '@/components/ui/onDark';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, shadows, sizes, type ColorToken } from '@/design/tokens';
+import { colors, rounded, shadows, sizes, type ColorToken, themed } from '@/design/tokens';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'outline';
 
@@ -20,20 +20,20 @@ export interface ButtonProps extends Omit<PressableProps, 'children'> {
   fullWidth?: boolean;
 }
 
-const VARIANT_BG: Record<Variant, string> = {
+const VARIANT_BG = themed((): Record<Variant, string> => ({
   primary: colors.primaryActive,
   secondary: colors.surfaceStrong,
   ghost: 'transparent',
   outline: 'transparent',
-};
+}));
 
 /** On a dark surface the primary button is the light one. */
-const DARK_BG: Record<Variant, string> = {
-  primary: colors.surfaceCard,
+const DARK_BG = themed((): Record<Variant, string> => ({
+  primary: colors.onDark,
   secondary: colors.surfaceDarkElevated,
   ghost: 'transparent',
   outline: 'transparent',
-};
+}));
 
 export function Button({
   label,

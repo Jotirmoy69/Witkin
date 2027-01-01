@@ -19,7 +19,7 @@ import type { TextStyle, ViewStyle } from 'react-native';
 /* Colours                                                                    */
 /* -------------------------------------------------------------------------- */
 
-export const colors = {
+const light = {
   // Brand / action. On a light page the "primary" surface is the dark charcoal
   // used for the play button, active pills, and the bottom bar.
   primary: '#131313',
@@ -81,7 +81,79 @@ export const colors = {
 
   // Scrim
   scrim: 'rgba(0, 0, 0, 0.45)',
-} as const;
+
+  // Controls that sit on the page itself
+  miniSurface: '#fef3ec', // mini-player
+  bubble: 'rgba(255, 255, 255, 0.94)', // round play button over artwork
+  track: 'rgba(0, 0, 0, 0.07)', // segmented control
+  switchOff: 'rgba(0, 0, 0, 0.14)',
+  knobOff: '#ffffff',
+  knobOn: '#ffffff',
+};
+
+type Palette = Record<keyof typeof light, string>;
+
+// Apple's iOS dark palette on a warm near-black page (#0F0B0A) instead of pure black: each layer above it a step lighter
+// (#1C1C1E, #2C2C2E, #3A3A3C). Text greys are iOS's label colours flattened to solids,
+// so icon strokes do not double up where they cross. Ink and "primary" flip to white.
+const dark: Palette = {
+  ...light,
+  primary: '#ffffff',
+  primaryActive: '#ffffff',
+  accent: '#ffffff',
+  accentSoft: '#d1d1d6',
+  accentFaint: 'rgba(255, 255, 255, 0.10)',
+  ink: '#ffffff',
+  body: '#c7c7cc',
+  bodyStrong: '#ebebf0',
+  muted: '#8d8d93',
+  mutedSoft: '#636366',
+  hairline: 'rgba(84, 84, 88, 0.60)',
+  hairlineSoft: 'rgba(84, 84, 88, 0.45)',
+  hairlineStrong: '#48484a',
+  canvas: '#0f0b0a',
+  canvasSoft: '#0f0b0a',
+  canvasDeep: '#2c2c2e',
+  surfaceCard: '#1c1c1e',
+  surfaceStrong: '#2c2c2e',
+  surfaceDarkElevated: '#3a3a3c',
+  surfaceGlass: 'rgba(28, 28, 30, 0.85)',
+  onPrimary: '#000000',
+  onDark: '#ffffff',
+  onDarkSoft: '#98989f',
+  vinylBody: '#232325',
+  miniStroke: '#48484a',
+  miniSurface: '#2c2c2e',
+  bubble: 'rgba(58, 58, 60, 0.94)',
+  track: 'rgba(118, 118, 128, 0.24)',
+  switchOff: '#39393d',
+  knobOff: '#ffffff',
+  knobOn: '#000000',
+};
+
+export type ThemeMode = 'light' | 'dark';
+
+/** The palette in use. Read it while rendering; a style built once at startup needs `themed`. */
+export const colors: Palette = { ...light };
+
+let mode: ThemeMode = 'light';
+
+export const isDark = () => mode === 'dark';
+
+/** Swap the palette in place. The caller redraws the screens afterwards. */
+export function applyTheme(next: ThemeMode) {
+  if (next === mode) return;
+  mode = next;
+  Object.assign(colors, next === 'dark' ? dark : light);
+}
+
+/** Module-level styles that use colours: built once for each theme, read by key. */
+export function themed<T extends object>(make: () => T): T {
+  const built: Partial<Record<ThemeMode, T>> = {};
+  return new Proxy({} as T, {
+    get: (_, key) => (built[mode] ??= make())[key as keyof T],
+  });
+}
 
 export type ColorToken = keyof typeof colors;
 export type GradientToken =

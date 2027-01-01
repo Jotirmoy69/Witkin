@@ -20,7 +20,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { springs, timings } from '@/design/motion';
-import { colors, rounded, shadows, spacing } from '@/design/tokens';
+import { colors, rounded, shadows, spacing, themed } from '@/design/tokens';
 
 const PILL = { width: 126, height: 37 };
 const MAX_WIDTH = 420;
@@ -110,7 +110,7 @@ export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 100, pointerEvents: 'box-none' },
   shell: {
     alignItems: 'center',
@@ -123,4 +123,4 @@ const styles = StyleSheet.create({
   closed: { pointerEvents: 'none' },
   // Absolute, or Android cuts wrapped text to the height the shell has before it grows.
   stage: { position: 'absolute', top: 0, minHeight: PILL.height, alignItems: 'center' },
-});
+}));

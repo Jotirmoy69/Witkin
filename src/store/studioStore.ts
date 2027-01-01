@@ -1,8 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SystemUI from 'expo-system-ui';
+import { Appearance, Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { albums as seededAlbums, artists as seededArtists, type Album, type Artist } from '@/data/musicLibrary';
+import { applyTheme, colors, type ThemeMode } from '@/design/tokens';
 import type { Quality } from '@/sources/types';
 
 export interface StudioProfile {
@@ -15,6 +18,8 @@ export interface StudioSettings {
   autoplay: boolean;
   /** Show song covers where the vinyl disc would be. */
   showPoster: boolean;
+  /** The dark theme. */
+  darkMode: boolean;
   /** Audio quality for playback, and for saved downloads. */
   streamQuality: Quality;
   downloadQuality: Quality;
@@ -31,6 +36,7 @@ interface StudioState {
   updateProfile: (username: string) => void;
   toggleAutoplay: () => void;
   togglePoster: () => void;
+  toggleDarkMode: () => void;
   setQuality: (key: 'streamQuality' | 'downloadQuality', quality: Quality) => void;
   pushSearchHistory: (term: string) => void;
   clearSearchHistory: () => void;
@@ -41,7 +47,7 @@ export const useStudioStore = create<StudioState>()(
   persist(
     (set) => ({
       profile: { username: 'Witkins Listener', avatarSeed: 'WL' },
-      settings: { autoplay: true, showPoster: true, streamQuality: 'high', downloadQuality: 'high' },
+      settings: { autoplay: true, showPoster: true, darkMode: false, streamQuality: 'high', downloadQuality: 'high' },
       searchHistory: [],
       likedAlbums: ['album-quiet-hours'],
       albums: seededAlbums,
@@ -58,6 +64,8 @@ export const useStudioStore = create<StudioState>()(
       toggleAutoplay: () => set((state) => ({ settings: { ...state.settings, autoplay: !state.settings.autoplay } })),
 
       togglePoster: () => set((state) => ({ settings: { ...state.settings, showPoster: !state.settings.showPoster } })),
+
+      toggleDarkMode: () => set((state) => ({ settings: { ...state.settings, darkMode: !state.settings.darkMode } })),
 
       setQuality: (key, quality) => set((state) => ({ settings: { ...state.settings, [key]: quality } })),
 
@@ -97,6 +105,7 @@ export const useStudioStore = create<StudioState>()(
           settings: {
             autoplay: saved?.settings?.autoplay ?? current.settings.autoplay,
             showPoster: saved?.settings?.showPoster ?? current.settings.showPoster,
+            darkMode: saved?.settings?.darkMode ?? current.settings.darkMode,
             streamQuality: saved?.settings?.streamQuality ?? current.settings.streamQuality,
             downloadQuality: saved?.settings?.downloadQuality ?? current.settings.downloadQuality,
           },
@@ -109,3 +118,16 @@ export const useStudioStore = create<StudioState>()(
     },
   ),
 );
+
+// The first subscriber, so the palette has changed before anything redraws.
+function showTheme(dark: boolean) {
+  const mode: ThemeMode = dark ? 'dark' : 'light';
+  applyTheme(mode);
+  if (Platform.OS === 'web') return;
+  // The keyboard, system dialogs and the window behind the app follow too.
+  Appearance.setColorScheme(mode);
+  void SystemUI.setBackgroundColorAsync(colors.canvas);
+}
+useStudioStore.subscribe((state, before) => {
+  if (state.settings.darkMode !== before.settings.darkMode) showTheme(state.settings.darkMode);
+});

@@ -48,7 +48,7 @@ export function HotspotGuide({ visible, onClose }: { visible: boolean; onClose: 
           {STEPS[role].map(([title, detail], i) => (
             <View key={title} style={{ flexDirection: 'row', gap: spacing.md }}>
               <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
-                <Text variant="titleSm" color="onDark">
+                <Text variant="titleSm" color="onPrimary">
                   {i + 1}
                 </Text>
               </View>

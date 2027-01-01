@@ -5,7 +5,7 @@
 
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
-import { ChartColumn, ChevronLeft, Gauge, Image as ImageIcon, Infinity as InfinityIcon, Info, ListMusic, RefreshCw, SquarePlay } from 'lucide-react-native';
+import { ChartColumn, ChevronLeft, Gauge, Image as ImageIcon, Infinity as InfinityIcon, Info, ListMusic, Moon, RefreshCw, SquarePlay } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 
@@ -33,6 +33,9 @@ import { useUpdateStore } from '@/store/updateStore';
 
 const RATES = [0.75, 1, 1.25, 1.5];
 
+// Flipping the theme redraws this page; it comes back where it was scrolled to.
+let scrolledTo = 0;
+
 export function StudioScreen() {
   const profile = useStudioStore((s) => s.profile);
   const autoplay = useStudioStore((s) => s.settings.autoplay);
@@ -40,6 +43,8 @@ export function StudioScreen() {
   const toggleAutoplay = useStudioStore((s) => s.toggleAutoplay);
   const showPoster = useStudioStore((s) => s.settings.showPoster);
   const togglePoster = useStudioStore((s) => s.togglePoster);
+  const darkMode = useStudioStore((s) => s.settings.darkMode);
+  const toggleDarkMode = useStudioStore((s) => s.toggleDarkMode);
   const playbackRate = usePlayerStore((s) => s.playbackRate);
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
 
@@ -56,7 +61,14 @@ export function StudioScreen() {
   const [importing, setImporting] = useState<ImportKind | null>(null);
 
   return (
-    <Screen>
+    <Screen
+      scrollProps={{
+        contentOffset: { x: 0, y: scrolledTo },
+        scrollEventThrottle: 64,
+        onScroll: (e) => {
+          scrolledTo = e.nativeEvent.contentOffset.y;
+        },
+      }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg }}>
         <HeaderActionButton label="Back" onPress={() => router.navigate('/')}>
           <ChevronLeft size={22} color={colors.body} />
@@ -114,7 +126,8 @@ export function StudioScreen() {
         <Row icon={SquarePlay} label="Import from YouTube playlist" onPress={() => setImporting('youtube')} />
       </Group>
 
-      <Group title="Appearance" footer="Show song covers instead of the vinyl disc.">
+      <Group title="Appearance" footer="Toggle Poster shows song covers instead of the vinyl disc.">
+        <Row icon={Moon} label="Dark mode" accessory={<Switch value={darkMode} onValueChange={toggleDarkMode} label="Dark mode" />} />
         <Row icon={ImageIcon} label="Toggle Poster" accessory={<Switch value={showPoster} onValueChange={togglePoster} label="Toggle Poster" />} />
       </Group>
 

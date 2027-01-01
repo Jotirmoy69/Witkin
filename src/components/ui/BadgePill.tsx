@@ -5,7 +5,7 @@
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, type ColorToken } from '@/design/tokens';
+import { colors, rounded, type ColorToken, themed } from '@/design/tokens';
 
 export interface BadgePillProps {
   label: string;
@@ -13,11 +13,11 @@ export interface BadgePillProps {
   icon?: React.ReactNode;
 }
 
-const TONE: Record<NonNullable<BadgePillProps['tone']>, { bg: string; fg: ColorToken }> = {
+const TONE = themed((): Record<NonNullable<BadgePillProps['tone']>, { bg: string; fg: ColorToken }> => ({
   accent: { bg: colors.accentFaint, fg: 'ink' },
   neutral: { bg: colors.surfaceStrong, fg: 'bodyStrong' },
   success: { bg: 'rgba(34,197,94,0.14)', fg: 'ink' },
-};
+}));
 
 export function BadgePill({ label, tone = 'neutral', icon }: BadgePillProps) {
   const t = TONE[tone];

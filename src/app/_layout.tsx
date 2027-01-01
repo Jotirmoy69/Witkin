@@ -15,7 +15,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -23,12 +23,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '@/global.css';
 // Applies the saved equalizer from launch, before Studio is ever opened.
 import '@/store/equalizerStore';
+import { Redraw } from '@/components/layout/Redraw';
 import { AppChrome } from '@/components/layout/AppChrome';
 import { WelcomeGate } from '@/components/layout/WelcomeGate';
 import { colors, sizes } from '@/design/tokens';
 import { useResponsive } from '@/hooks/useResponsive';
 import { accountsAvailable } from '@/lib/supabase';
 import { startLibrarySync, useAccountStore } from '@/store/accountStore';
+import { useStudioStore } from '@/store/studioStore';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -37,6 +39,9 @@ void SplashScreen.preventAutoHideAsync();
  * (for the wide-screen rail inset) and safe-area insets.
  */
 function AppShell() {
+  // The compiler would keep the old canvas colour: it cannot see the palette change.
+  'use no memo';
+  useStudioStore((s) => s.settings.darkMode);
   const { isWide } = useResponsive();
 
   return (
@@ -44,6 +49,8 @@ function AppShell() {
       {/* Inset the routed content past the left nav rail on wide screens. */}
       <View style={{ flex: 1, paddingLeft: isWide ? sizes.navRailWidth : 0 }}>
         <Stack
+          // The tabs redraw their own screens.
+          screenLayout={({ route, children }) => (route.name === '(tabs)' ? children : <Redraw>{children}</Redraw>)}
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.canvas },
@@ -94,7 +101,10 @@ export default function RootLayout() {
     if (useAccountStore.persist.hasHydrated()) setAccountRead(true);
     return useAccountStore.persist.onFinishHydration(() => setAccountRead(true));
   }, []);
-  const ready = (fontsLoaded || !!fontError) && accountRead;
+  // And for the saved theme, so a dark app never opens with a light flash.
+  const themeRead = useSyncExternalStore(useStudioStore.persist.onFinishHydration, useStudioStore.persist.hasHydrated, useStudioStore.persist.hasHydrated);
+  const darkMode = useStudioStore((s) => s.settings.darkMode);
+  const ready = (fontsLoaded || !!fontError) && accountRead && themeRead;
 
   useEffect(() => {
     if (ready) {
@@ -113,7 +123,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={darkMode ? 'light' : 'dark'} />
         <AppShell />
       </SafeAreaProvider>
     </GestureHandlerRootView>

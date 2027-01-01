@@ -25,12 +25,15 @@ export function Switch({ value, onValueChange, label }: { value: boolean; onValu
     on.value = withSpring(value ? 1 : 0, springs.smooth);
   }, [value, on]);
 
+  // Copied out: a worklet freezes any object it captures, and the theme rewrites `colors`.
+  const { switchOff, accent, knobOff, knobOn } = colors;
   const track = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(on.value, [0, 1], ['rgba(0, 0, 0, 0.14)', colors.accent]),
+    backgroundColor: interpolateColor(on.value, [0, 1], [switchOff, accent]),
   }));
   const knob = useAnimatedStyle(() => {
     const width = KNOB + held.value * STRETCH;
-    return { width, transform: [{ translateX: on.value * (WIDTH - INSET * 2 - width) }] };
+    const backgroundColor = interpolateColor(on.value, [0, 1], [knobOff, knobOn]);
+    return { width, backgroundColor, transform: [{ translateX: on.value * (WIDTH - INSET * 2 - width) }] };
   });
 
   return (
@@ -51,7 +54,7 @@ export function Switch({ value, onValueChange, label }: { value: boolean; onValu
       }}>
       <Animated.View style={[{ width: WIDTH, height: HEIGHT, borderRadius: rounded.pill, padding: INSET }, track]}>
         <Animated.View
-          style={[{ height: KNOB, borderRadius: rounded.pill, backgroundColor: '#ffffff', boxShadow: '0px 2px 5px rgba(0, 0, 0, 0.22)' }, knob]}
+          style={[{ height: KNOB, borderRadius: rounded.pill, boxShadow: '0px 2px 5px rgba(0, 0, 0, 0.22)' }, knob]}
         />
       </Animated.View>
     </Pressable>

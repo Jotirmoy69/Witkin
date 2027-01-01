@@ -58,7 +58,7 @@ function PersonRow({ person, onPress }: { person: Person; onPress: () => void })
           justifyContent: 'center',
           overflow: 'hidden',
         }}>
-        <Text variant="titleSm" color="onDark">
+        <Text variant="titleSm" color="onPrimary">
           {(person.name || person.email || '?')[0].toUpperCase()}
         </Text>
         {person.photo ? (

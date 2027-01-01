@@ -11,7 +11,7 @@ import { DynamicIsland } from '@/components/ui/DynamicIsland';
 import { OnDarkContext } from '@/components/ui/onDark';
 import { Text } from '@/components/ui/Text';
 import { timings } from '@/design/motion';
-import { colors, spacing } from '@/design/tokens';
+import { colors, spacing, themed } from '@/design/tokens';
 
 /** Long enough for the island to shrink back to a pill and fade. */
 const CLOSE_MS = 460;
@@ -60,9 +60,9 @@ export function Dialog({ visible, onClose, title, children }: DialogProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   scrim: { backgroundColor: colors.scrim },
   panel: { padding: spacing.lg, gap: spacing.base },
-});
+}));
 
 export default Dialog;

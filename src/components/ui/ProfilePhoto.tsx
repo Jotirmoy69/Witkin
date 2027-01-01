@@ -37,7 +37,7 @@ export function ProfilePhoto({ size, background = colors.canvasDeep }: { size: n
         justifyContent: 'center',
         overflow: 'hidden',
       }}>
-      <Text variant="titleMd" color="onDark">
+      <Text variant="titleMd" color={background === colors.accent ? 'onPrimary' : 'onDark'}>
         {initials}
       </Text>
       {photo && photo !== failed ? (

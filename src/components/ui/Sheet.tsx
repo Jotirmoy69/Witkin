@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { squircle } from '@/components/ui/Squircle';
 import { project, rubberband, springs, timings } from '@/design/motion';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, rounded, spacing, themed } from '@/design/tokens';
 
 export interface SheetProps {
   visible: boolean;
@@ -167,7 +167,7 @@ export function Sheet({ visible, onClose, children, tone = 'light' }: SheetProps
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -186,6 +186,6 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: rounded.pill,
   },
-});
+}));
 
 export default Sheet;

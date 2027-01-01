@@ -39,7 +39,7 @@ export function SegmentedControl<T extends string | number>({ options, value, on
     <View
       accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ flexDirection: 'row', padding: PAD, borderRadius: rounded.pill, backgroundColor: 'rgba(0, 0, 0, 0.07)' }}>
+      style={{ flexDirection: 'row', padding: PAD, borderRadius: rounded.pill, backgroundColor: colors.track }}>
       {segment ? (
         <Animated.View
           style={[

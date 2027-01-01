@@ -59,7 +59,7 @@ export function Row({ icon: Icon, label, value, accessory, children, onPress }: 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: BETWEEN, minHeight: TILE }}>
         <Squircle
           style={{ width: TILE, height: TILE, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon size={17} color={colors.onDark} strokeWidth={2} />
+          <Icon size={17} color={colors.onPrimary} strokeWidth={2} />
         </Squircle>
         <Text variant="titleSm" numberOfLines={1} style={{ flex: 1 }}>
           {label}

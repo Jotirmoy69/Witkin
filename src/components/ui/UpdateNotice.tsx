@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, sizes, spacing } from '@/design/tokens';
+import { colors, rounded, sizes, spacing, themed } from '@/design/tokens';
 import { useUpdateStore } from '@/store/updateStore';
 
 export function UpdateNotice({ width }: { width: number }) {
@@ -42,7 +42,7 @@ export function UpdateNotice({ width }: { width: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   notice: { padding: spacing.md, gap: spacing.xs },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.xs },
   later: {
@@ -53,4 +53,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surfaceDarkElevated,
   },
-});
+}));

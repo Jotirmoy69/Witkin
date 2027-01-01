@@ -174,7 +174,7 @@ function LibraryCard({ width, name, count, onOpen, onPlay, art, cover, downloade
           width: 36,
           height: 36,
           borderRadius: rounded.full,
-          backgroundColor: 'rgba(255,255,255,0.94)',
+          backgroundColor: colors.bubble,
           alignItems: 'center',
           justifyContent: 'center',
           ...shadows.card,
