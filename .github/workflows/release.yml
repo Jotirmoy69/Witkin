@@ -1,5 +1,6 @@
 # Builds a signed Android APK on every push to main and publishes it as a
 # GitHub release. The app looks for the newest release to update itself.
+# An unsigned iPhone IPA (ios.yml) is added to the same release afterwards.
 #
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
 #   ANDROID_KEYSTORE_BASE64    the signing keystore, base64 encoded
@@ -91,3 +92,23 @@ jobs:
           # Installed apps find updates by this tag, so it keeps counting runs.
           gh release create "v1.0.$GITHUB_RUN_NUMBER" "witkin-$BUILD.apk" \
             --title "Witkins $VERSION" --target "$GITHUB_SHA" --generate-notes
+
+  # After the APK, so a broken iPhone build never holds back an Android release.
+  ios:
+    needs: android
+    uses: ./.github/workflows/ios.yml
+
+  publish-ios:
+    needs: ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa
+
+      - name: Add the IPA to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "v1.0.$GITHUB_RUN_NUMBER" witkin-*.ipa --clobber

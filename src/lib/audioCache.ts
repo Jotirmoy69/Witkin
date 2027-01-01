@@ -6,6 +6,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { localUriOf } from '@/lib/localSong';
+import { savedUri } from '@/lib/savedUri';
 import { fetchAudio, getStream, type Quality, type Track } from '@/sources';
 import { useStudioStore } from '@/store/studioStore';
 import type { Song } from '@/types';
@@ -48,7 +49,7 @@ export async function streamUrl(song: Song, quality: Quality): Promise<string> {
 /** Something the native player can open. JioSaavn links stream; YouTube audio is cached first. */
 export async function resolvePlayableUri(song: Song): Promise<string> {
   if (song.source === 'local') return localUriOf(song);
-  if (song.localUri) return song.localUri;
+  if (song.localUri) return savedUri(song.localUri);
   if (song.source === 'jiosaavn') return streamUrl(song, streamQuality());
   // A better copy already on the phone costs no data.
   const best = new File(audioDir(), `${song.id}.m4a`);

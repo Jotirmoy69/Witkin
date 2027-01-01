@@ -58,6 +58,17 @@ JioSaavn without any API key or account.
 Download the latest APK from [Releases](../../releases) and open it on an
 Android phone. You may need to allow installs from your browser or file manager.
 
+### iPhone
+
+Releases also carry an unsigned `.ipa`. Install it with
+[SideStore](https://sidestore.io), [AltStore](https://altstore.io) or
+[Sideloadly](https://sideloadly.io), which sign it with your own Apple ID. With a
+free Apple ID the app must be refreshed every 7 days; don't delete it first, or
+its downloads and playlists go with it.
+
+Sign-in, sync, Jam, the equalizer, songs already on the phone and in-app updates
+are Android only.
+
 ## Development
 
 Built with Expo SDK 56, React Native 0.85, expo-router, Zustand, Reanimated 4
@@ -96,7 +107,9 @@ patches/        fixes applied to @rntp/player
 ## Releases
 
 Every push to `main` that changes more than Markdown builds a signed APK and
-publishes it as a release (`.github/workflows/release.yml`). The workflow needs
+publishes it as a release (`.github/workflows/release.yml`), then adds an
+unsigned IPA (`.github/workflows/ios.yml`). Push to a branch named `ios/...` to
+try an iPhone build without releasing. The release workflow needs
 two repository secrets, `ANDROID_KEYSTORE_BASE64` and
 `ANDROID_KEYSTORE_PASSWORD`. Every release must be signed with the same
 keystore, or phones will refuse the update.
@@ -106,6 +119,8 @@ keeps the free project from pausing.
 
 ## Known limits
 
-- Android is the tested platform. iOS builds are not set up.
+- This is a hobby project without regular maintenance. It may stop working at any time.
+- Android is the tested platform. The iPhone build is only checked to open in a
+  simulator, not tried on a real iPhone.
 - The sources are unofficial, so they can change or refuse a request without
   notice, and some songs may not play or download.

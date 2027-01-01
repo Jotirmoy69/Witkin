@@ -9,6 +9,7 @@ import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
 import { cacheAudio, streamUrl } from '@/lib/audioCache';
 import { addToPhoneLibrary } from '@/lib/phoneLibrary';
+import { savedUri } from '@/lib/savedUri';
 import type { Song } from '@/types';
 
 export type DownloadStatus = 'idle' | 'downloading' | 'downloaded' | 'error';
@@ -65,11 +66,12 @@ async function saveDownload(song: Song): Promise<File> {
   directory.create({ idempotent: true, intermediates: true });
   const file = new File(directory, safeFileName(song, 'm4a'));
   if (file.exists) return file;
+  const saved = song.localUri ? savedUri(song.localUri) : null;
   const quality = useStudioStore.getState().settings.downloadQuality;
   if (song.source === 'jiosaavn') {
-    return File.downloadFileAsync(song.localUri ?? (await streamUrl(song, quality)), file);
+    return File.downloadFileAsync(saved ?? (await streamUrl(song, quality)), file);
   }
-  await new File(song.localUri ?? (await cacheAudio(song, quality))).copy(file);
+  await new File(saved ?? (await cacheAudio(song, quality))).copy(file);
   return file;
 }
 
