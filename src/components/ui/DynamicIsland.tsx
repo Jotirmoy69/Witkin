@@ -23,7 +23,7 @@ import { colors, rounded, shadows, spacing, themed } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
 import { barIsland, desktopStyle, SHELL } from '@/desktop/shell';
 import { useIslandTop } from '@/hooks/useIslandTop';
-import { useWindowInsets } from '@/hooks/useResponsive';
+import { useDesktopLayout, useWindowInsets } from '@/hooks/useResponsive';
 import { COMPACT, WINDOW_ISLAND } from '@/lib/islandPlace';
 import { useStudioStore } from '@/store/studioStore';
 
@@ -75,6 +75,7 @@ export interface DynamicIslandProps {
 
 export function DynamicIsland({ viewKey, compact = false, host = false, children }: DynamicIslandProps) {
   const insets = useWindowInsets();
+  const roomy = useDesktopLayout();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
   const dark = useStudioStore((s) => s.settings.darkMode);
@@ -105,11 +106,11 @@ export function DynamicIsland({ viewKey, compact = false, host = false, children
 
   // The search box in the same top edge makes room for a small one.
   useEffect(() => {
-    if (!isDesktop || !host) return;
+    if (!roomy || !host) return;
     const aside = open && compact;
     if (aside) barIsland.half.set(barIsland.shown.get() === 0 ? size.width / 2 : withSpring(size.width / 2, springs.smooth));
     barIsland.shown.set(withSpring(aside ? 1 : 0, springs.smooth));
-  }, [host, open, compact, size.width]);
+  }, [roomy, host, open, compact, size.width]);
 
   useEffect(() => {
     // Closing keeps its place, so the pill does not drop as it fades.

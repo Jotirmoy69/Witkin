@@ -31,7 +31,8 @@ export interface UseYouTubeSearchResult {
   errorMessage: string | null;
 }
 
-export function useYouTubeSearch(): UseYouTubeSearchResult {
+/** `quiet` when the wait is shown in place, as under the top bar's search box, so the island need not say it. */
+export function useYouTubeSearch(quiet = isDesktop): UseYouTubeSearchResult {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<SearchStatus>('idle');
   const [results, setResults] = useState<Song[]>([]);
@@ -89,8 +90,7 @@ export function useYouTubeSearch(): UseYouTubeSearchResult {
     };
   }, [submittedQuery]);
 
-  // The desktop app shows the wait under its search box instead.
-  useBusy('search', status === 'loading' && !isDesktop ? 'Searching' : null);
+  useBusy('search', status === 'loading' && !quiet ? 'Searching' : null);
 
   const search = useCallback((text: string) => {
     setQuery(text);

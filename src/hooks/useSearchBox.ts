@@ -30,7 +30,7 @@ export function useSearchBox() {
   const typed = text.trim();
   const settled = useDebounce(typed, SEARCH_AFTER_MS);
   const words = useSearchSuggestions(typed ? settled : '', MOST_WORDS);
-  const { search, status, results } = useYouTubeSearch();
+  const { search, status, results } = useYouTubeSearch(true);
   useEffect(() => search(typed ? settled : ''), [typed, settled, search]);
 
   const hits: Hit[] = typed
