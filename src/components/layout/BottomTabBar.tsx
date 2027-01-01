@@ -8,7 +8,7 @@
  * circle behind it, matching the Figma accent.
  */
 
-import { router, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { ListMusic } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -26,6 +26,7 @@ import { usePlayerStore } from '@/store/playerStore';
 import SvgHome from '@/assets/home.svg';
 import SvgSearch from '@/assets/search.svg';
 import SvgLibrary from '@/assets/library.svg';
+import { goToTab } from '@/lib/goToTab';
 
 type Side = { href: '/' | '/search' | '/library' | '/queue'; label: string; Icon: React.ComponentType<{ color?: string; width?: number; height?: number }> };
 
@@ -106,7 +107,7 @@ export function BottomTabBar() {
         accessibilityRole="tab"
         accessibilityState={{ selected: isActive }}
         accessibilityLabel={item.label}
-        onPress={() => router.navigate(item.href)}
+        onPress={() => goToTab(item.href)}
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: sizes.tapTarget }}>
         <View
           style={{

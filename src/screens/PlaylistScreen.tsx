@@ -26,6 +26,7 @@ import { haptics } from '@/lib/haptics';
 import { pickPlaylistCover } from '@/lib/playlistCover';
 import { sharePlaylist } from '@/lib/sharePlaylist';
 import { accountsAvailable } from '@/lib/supabase';
+import { goToTab } from '@/lib/goToTab';
 import { downloadedCount, useDownloadStore } from '@/store/downloadStore';
 import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
 import { useStudioStore } from '@/store/studioStore';
@@ -56,7 +57,7 @@ export function PlaylistScreen() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (!playlist) {
-    return <EmptyState title="Playlist not found" actionLabel="Go to Library" onAction={() => router.navigate('/library')} />;
+    return <EmptyState title="Playlist not found" actionLabel="Go to Library" onAction={() => goToTab('/library')} />;
   }
 
   const saved = downloadedCount(playlist.songs, records);
@@ -266,7 +267,7 @@ export function PlaylistScreen() {
         onPress={() => {
           setConfirmingDelete(false);
           deletePlaylist(playlist.id);
-          router.navigate('/library');
+          goToTab('/library');
         }}
       />
       <Button fullWidth label="Cancel" variant="secondary" onPress={() => setConfirmingDelete(false)} />

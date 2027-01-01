@@ -5,7 +5,6 @@
 
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { ChevronLeft, WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -32,6 +31,7 @@ import { ProfilePhoto } from '@/components/ui/ProfilePhoto';
 import { Text } from '@/components/ui/Text';
 import { colors, spacing, themed, isDark } from '@/design/tokens';
 import { accountsAvailable } from '@/lib/supabase';
+import { goToTab } from '@/lib/goToTab';
 import { useJamStore } from '@/store/jamStore';
 
 /** The developer's GitHub picture; kept on the phone once loaded, so it shows offline too. */
@@ -97,7 +97,7 @@ export function JamScreen() {
     <View style={{ flex: 1 }}>
       <Screen>
         <View style={styles.header}>
-          <HeaderActionButton label="Back" onPress={() => router.navigate('/')}>
+          <HeaderActionButton label="Back" onPress={() => goToTab('/')}>
             <ChevronLeft size={22} color={colors.body} />
           </HeaderActionButton>
           <Text variant="displayLg">Jam</Text>

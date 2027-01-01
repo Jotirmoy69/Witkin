@@ -15,6 +15,7 @@ import { colors, spacing } from '@/design/tokens';
 import { haptics } from '@/lib/haptics';
 import { fetchSharedPlaylist, type SharedPlaylist } from '@/lib/sharePlaylist';
 import { accountsAvailable } from '@/lib/supabase';
+import { goToTab } from '@/lib/goToTab';
 import { useAccountStore } from '@/store/accountStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { usePlayerStore } from '@/store/playerStore';
@@ -55,7 +56,7 @@ export function SharedPlaylistScreen() {
   return (
     <Screen padded={false}>
       <View style={{ paddingHorizontal: spacing.base }}>
-        <HeaderActionButton label="Go to Library" onPress={() => router.navigate('/library')}>
+        <HeaderActionButton label="Go to Library" onPress={() => goToTab('/library')}>
           <ChevronLeft size={22} color={colors.body} />
         </HeaderActionButton>
       </View>

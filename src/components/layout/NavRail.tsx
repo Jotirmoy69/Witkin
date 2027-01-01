@@ -12,6 +12,7 @@ import { NAV_ITEMS, activeHref } from '@/components/layout/navItems';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, sizes, spacing } from '@/design/tokens';
 import { useLibraryStore } from '@/store/libraryStore';
+import { goToTab } from '@/lib/goToTab';
 
 export function NavRail() {
   const pathname = usePathname();
@@ -43,7 +44,7 @@ export function NavRail() {
               accessibilityRole="link"
               accessibilityLabel={item.label}
               accessibilityState={{ selected: isActive }}
-              onPress={() => router.navigate(item.href)}
+              onPress={() => goToTab(item.href)}
               style={(s) => ({
                 flexDirection: 'row',
                 alignItems: 'center',

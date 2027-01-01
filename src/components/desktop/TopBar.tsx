@@ -14,6 +14,7 @@ import { TipButton } from '@/components/desktop/TipButton';
 import { ProfilePhoto } from '@/components/ui/ProfilePhoto';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { SHELL } from '@/desktop/shell';
+import { goToTab } from '@/lib/goToTab';
 
 const SIZE = 42;
 
@@ -29,11 +30,11 @@ export function TopBar() {
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <View onLayout={(e) => setLeft(e.nativeEvent.layout.width)} style={[row, { left: SHELL.gap }]}>
-        <BarButton label="Back" size={SIZE} disabled={home} onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}>
+        <BarButton label="Back" size={SIZE} disabled={home} onPress={() => (router.canGoBack() ? router.back() : goToTab('/'))}>
           <ChevronLeft size={23} color={colors.ink} />
         </BarButton>
         <View style={{ borderRadius: rounded.full, backgroundColor: colors.surfaceCard }}>
-          <BarButton label="Home" size={SIZE} onPress={() => router.navigate('/')}>
+          <BarButton label="Home" size={SIZE} onPress={() => goToTab('/')}>
             <House size={20} color={home ? colors.ink : colors.body} fill={home ? colors.ink : 'transparent'} />
           </BarButton>
         </View>

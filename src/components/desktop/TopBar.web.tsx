@@ -14,6 +14,7 @@ import { ProfilePhoto } from '@/components/ui/ProfilePhoto';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { barIsland, desktopStyle, SHELL } from '@/desktop/shell';
+import { goToTab } from '@/lib/goToTab';
 
 const SEARCH_WIDTH = 520;
 /** The app's name with the back and forward buttons. */
@@ -72,7 +73,7 @@ export function TopBar() {
 
       <Animated.View style={[{ position: 'absolute', zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, HELD, search]}>
         <View style={{ borderRadius: rounded.full, backgroundColor: colors.surfaceCard }}>
-          <BarButton label="Home" tip="below" size={42} onPress={() => router.navigate('/')}>
+          <BarButton label="Home" tip="below" size={42} onPress={() => goToTab('/')}>
             <House size={20} color={home ? colors.ink : colors.body} fill={home ? colors.ink : 'transparent'} />
           </BarButton>
         </View>

@@ -25,6 +25,7 @@ import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { installedVersion, updatesAvailable } from '@/lib/appUpdate';
 import { accountsAvailable } from '@/lib/supabase';
+import { goToTab } from '@/lib/goToTab';
 import { equalizerBands } from '@/store/equalizerStore';
 import type { ImportKind } from '@/sources/playlistImport';
 import { useAccountStore } from '@/store/accountStore';
@@ -86,7 +87,7 @@ export function StudioScreen() {
         },
       }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg }}>
-        <HeaderActionButton label="Back" onPress={() => router.navigate('/')}>
+        <HeaderActionButton label="Back" onPress={() => goToTab('/')}>
           <ChevronLeft size={22} color={colors.body} />
         </HeaderActionButton>
         <Text variant="displayLg">Studio</Text>
