@@ -48,7 +48,7 @@ export function AppChrome() {
   useShareDownloads();
   useUpdateCheck();
   // Not behind the welcome page, which covers all of this until someone signs in.
-  const welcomed = useAccountStore((s) => s.email !== null);
+  const welcomed = useAccountStore((s) => s.email !== null || s.skipped);
   useOpeningTip(isDesktop || !accountsAvailable || welcomed);
 
   const onModal = MODAL_ROUTES.includes(pathname);

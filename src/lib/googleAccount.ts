@@ -1,4 +1,4 @@
-/** Choosing a Google account with Android's own dialog. The Windows app's way is in the `.web` file. */
+/** Choosing a Google account with Android's own dialog. iPhones and the Windows app have their own files. */
 
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import type { User } from '@supabase/supabase-js';
@@ -19,7 +19,7 @@ export async function signInWithGoogle(): Promise<User | null> {
   return data.user;
 }
 
-/** Only the Windows app waits on a browser; Android's dialog has its own way out. */
+/** The others wait on a browser; Android's dialog has its own way out. */
 export function cancelGoogle() {}
 
 export async function signOutOfGoogle() {

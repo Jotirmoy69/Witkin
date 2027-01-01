@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ChevronLeft, WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -101,7 +101,7 @@ export function JamScreen() {
             <ChevronLeft size={22} color={colors.body} />
           </HeaderActionButton>
           <Text variant="displayLg">Jam</Text>
-          {accountsAvailable && !code ? (
+          {Platform.OS === 'android' && !code ? (
             <Button
               label="No internet?"
               variant="outline"

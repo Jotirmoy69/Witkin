@@ -23,6 +23,7 @@ import { useBusy } from '@/store/busyStore';
 export function SharedPlaylistScreen() {
   const { code = '' } = useLocalSearchParams<{ code: string }>();
   const email = useAccountStore((s) => s.email);
+  const signIn = useAccountStore((s) => s.signIn);
   const mine = useLibraryStore((s) => s.playlists.find((p) => p.sharedFrom === code.toUpperCase() || p.shareCode === code.toUpperCase()));
   const [shared, setShared] = useState<SharedPlaylist | null>();
   const [failed, setFailed] = useState(false);
@@ -61,6 +62,8 @@ export function SharedPlaylistScreen() {
 
       {!accountsAvailable ? (
         <EmptyState title="Shared playlists open in the Android app" />
+      ) : !email ? (
+        <EmptyState title="Sign in to open this playlist" actionLabel="Continue with Google" onAction={() => void signIn()} />
       ) : failed ? (
         <EmptyState title="Could not load this playlist" message="Check your internet connection." actionLabel="Try again" onAction={load} />
       ) : shared === undefined ? (

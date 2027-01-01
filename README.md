@@ -69,8 +69,8 @@ The iPhone and Windows files join a release a little after the Android one.
 | | Android | Windows | iPhone |
 | --- | :---: | :---: | :---: |
 | Search, playback, queue, lyrics, downloads | ✓ | ✓ | ✓ |
-| Google sign-in, sync and your devices | ✓ | ✓ | – |
-| Jam | ✓ | Not tested yet | – |
+| Google sign-in, sync and your devices | ✓ | ✓ | New, not tried on a real iPhone |
+| Jam | ✓ | Not tested yet | Not tested yet |
 | Equalizer, and files already on the device | ✓ | – | – |
 
 ## Install

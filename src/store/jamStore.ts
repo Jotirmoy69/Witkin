@@ -18,6 +18,8 @@ import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
 
+const SIGN_IN_FIRST = 'Sign in with Google in Studio to use Jam.';
+
 export interface JamMember {
   id: string;
   name: string;
@@ -391,12 +393,15 @@ export const useJamStore = create<JamState>((set, get) => {
     },
 
     start: async () => {
-      if (accountsAvailable) await open(newCode(), true);
+      if (!accountsAvailable) return;
+      if (!useAccountStore.getState().email) return toast.error(SIGN_IN_FIRST);
+      await open(newCode(), true);
     },
     join: async (typed) => {
       const code = typed.trim().toUpperCase();
       if (!accountsAvailable) return;
       if (code.length !== CODE_LENGTH) return toast.error(`A jam code is ${CODE_LENGTH} letters.`);
+      if (!useAccountStore.getState().email) return toast.error(SIGN_IN_FIRST);
       await open(code, false);
     },
     leave: () => {

@@ -31,7 +31,7 @@ import { TopFade } from '@/components/ui/TopFade';
 import { IslandHost } from '@/components/ui/IslandHost';
 import { fonts } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
-import { accountsAvailable } from '@/lib/supabase';
+import { accountOptional, accountsAvailable } from '@/lib/supabase';
 import { useAccountStore } from '@/store/accountStore';
 
 const INK = '#111111';
@@ -149,6 +149,7 @@ function GoogleMark() {
 function Welcome() {
   const busy = useAccountStore((s) => s.busy);
   const signIn = useAccountStore((s) => s.signIn);
+  const skip = useAccountStore((s) => s.skip);
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();
   const rise = useSharedValue(still ? 0 : 80);
@@ -187,6 +188,11 @@ function Welcome() {
             </>
           )}
         </PressableScale>
+        {accountOptional ? (
+          <PressableScale accessibilityRole="button" accessibilityLabel="Not now" disabled={busy} onPress={skip} scale={0.97} style={styles.later}>
+            <Text style={styles.laterLabel}>Not now</Text>
+          </PressableScale>
+        ) : null}
         <View style={styles.credit}>
           <InstagramMark color={MUTED} />
           <Text style={styles.made}>
@@ -202,10 +208,11 @@ function Welcome() {
 
 export function WelcomeGate() {
   const email = useAccountStore((s) => s.email);
+  const skipped = useAccountStore((s) => s.skipped);
   // The Windows app can be used without an account; its top bar offers one.
   if (isDesktop) return null;
   // Mounted only while needed, so the entrance plays again after signing out.
-  return accountsAvailable && !email ? <Welcome /> : null;
+  return accountsAvailable && !email && !(accountOptional && skipped) ? <Welcome /> : null;
 }
 
 const styles = StyleSheet.create({
@@ -228,6 +235,8 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: fonts.interRegular, fontSize: 17, lineHeight: 22, letterSpacing: -0.43, color: MUTED, textAlign: 'center', marginTop: 6, marginBottom: 24 },
   button: { height: 52, borderRadius: 16, backgroundColor: '#141414', flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: fonts.interMedium, fontSize: 17, lineHeight: 22, letterSpacing: -0.43, color: '#ffffff' },
+  later: { height: 44, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
+  laterLabel: { fontFamily: fonts.interMedium, fontSize: 17, lineHeight: 22, letterSpacing: -0.43, color: INK },
   credit: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 16 },
   made: { fontFamily: fonts.interRegular, fontSize: 13, lineHeight: 18, color: MUTED },
   handle: { fontFamily: fonts.interMedium, fontSize: 13, lineHeight: 18, color: INK },

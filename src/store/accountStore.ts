@@ -36,6 +36,9 @@ interface AccountState {
   base: LibraryBase | null;
   /** When the cloud's copy was last changed, as far as this device knows. */
   version: string | null;
+  /** Chose to go on without an account, where that is possible. */
+  skipped: boolean;
+  skip: () => void;
   busy: boolean;
   signIn: () => Promise<void>;
   /** Stops waiting for the browser. */
@@ -102,7 +105,10 @@ export const useAccountStore = create<AccountState>()(
       dirty: false,
       base: null,
       version: null,
+      skipped: false,
       busy: false,
+
+      skip: () => set({ skipped: true }),
 
       signIn: async () => {
         set({ busy: true });
@@ -143,7 +149,7 @@ export const useAccountStore = create<AccountState>()(
     {
       name: 'witkin-account',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ email: state.email, name: state.name, photo: state.photo, owner: state.owner, dirty: state.dirty, base: state.base, version: state.version }),
+      partialize: (state) => ({ email: state.email, name: state.name, photo: state.photo, owner: state.owner, dirty: state.dirty, base: state.base, version: state.version, skipped: state.skipped }),
     },
   ),
 );
