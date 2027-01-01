@@ -46,7 +46,11 @@ import { colors, rounded, spacing } from '@/design/tokens';
 import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 
+/** Smaller only where the screen is too low for it, as on a tablet on its side. */
+const COVER = 270;
+
 export function NowPlayingScreen() {
+  const [room, setRoom] = useState(COVER * 2);
   const insets = useSafeAreaInsets();
   const song = usePlayerStore((s) => s.currentSong());
   const position = usePlayerStore((s) => s.position);
@@ -155,12 +159,12 @@ export function NowPlayingScreen() {
         </View>
 
         {/* Artwork — large vinyl, vertically centred in the upper area */}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <View onLayout={(e) => setRoom(e.nativeEvent.layout.height)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           {/* A vinyl spins; a cover stays still. */}
           <Animated.View style={artStyle}>
             <Animated.View key={song.id} entering={FadeIn.duration(300)}>
               <Animated.View style={showsPoster ? undefined : diskStyle}>
-                <Artwork uri={song.thumbnail} size={270} />
+                <Artwork uri={song.thumbnail} size={Math.round(Math.min(COVER, Math.max(room - spacing.base, 96)))} />
               </Animated.View>
             </Animated.View>
           </Animated.View>

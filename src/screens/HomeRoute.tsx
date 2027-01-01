@@ -1,3 +1,9 @@
-/** Home on phones and in a browser; the desktop app's choice is in HomeRoute.web.tsx. */
+/** Home: the desktop layout's on Windows and tablets, and the phone's otherwise. */
 
-export { HomeScreen as default } from '@/screens/HomeScreen';
+import { useDesktopLayout } from '@/hooks/useResponsive';
+import { DesktopHomeScreen } from '@/screens/DesktopHomeScreen';
+import { HomeScreen } from '@/screens/HomeScreen';
+
+export default function HomeRoute() {
+  return useDesktopLayout() ? <DesktopHomeScreen /> : <HomeScreen />;
+}

@@ -4,15 +4,13 @@
  * MiniPlayer + tab bar. Screens are written ONCE and render on every platform.
  */
 
-import { Platform, ScrollView, StatusBar, View, type ScrollViewProps } from 'react-native';
+import { ScrollView, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TopFade } from '@/components/ui/TopFade';
 import { colors, sizes, spacing } from '@/design/tokens';
-import { isDesktop } from '@/desktop/bridge';
-import { useResponsive } from '@/hooks/useResponsive';
-
-const androidStatusBarPad = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
+import { useDesktopLayout, useResponsive } from '@/hooks/useResponsive';
+import { useStatusBarRoom } from '@/hooks/useStatusBarRoom';
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -25,9 +23,10 @@ export interface ScreenProps {
 export function Screen({ children, scroll = true, padded = true, scrollProps }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const { isWide } = useResponsive();
+  const roomy = useDesktopLayout();
 
-  const bottomPad = (isDesktop ? spacing.xl : isWide ? 96 : 150) + (isWide ? 0 : insets.bottom);
-  const topPad = Math.max(insets.top, androidStatusBarPad) + spacing.sm;
+  const bottomPad = (roomy ? spacing.xl : isWide ? 96 : 150) + (isWide ? 0 : insets.bottom);
+  const topPad = useStatusBarRoom() + spacing.sm;
   const maxWidth = isWide ? sizes.webMaxContent : undefined;
 
   const inner = (

@@ -10,6 +10,7 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#f5f5f5",
     "ios": {
+      "supportsTablet": true,
       "bundleIdentifier": "com.jotirmoy.witkin",
       "icon": {
         "light": "./assets/images/icon.png",
@@ -19,6 +20,12 @@
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
+        ],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
         ]
       }
     },

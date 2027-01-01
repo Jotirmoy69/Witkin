@@ -26,7 +26,7 @@ import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
 import { useYouTubeSearch } from '@/hooks/useYouTubeSearch';
 import { usePlayerStore } from '@/store/playerStore';
-import { isDesktop } from '@/desktop/bridge';
+import { useDesktopLayout } from '@/hooks/useResponsive';
 import { useSearchBoxStore } from '@/store/searchBoxStore';
 import { useStudioStore } from '@/store/studioStore';
 
@@ -54,15 +54,16 @@ export function SearchScreen() {
   // Songs keeps its own states below; the other two load when their chip is picked.
   const browsing = searched && tab !== 'songs' ? tab : null;
 
-  // The desktop app searches from its top bar.
+  // The desktop layout searches from its top bar.
+  const roomy = useDesktopLayout();
   const boxText = useSearchBoxStore((s) => s.text);
   useEffect(() => {
-    if (isDesktop) search(boxText);
-  }, [boxText, search]);
+    if (roomy) search(boxText);
+  }, [roomy, boxText, search]);
 
   useEffect(() => {
-    if (!isDesktop && (status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);
-  }, [status, submittedQuery, pushHistory]);
+    if (!roomy && (status === 'success' || status === 'empty') && submittedQuery) pushHistory(submittedQuery);
+  }, [roomy, status, submittedQuery, pushHistory]);
 
   const runSearch = () => {
     Keyboard.dismiss();
@@ -72,7 +73,7 @@ export function SearchScreen() {
   return (
     <Screen scroll={false} padded={false}>
       <View style={{ paddingHorizontal: spacing.base, gap: spacing.base, marginBottom: spacing.lg }}>
-        {isDesktop ? null : <>
+        {roomy ? null : <>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text variant="displayLg">Search</Text>
           <HeaderActionButton label="Open settings" onPress={() => router.navigate('/studio')}>

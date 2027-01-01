@@ -8,10 +8,10 @@
 import { useEffect, useRef } from 'react';
 import { Dimensions, Keyboard, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { springs } from '@/design/motion';
 import { rounded, spacing } from '@/design/tokens';
+import { useWindowInsets } from '@/hooks/useResponsive';
 
 export function KeyboardLift({
   children,
@@ -27,7 +27,7 @@ export function KeyboardLift({
   const place = useRef<View>(null);
   const y = useSharedValue(0);
   const lift = useSharedValue(0);
-  const { top: statusBar, bottom } = useSafeAreaInsets();
+  const { top: statusBar, bottom } = useWindowInsets();
 
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', (e) => {

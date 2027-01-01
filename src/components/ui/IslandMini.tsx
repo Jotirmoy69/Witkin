@@ -11,8 +11,9 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { Text } from '@/components/ui/Text';
 import { colors } from '@/design/tokens';
+import { isDesktop } from '@/desktop/bridge';
 import { useIslandTop } from '@/hooks/useIslandTop';
-import { COMPACT } from '@/lib/islandPlace';
+import { COMPACT, WINDOW_ISLAND } from '@/lib/islandPlace';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useUpdateStore } from '@/store/updateStore';
 
@@ -57,12 +58,12 @@ function Spinner() {
   );
 }
 
-/** Round the camera it is as wide as an iPhone's, to leave the middle clear; elsewhere only as wide as it needs. */
+/** Round the camera, and in the Windows app, it is as wide as an iPhone's, to leave the middle clear; elsewhere only as wide as it needs. */
 function Mini({ label, children }: { label?: string; children?: ReactNode }) {
   const roundCamera = useIslandTop() !== null;
 
   return (
-    <View style={[styles.mini, roundCamera && styles.wide]} accessibilityLabel={label} accessibilityLiveRegion="polite">
+    <View style={[styles.mini, isDesktop ? styles.window : roundCamera && styles.wide]} accessibilityLabel={label} accessibilityLiveRegion="polite">
       {children}
     </View>
   );
@@ -126,5 +127,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   wide: { width: COMPACT.width },
+  window: { width: WINDOW_ISLAND.compact, paddingHorizontal: 13 },
   count: { fontVariant: ['tabular-nums'] },
 });

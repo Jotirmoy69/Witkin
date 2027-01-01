@@ -17,22 +17,23 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EAR, NotchEar } from '@/components/ui/NotchEar';
 import { springs, timings } from '@/design/motion';
 import { colors, rounded, shadows, spacing, themed } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
-import { desktopStyle, notch } from '@/desktop/shell';
+import { barIsland, desktopStyle, SHELL } from '@/desktop/shell';
 import { useIslandTop } from '@/hooks/useIslandTop';
+import { useWindowInsets } from '@/hooks/useResponsive';
+import { COMPACT, WINDOW_ISLAND } from '@/lib/islandPlace';
 import { useStudioStore } from '@/store/studioStore';
 
-/**
- * At rest: as wide as the camera part of an iPhone 18 Pro. The desktop app's comes
- * out of the top edge of the window, like a MacBook's notch, and goes back into it.
- */
-const PILL = isDesktop ? { width: 150, height: 0 } : { width: 82, height: 37 };
+/** At rest: as wide as the camera part of an iPhone 18 Pro, or of a 17 Pro Max in the Windows app. */
+const PILL = isDesktop ? { width: WINDOW_ISLAND.resting, height: COMPACT.height } : { width: 82, height: 37 };
+/** In the middle of the Windows app's top bar. */
+const IN_BAR = (SHELL.top - COMPACT.height) / 2;
 const MAX_WIDTH = 420;
+/** Under it the window is dragged by its top bar, which would swallow a click. */
+const HELD = desktopStyle({ WebkitAppRegion: 'no-drag' });
 
 /** Content unfurls downward out of the pill... */
 function unfurl() {
@@ -73,7 +74,7 @@ export interface DynamicIslandProps {
 }
 
 export function DynamicIsland({ viewKey, compact = false, host = false, children }: DynamicIslandProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
   const dark = useStudioStore((s) => s.settings.darkMode);
@@ -83,7 +84,7 @@ export function DynamicIsland({ viewKey, compact = false, host = false, children
   const [size, setSize] = useState(PILL);
   const roundCamera = useIslandTop();
   // With no camera to go round, it hangs under the status bar like the rest.
-  const resting = isDesktop ? 0 : ((compact ? roundCamera : null) ?? insets.top + spacing.xs);
+  const resting = isDesktop ? IN_BAR : ((compact ? roundCamera : null) ?? insets.top + spacing.xs);
   const top = useSharedValue(resting);
   const width = useSharedValue(PILL.width);
   const height = useSharedValue(PILL.height);
@@ -106,8 +107,8 @@ export function DynamicIsland({ viewKey, compact = false, host = false, children
   useEffect(() => {
     if (!isDesktop || !host) return;
     const aside = open && compact;
-    if (aside) notch.half.set(notch.shown.get() === 0 ? size.width / 2 + EAR : withSpring(size.width / 2 + EAR, springs.smooth));
-    notch.shown.set(withSpring(aside ? 1 : 0, springs.smooth));
+    if (aside) barIsland.half.set(barIsland.shown.get() === 0 ? size.width / 2 : withSpring(size.width / 2, springs.smooth));
+    barIsland.shown.set(withSpring(aside ? 1 : 0, springs.smooth));
   }, [host, open, compact, size.width]);
 
   useEffect(() => {
@@ -121,14 +122,11 @@ export function DynamicIsland({ viewKey, compact = false, host = false, children
     height: height.value,
     opacity: opacity.value,
   }));
-  const earStyle = useAnimatedStyle(() => ({ opacity: height.value < EAR ? 0 : opacity.value }));
-  const notchColor = dark ? NOTCH_DARK : colors.surfaceDark;
 
   return (
     // As a prop too: on web an animated view drops `box-none` from its style, and would catch every click up here.
-    <Animated.View pointerEvents="box-none" style={[styles.wrap, isDesktop && styles.edge, placeStyle]}>
-      {isDesktop ? <Animated.View style={earStyle}><NotchEar side="left" color={notchColor} /></Animated.View> : null}
-      <Animated.View style={[styles.shell, dark && !isDesktop && lifted.shell, isDesktop && [styles.notch, { backgroundColor: notchColor }], shellStyle, !open && styles.closed]}>
+    <Animated.View pointerEvents="box-none" style={[styles.wrap, placeStyle]}>
+      <Animated.View style={[styles.shell, dark && lifted.shell, HELD, shellStyle, !open && styles.closed]}>
         {/* A fixed width, so content is measured at its own size, not the shell's. */}
         <View style={[styles.stage, { width: maxWidth }]}>
           {open ? (
@@ -142,7 +140,6 @@ export function DynamicIsland({ viewKey, compact = false, host = false, children
           ) : null}
         </View>
       </Animated.View>
-      {isDesktop ? <Animated.View style={earStyle}><NotchEar side="right" color={notchColor} /></Animated.View> : null}
     </Animated.View>
   );
 }
@@ -157,16 +154,12 @@ const styles = themed(() => StyleSheet.create({
     backgroundColor: colors.surfaceDark,
     ...shadows.float,
   },
-  edge: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
-  // Under it the window is dragged by its top bar, which would swallow a click.
-  notch: { borderTopLeftRadius: 0, borderTopRightRadius: 0, ...desktopStyle({ WebkitAppRegion: 'no-drag' }) },
   closed: { pointerEvents: 'none' },
   // Absolute, or Android cuts wrapped text to the height the shell has before it grows.
   stage: { position: 'absolute', top: 0, minHeight: PILL.height, alignItems: 'center' },
 }));
 
 // A black pill vanishes into the dark page, so there it is lifted to a grey with a lit rim.
-const NOTCH_DARK = '#2c2b29';
 const lifted = StyleSheet.create({
-  shell: { backgroundColor: NOTCH_DARK, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.34)' },
+  shell: { backgroundColor: '#2c2b29', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.34)' },
 });

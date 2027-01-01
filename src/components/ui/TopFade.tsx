@@ -1,14 +1,12 @@
 /** A scroll edge: content dissolves under the status bar instead of colliding with the clock. */
 
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/design/tokens';
+import { useStatusBarRoom } from '@/hooks/useStatusBarRoom';
 
 export function TopFade() {
-  const insets = useSafeAreaInsets();
-  const height = Math.max(insets.top, StatusBar.currentHeight ?? 0) + 14;
+  const height = useStatusBarRoom() + 14;
 
   return (
     <LinearGradient

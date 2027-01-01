@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { BarButton } from '@/components/desktop/BarButton';
-import { onRightClick, useHover } from '@/components/desktop/useHover';
+import { onRightClick, touch, useHover } from '@/components/desktop/useHover';
 import { Artwork } from '@/components/ui/Artwork';
 import { LikeButton } from '@/components/ui/LikeButton';
 import { usePressScale } from '@/components/ui/PressableScale';
@@ -80,7 +80,7 @@ export function SongHit({ song, picked, onPress }: { song: Song; picked: boolean
         onMenu={() => setMenuOpen(true)}
         side={(over) => (
           <>
-            <View style={{ opacity: over || menuOpen ? 1 : 0 }}>
+            <View style={{ opacity: touch || over || menuOpen ? 1 : 0 }}>
               <BarButton label={`More options for ${song.title}`} size={30} tipEnd onPress={() => setMenuOpen(true)}>
                 <EllipsisVertical size={16} color={colors.body} />
               </BarButton>

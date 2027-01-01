@@ -16,13 +16,13 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DesktopSheet } from '@/components/desktop/DesktopSheet';
 import { squircle } from '@/components/ui/Squircle';
 import { project, rubberband, springs, timings } from '@/design/motion';
 import { colors, rounded, spacing, themed } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
+import { useWindowInsets } from '@/hooks/useResponsive';
 
 export interface SheetProps {
   visible: boolean;
@@ -39,7 +39,7 @@ export function Sheet(props: SheetProps) {
 }
 
 function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { height: windowHeight } = useWindowDimensions();
   const reduced = useReducedMotion();
   const dark = tone === 'dark';
@@ -138,6 +138,10 @@ function BottomSheet({ visible, onClose, children, tone = 'light' }: SheetProps)
               borderColor: dark ? colors.surfaceDarkElevated : colors.hairline,
               paddingBottom: Math.max(insets.bottom, spacing.base),
               maxHeight: '82%',
+              // On a tablet it would be a very long way across.
+              width: '100%',
+              maxWidth: 560,
+              alignSelf: 'center',
             });
 
   return (

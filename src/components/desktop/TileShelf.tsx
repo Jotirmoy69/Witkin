@@ -7,7 +7,7 @@ import { ScrollView, View } from 'react-native';
 
 import { BarButton } from '@/components/desktop/BarButton';
 import { TextLink } from '@/components/desktop/TextLink';
-import { useHover } from '@/components/desktop/useHover';
+import { touch, useHover } from '@/components/desktop/useHover';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
 
@@ -30,7 +30,7 @@ export function TileShelf({ title, onSeeAll, children }: { title: string; onSeeA
         <Text variant="displaySm" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>
           {title}
         </Text>
-        {before || after ? (
+        {!touch && (before || after) ? (
           <View style={{ flexDirection: 'row', opacity: over ? 1 : 0, borderRadius: rounded.pill }}>
             <BarButton label={`Earlier in ${title}`} size={32} disabled={!before} onPress={() => slide(-1)}>
               <ChevronLeft size={20} color={colors.ink} />

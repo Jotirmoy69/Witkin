@@ -30,6 +30,7 @@ import { AppChrome } from '@/components/layout/AppChrome';
 import { ContentPane } from '@/components/layout/ContentPane';
 import { WelcomeGate } from '@/components/layout/WelcomeGate';
 import { colors } from '@/design/tokens';
+import { useDesktopLayout } from '@/hooks/useResponsive';
 import { accountsAvailable } from '@/lib/supabase';
 import { startLibrarySync, useAccountStore } from '@/store/accountStore';
 import { startDevices } from '@/store/devicesStore';
@@ -45,6 +46,9 @@ function AppShell() {
   // The compiler would keep the old canvas colour: it cannot see the palette change.
   'use no memo';
   useStudioStore((s) => s.settings.darkMode);
+  const roomy = useDesktopLayout();
+  // An iPad would show these over the whole window, bars included.
+  const overPage = !(roomy && Platform.OS === 'ios');
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
@@ -55,6 +59,8 @@ function AppShell() {
           screenLayout={({ route, navigation, children }) => (route.name === '(tabs)' ? children : <Redraw navigation={navigation}>{children}</Redraw>)}
           screenOptions={{
             headerShown: false,
+            // Phones stay upright; a tablet turns with the hand.
+            orientation: roomy ? 'default' : undefined,
             contentStyle: { backgroundColor: colors.canvas },
             // Detail pages push in from the right with a parallax, as on iOS.
             animation: Platform.OS === 'android' ? 'ios_from_right' : 'default',
@@ -63,7 +69,7 @@ function AppShell() {
           <Stack.Screen
             name="queue"
             options={{
-              presentation: 'modal',
+              presentation: overPage ? 'modal' : 'card',
               animation: 'slide_from_bottom',
               gestureEnabled: true,
               contentStyle: { backgroundColor: colors.canvas },
@@ -73,7 +79,7 @@ function AppShell() {
           <Stack.Screen
             name="now-playing"
             options={{
-              presentation: 'transparentModal',
+              presentation: overPage ? 'transparentModal' : 'card',
               animation: 'slide_from_bottom',
               contentStyle: { backgroundColor: 'transparent' },
             }}

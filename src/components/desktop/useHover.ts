@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { timings } from '@/design/motion';
+import { isDesktop } from '@/desktop/bridge';
 
 export function useHover() {
   const hover = useSharedValue(0);
@@ -26,6 +27,9 @@ export function useHover() {
 
   return { hover, over, handlers };
 }
+
+/** Without a mouse, what would wait for one to point at it is simply shown. */
+export const touch = !isDesktop;
 
 /** Right-click, which React Native has no name for. */
 export const onRightClick = (open: () => void) =>

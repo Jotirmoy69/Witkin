@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { PanResponder, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { useHover } from '@/components/desktop/useHover';
+import { touch, useHover } from '@/components/desktop/useHover';
 import { Text } from '@/components/ui/Text';
 import { springs } from '@/design/motion';
 import { colors, rounded, shadows } from '@/design/tokens';
@@ -68,7 +68,7 @@ export function Scrubber({ label, value, onSlide, onCommit, step = 0.05, describ
   const track = useAnimatedStyle(() => ({ transform: [{ scaleY: 1 + swell.get() * 0.4 }] }));
 
   const shown = drag ?? clamp(value, 0, 1);
-  const keys = {
+  const keys = touch ? null : {
     tabIndex: 0,
     onKeyDown: (e: { key: string; preventDefault: () => void }) => {
       const by = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? step : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -step : 0;
@@ -95,7 +95,7 @@ export function Scrubber({ label, value, onSlide, onCommit, step = 0.05, describ
       aria-valuenow={Math.round(shown * 100)}
       aria-valuetext={describe?.(shown)}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={[{ height: 20, justifyContent: 'center' }, desktopStyle({ cursor: 'pointer' })]}>
+      style={[{ height: touch ? 32 : 20, justifyContent: 'center' }, desktopStyle({ cursor: 'pointer' })]}>
       <Animated.View pointerEvents="none" style={[{ height: TRACK, borderRadius: rounded.pill, backgroundColor: colors.hairlineStrong, overflow: 'hidden' }, track]}>
         <View style={{ width: `${shown * 100}%`, height: '100%', backgroundColor: colors.ink }} />
       </Animated.View>
@@ -104,7 +104,7 @@ export function Scrubber({ label, value, onSlide, onCommit, step = 0.05, describ
         style={[{ position: 'absolute', left: `${shown * 100}%`, marginLeft: -KNOB / 2, width: KNOB, height: KNOB, borderRadius: rounded.full, backgroundColor: colors.ink, ...shadows.card }, knob]}
       />
       {describe && lively && width ? (
-        <View pointerEvents="none" style={{ position: 'absolute', bottom: 22, left: `${pointed * 100}%`, width: 80, marginLeft: -40, alignItems: 'center' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', bottom: touch ? 30 : 22, left: `${pointed * 100}%`, width: 80, marginLeft: -40, alignItems: 'center' }}>
           <View style={{ backgroundColor: colors.canvasDeep, borderRadius: rounded.sm, paddingHorizontal: 8, paddingVertical: 4 }}>
             <Text variant="caption" color="onDark" style={{ fontVariant: ['tabular-nums'] }}>
               {describe(pointed)}

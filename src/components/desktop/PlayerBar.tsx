@@ -3,8 +3,9 @@
 import { router, usePathname } from 'expo-router';
 import { ListMusic, Maximize2, MicVocal, Minimize2, MonitorSpeaker, PanelRight, Volume, Volume1, Volume2, VolumeX } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarButton } from '@/components/desktop/BarButton';
 import { Scrubber } from '@/components/desktop/Scrubber';
@@ -12,7 +13,7 @@ import { SongCover } from '@/components/desktop/SongCover';
 import { TextLink } from '@/components/desktop/TextLink';
 import { Transport } from '@/components/desktop/Transport';
 import { DevicesSheet } from '@/components/player/DevicesSheet';
-import { onRightClick } from '@/components/desktop/useHover';
+import { onRightClick, touch } from '@/components/desktop/useHover';
 import { LikeButton } from '@/components/ui/LikeButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SongMenu } from '@/components/ui/SongMenu';
@@ -30,17 +31,20 @@ import { useShellStore, type PanelTab } from '@/store/shellStore';
 const COVER = 56;
 
 export function PlayerBar() {
+  const insets = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < SHELL.narrow;
+
   return (
     <View
       accessibilityLabel="Player"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SHELL.player, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.base }}>
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SHELL.player + insets.bottom, paddingBottom: insets.bottom, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.base }}>
       <View style={{ flex: 3, minWidth: 0 }}>
         <Playing />
       </View>
       <View style={{ flex: 4, maxWidth: 680 }}>
         <Transport />
       </View>
-      <View style={{ flex: 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>
+      <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: touch ? spacing.xs : 2 }, narrow ? { marginLeft: spacing.sm } : { flex: 3 }]}>
         <Sides />
       </View>
     </View>
@@ -64,7 +68,7 @@ function Playing() {
 
   return (
     <View {...onRightClick(() => setMenuOpen(true))} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-      <PressableScale accessibilityRole="button" accessibilityLabel="Now playing panel" onPress={() => togglePanel('song')}>
+      <PressableScale accessibilityRole="button" accessibilityLabel="Now playing panel" onPress={() => togglePanel('song')} onLongPress={touch ? () => setMenuOpen(true) : undefined}>
         <SongCover id={song.id} uri={song.thumbnail} size={COVER} radius={rounded.sm} />
       </PressableScale>
       <Animated.View key={song.id} entering={FadeIn.duration(220)} style={{ flexShrink: 1, minWidth: 0, gap: 1 }}>
@@ -135,12 +139,15 @@ function Sides() {
         </BarButton>
       ) : null}
       <DevicesSheet visible={devicesOpen} onClose={() => setDevicesOpen(false)} />
+      {/* A tablet has buttons for it on its side. */}
+      {touch ? null : <>
       <BarButton label={volume === 0 ? 'Unmute' : 'Mute'} onPress={toggleMute}>
         <Speaker size={18} color={colors.body} />
       </BarButton>
       <View style={{ width: 100, marginHorizontal: spacing.xxs }}>
         <Scrubber label="Volume" value={volume / 100} onSlide={(v) => changeVolume(v * 100)} describe={(v) => `${Math.round(v * 100)}%`} />
       </View>
+      </>}
       <BarButton
         label={full ? 'Close full view' : 'Open full view'}
         tipEnd

@@ -9,10 +9,11 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { AccountButton } from '@/components/desktop/AccountButton';
 import { BarButton } from '@/components/desktop/BarButton';
 import { SearchBox } from '@/components/desktop/SearchBox';
+import { TipButton } from '@/components/desktop/TipButton';
 import { ProfilePhoto } from '@/components/ui/ProfilePhoto';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
-import { desktopStyle, notch, SHELL } from '@/desktop/shell';
+import { barIsland, desktopStyle, SHELL } from '@/desktop/shell';
 
 const SEARCH_WIDTH = 520;
 /** The app's name with the back and forward buttons. */
@@ -37,13 +38,13 @@ export function TopBar() {
   const canGoForward = useSyncExternalStore(onPageChange, () => pages?.canGoForward ?? false);
   const home = pathname === '/';
 
-  // Centred, until something sits in the notch: then it glides aside, as a Mac's menus do.
+  // Centred, until the island is there: then it glides aside.
   const { width } = useWindowDimensions();
   const size = Math.min(width * 0.4, SEARCH_WIDTH);
   const search = useAnimatedStyle(() => {
-    const edge = width / 2 - notch.half.get() - spacing.sm;
+    const edge = width / 2 - barIsland.half.get() - spacing.sm;
     const room = Math.min(size, edge - LEFT_ROOM);
-    const aside = notch.shown.get();
+    const aside = barIsland.shown.get();
     const wide = size + (room - size) * aside;
     const end = (width + size) / 2 + (edge - (width + size) / 2) * aside;
     return { width: wide, left: end - wide };
@@ -85,6 +86,7 @@ export function TopBar() {
           <BarButton label="Jam: listen together" tip="below" onPress={() => router.navigate('/jam' as Href)}>
             <Users size={19} color={colors.body} />
           </BarButton>
+          <TipButton />
           <BarButton label="Profile and settings" tip="below" size={36} onPress={() => router.navigate('/studio')}>
             <ProfilePhoto size={30} />
           </BarButton>

@@ -58,7 +58,8 @@ The iPhone and Windows files join a release a little after the Android one.
 - **Your devices:** see what plays on your phone or PC, control it, or move it over
 
 **The feel**
-- A Dynamic Island for downloads, messages and tips. On Windows it grows out of the top edge, like a MacBook's notch
+- A Dynamic Island for downloads, messages and tips
+- On tablets, the same layout as the Windows app: your library, the page and the queue side by side
 - Light and dark mode
 - Springs, haptics and reduced-motion support throughout
 

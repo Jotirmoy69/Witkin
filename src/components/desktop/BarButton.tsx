@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle } from 'react-native-reanimated';
 
-import { useHover } from '@/components/desktop/useHover';
+import { touch, useHover } from '@/components/desktop/useHover';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
@@ -51,6 +51,8 @@ export function BarButton({ label, onPress, children, size = 34, active, disable
           accessibilityLabel={label}
           accessibilityState={{ disabled, selected: active }}
           disabled={disabled}
+          // Fingers are wider than a mouse's point.
+          hitSlop={touch ? 5 : undefined}
           onPress={() => {
             setNamed(false);
             onPress();

@@ -29,7 +29,7 @@ import { sizes, spacing } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
 import { useAutoplay } from '@/hooks/useAutoplay';
 import { useOpeningTip } from '@/hooks/useOpeningTip';
-import { useResponsive } from '@/hooks/useResponsive';
+import { useDesktopLayout, useResponsive } from '@/hooks/useResponsive';
 import { useShareDownloads } from '@/hooks/useShareDownloads';
 import { useUpdateCheck } from '@/hooks/useUpdateCheck';
 import { accountsAvailable } from '@/lib/supabase';
@@ -40,6 +40,7 @@ const MODAL_ROUTES = ['/now-playing', '/queue'];
 
 export function AppChrome() {
   const { isWide } = useResponsive();
+  const roomy = useDesktopLayout();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
 
@@ -57,7 +58,7 @@ export function AppChrome() {
     <View style={styles.overlay}>
       {/* Audio player — always mounted so playback survives navigation. */}
       <PlayerHost />
-      {isDesktop ? (
+      {roomy ? (
         <Redraw>
           <DesktopChrome />
         </Redraw>
@@ -69,7 +70,7 @@ export function AppChrome() {
       </View>
       <RestoreDownloadsPrompt />
 
-      {isDesktop ? null : isWide ? (
+      {roomy ? null : isWide ? (
         <>
           {/* Left navigation rail, full height, always visible on wide screens. */}
           <View style={[styles.rail, { paddingTop: insets.top }]}>

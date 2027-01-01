@@ -12,7 +12,8 @@ interface TipState {
   ticked: string[];
   /** The last one told, so that one left alone waits for its next turn. */
   last: string | null;
-  tell: () => void;
+  /** The next one not ticked yet; `all` when asked for, which goes through the ticked ones too. */
+  tell: (all?: boolean) => void;
   /** Never told again. */
   tick: () => void;
   hide: () => void;
@@ -25,18 +26,18 @@ export const useTipStore = create<TipState>()(
       ticked: [],
       last: null,
 
-      tell: () => {
+      tell: (all = false) => {
         const { ticked, last } = get();
         const dark = useStudioStore.getState().settings.darkMode;
         const after = TIPS.findIndex((tip) => tip.id === last) + 1;
         const turn = [...TIPS.slice(after), ...TIPS.slice(0, after)];
-        const tip = turn.find(({ id, unlessDark }) => !ticked.includes(id) && !(unlessDark && dark));
+        const tip = turn.find(({ id, unlessDark }) => (all || !ticked.includes(id)) && !(unlessDark && dark));
         if (tip) set({ tip, last: tip.id });
       },
 
       tick: () => {
         const { tip, ticked } = get();
-        if (tip) set({ tip: null, ticked: [...ticked, tip.id] });
+        if (tip) set({ tip: null, ticked: ticked.includes(tip.id) ? ticked : [...ticked, tip.id] });
       },
 
       hide: () => set({ tip: null }),

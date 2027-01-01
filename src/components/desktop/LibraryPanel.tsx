@@ -22,7 +22,8 @@ type Filter = 'playlists' | 'artists';
 const COVER = 48;
 const songs = (count: number) => `${count} ${count === 1 ? 'song' : 'songs'}`;
 
-export function LibraryPanel({ collapsed }: { collapsed: boolean }) {
+/** `fixed`: too narrow a window to unfold in, so its button opens the library page instead. */
+export function LibraryPanel({ collapsed, fixed }: { collapsed: boolean; fixed: boolean }) {
   const pathname = usePathname();
   const playlists = useLibraryStore((s) => s.playlists);
   const createPlaylist = useLibraryStore((s) => s.createPlaylist);
@@ -43,7 +44,7 @@ export function LibraryPanel({ collapsed }: { collapsed: boolean }) {
     <View accessibilityLabel="Library" style={{ flex: 1 }}>
       {collapsed ? (
         <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
-          <BarButton label="Open Your Library" tip="below" size={40} onPress={() => setCollapsed(false)}>
+          <BarButton label="Open Your Library" tip="below" size={40} onPress={fixed ? open('/library') : () => setCollapsed(false)}>
             <Library size={22} color={colors.body} />
           </BarButton>
         </View>

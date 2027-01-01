@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { BarButton } from '@/components/desktop/BarButton';
 import { EqualizerBars } from '@/components/desktop/EqualizerBars';
-import { onRightClick, useHover } from '@/components/desktop/useHover';
+import { onRightClick, touch, useHover } from '@/components/desktop/useHover';
 import { Artwork } from '@/components/ui/Artwork';
 import { LikeButton } from '@/components/ui/LikeButton';
 import { usePressScale } from '@/components/ui/PressableScale';
@@ -76,7 +76,7 @@ export const TrackRow = memo(function TrackRow({ song, context, number, onRemove
         </Pressable>
         {number ? (
           <>
-            <View style={{ opacity: over || liked ? 1 : 0 }}>
+            <View style={{ opacity: touch || over || liked ? 1 : 0 }}>
               <LikeButton song={song} size={16} />
             </View>
             <Text variant="caption" color="body" style={{ width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
@@ -84,7 +84,7 @@ export const TrackRow = memo(function TrackRow({ song, context, number, onRemove
             </Text>
           </>
         ) : null}
-        <View style={{ opacity: over || menuOpen ? 1 : 0, flexDirection: 'row' }}>
+        <View style={{ opacity: touch || over || menuOpen ? 1 : 0, flexDirection: 'row' }}>
           {onRemove ? (
             <BarButton label="Remove" size={30} tipEnd onPress={onRemove}>
               <X size={16} color={colors.body} />
