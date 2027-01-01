@@ -4,7 +4,7 @@
  * The first sync for an account on a phone (a new install, or another listener)
  * takes what the account has. After that the phone is the source, and only the
  * parts whose contents differ from what was last sent are written, together in
- * one request.
+ * one request. Listening time is the exception: every device adds to it, in statsSync.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,6 +22,7 @@ import { useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { writeAll } from '@/store/savedJson';
 import { breathe } from '@/store/settled';
+import { syncStats } from '@/store/statsSync';
 import { useStudioStore } from '@/store/studioStore';
 import type { Song } from '@/types';
 
@@ -30,10 +31,10 @@ const SOON_MS = 5000;
 const EVERY_MS = 5 * 60 * 1000;
 
 /**
- * Parts the Windows app leaves to the phone: it would write its own downloads,
- * equalizer and listening time over the phone's.
+ * Parts the Windows app leaves to the phone: it would write its own downloads
+ * and equalizer over the phone's.
  */
-const PHONE_ONLY: Part[] = isDesktop ? ['downloads', 'equalizer', 'settings', 'stats'] : [];
+const PHONE_ONLY: Part[] = isDesktop ? ['downloads', 'equalizer', 'settings'] : [];
 
 interface CloudState {
   /** Whose state is on this phone. */
@@ -132,16 +133,17 @@ async function run(soon: boolean): Promise<boolean> {
 
   const { sent, downloads } = useCloudStateStore.getState();
   const parts = snapshot(downloads);
-  const keys = (Object.keys(parts) as Part[]).filter((key) => !PHONE_ONLY.includes(key) && !(soon && key === 'stats'));
+  const keys = (Object.keys(parts) as Part[]).filter((key) => !PHONE_ONLY.includes(key) && key !== 'stats');
   const now = await prints(parts, keys);
   const changed = keys.filter((key) => now[key] !== sent[key]);
-  if (!changed.length) return true;
-
-  const { error } = await supabase
-    .from('user_state')
-    .upsert(changed.map((key) => ({ user_id: user.id, key, value: parts[key] })));
-  if (error) throw error;
-  useCloudStateStore.setState((s) => ({ sent: { ...s.sent, ...Object.fromEntries(changed.map((key) => [key, now[key]])) } }));
+  if (changed.length) {
+    const { error } = await supabase
+      .from('user_state')
+      .upsert(changed.map((key) => ({ user_id: user.id, key, value: parts[key] })));
+    if (error) throw error;
+    useCloudStateStore.setState((s) => ({ sent: { ...s.sent, ...Object.fromEntries(changed.map((key) => [key, now[key]])) } }));
+  }
+  if (!soon) await syncStats(user.id);
   return true;
 }
 

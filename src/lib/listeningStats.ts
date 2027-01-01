@@ -87,6 +87,8 @@ export interface StatsData {
 
 export type SongInfo = Omit<SongStat, 'seconds' | 'plays'>;
 
+export const NO_STATS: StatsData = { totalSeconds: 0, days: {}, songs: {}, artists: {}, since: null };
+
 const MAX_DAYS = 90;
 const MAX_ENTRIES = 500;
 
@@ -104,6 +106,14 @@ export function lastDays(days: Record<string, number>, count: number, now = new 
   });
 }
 
+function trimDays(days: Record<string, number>) {
+  Object.keys(days)
+    .sort()
+    .slice(0, -MAX_DAYS)
+    .forEach((key) => delete days[key]);
+  return days;
+}
+
 /** Drop the least-heard entries once there are too many, never the one in use. */
 function trim<T extends { seconds: number }>(entries: Record<string, T>, keep: string) {
   const keys = Object.keys(entries);
@@ -119,11 +129,7 @@ function trim<T extends { seconds: number }>(entries: Record<string, T>, keep: s
 /** Add listening time and plays, for a song when it is known. */
 export function addListening(data: StatsData, seconds: number, plays: number, song?: SongInfo, now = new Date()): StatsData {
   const today = dayKey(now);
-  const days = { ...data.days, [today]: (data.days[today] ?? 0) + seconds };
-  Object.keys(days)
-    .sort()
-    .slice(0, -MAX_DAYS)
-    .forEach((key) => delete days[key]);
+  const days = trimDays({ ...data.days, [today]: (data.days[today] ?? 0) + seconds });
 
   const next = { ...data, totalSeconds: data.totalSeconds + seconds, days };
   if (!song) return next;
@@ -142,6 +148,45 @@ export function addListening(data: StatsData, seconds: number, plays: number, so
 
   return { ...next, songs: trim(songs, song.id), artists, since: data.since ?? today };
 }
+
+type Count = (a: number, b: number) => number;
+
+/** Two sets of statistics made into one, number by number. Words come from `b` where it has them. */
+function combine(a: StatsData, b: StatsData, count: Count): StatsData {
+  const entries = <T extends { seconds: number; plays: number }>(x: Record<string, T>, y: Record<string, T>) => {
+    const result: Record<string, T> = {};
+    for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) {
+      const seconds = count(x[key]?.seconds ?? 0, y[key]?.seconds ?? 0);
+      const plays = count(x[key]?.plays ?? 0, y[key]?.plays ?? 0);
+      if (seconds > 0 || plays > 0) result[key] = { ...(y[key] ?? x[key]), seconds, plays };
+    }
+    return trim(result, '');
+  };
+  const days: Record<string, number> = {};
+  for (const key of new Set([...Object.keys(a.days), ...Object.keys(b.days)])) {
+    const seconds = count(a.days[key] ?? 0, b.days[key] ?? 0);
+    if (seconds > 0) days[key] = seconds;
+  }
+  return {
+    totalSeconds: count(a.totalSeconds, b.totalSeconds),
+    days: trimDays(days),
+    songs: entries(a.songs, b.songs),
+    artists: entries(a.artists, b.artists),
+    since: a.since && b.since ? (a.since < b.since ? a.since : b.since) : (a.since ?? b.since),
+  };
+}
+
+/** Listening done in two places. */
+export const addStats = (a: StatsData, b: StatsData) => combine(a, b, (x, y) => x + y);
+
+/** For two sets that overlap by an unknown amount: never more than was really heard. */
+export const mostStats = (a: StatsData, b: StatsData) => combine(a, b, Math.max);
+
+/** What `all` has beyond `part`. Crumbs left by rounding are nothing. */
+export const lessStats = (all: StatsData, part: StatsData) => combine(part, all, (x, y) => (y - x > 0.001 ? y - x : 0));
+
+export const isNoStats = (data: StatsData) =>
+  data.totalSeconds === 0 && !Object.keys(data.days).length && !Object.keys(data.songs).length && !Object.keys(data.artists).length;
 
 export function top<T extends { seconds: number; plays: number }>(entries: Record<string, T>, by: 'seconds' | 'plays', count = 10) {
   const other = by === 'seconds' ? 'plays' : 'seconds';

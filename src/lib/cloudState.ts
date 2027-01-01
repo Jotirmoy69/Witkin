@@ -6,7 +6,8 @@
 
 import { useEqualizerStore } from '@/store/equalizerStore';
 import { DOWNLOADED_PLAYLIST_ID, useLibraryStore } from '@/store/libraryStore';
-import { useListeningStore } from '@/store/listeningStore';
+import { NO_STATS } from '@/lib/listeningStats';
+import { NOT_SYNCED, useListeningStore } from '@/store/listeningStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 import type { Song } from '@/types';
@@ -84,7 +85,10 @@ export function snapshot(pending: Song[]): Parts {
 /** Put the saved parts on this phone. Downloads are fetched again only if asked. */
 export function applyParts(parts: Partial<Parts>) {
   const { stats, settings, equalizer, queue, history, playing } = parts;
-  if (stats) useListeningStore.setState(stats);
+  if (stats) {
+    const { totalSeconds = 0, days = {}, songs = {}, artists = {}, since = null } = stats;
+    useListeningStore.setState({ totalSeconds, days, songs, artists, since, ...NOT_SYNCED, unsent: NO_STATS });
+  }
   if (settings) {
     useStudioStore.setState((s) => ({
       settings: { ...s.settings, ...settings.settings },
