@@ -1,6 +1,6 @@
 import { EllipsisVertical } from 'lucide-react-native';
 import { haptics } from '@/lib/haptics';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -29,7 +29,7 @@ const MOVES = [
   { name: 'down', label: 'Move down' },
 ];
 
-export function SongRow({
+export const SongRow = memo(function SongRow({
   song,
   context,
   index,
@@ -38,10 +38,12 @@ export function SongRow({
   onNudge,
 }: SongRowProps) {
   const { play } = useSongActions();
-  const currentId = usePlayerStore((s) => s.currentSong()?.id);
-  const [menuOpen, setMenuOpen] = useState(false);
+  // Asks only about this song, so a new one redraws two rows and not the whole list.
+  const active = usePlayerStore((s) => s.currentSong()?.id === song.id);
+  // Undefined until it is first opened: a menu per row is a lot to keep for nothing.
+  // After that it stays, so that it can play its way out.
+  const [menuOpen, setMenuOpen] = useState<boolean>();
 
-  const active = currentId === song.id;
   // The whole card sinks, though only its text area takes the tap.
   const press = usePressScale({ scale: 0.97, dim: 0.92 });
 
@@ -170,14 +172,10 @@ export function SongRow({
         </PressableScale>
       </Animated.View>
 
-      <SongMenu
-        song={song}
-        visible={menuOpen}
-        onClose={() => setMenuOpen(false)}
-      />
+      {menuOpen === undefined ? null : <SongMenu song={song} visible={menuOpen} onClose={() => setMenuOpen(false)} />}
     </>
   );
-}
+});
 
 export default SongRow;
  

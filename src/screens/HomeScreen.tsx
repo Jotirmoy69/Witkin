@@ -27,6 +27,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
+import { PageLoader } from '@/hooks/useLazyBrowse';
 import { useSongActions } from '@/hooks/useSongActions';
 import { useDownloadStore } from '@/store/downloadStore';
 import { useListeningStore } from '@/store/listeningStore';
@@ -36,21 +37,15 @@ import type { Song } from '@/types';
 export function HomeScreen() {
   const { play } = useSongActions();
   const recents = usePlayerStore((s) => s.recentlyPlayed);
-  const profile = useProfile();
-  const totalSeconds = useListeningStore((s) => s.totalSeconds);
-  const downloadProgress = useDownloadStore((s) => s.overallProgress());
-
+  const [loader] = useState(() => new PageLoader());
   const [linkOpen, setLinkOpen] = useState(false);
 
   // Home keeps the latest three; the rest are on the history page.
   const latest = recents.slice(0, 3);
   const heroSong: Song | undefined = recents[0];
 
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = Math.floor(totalSeconds % 60);
-
   return (
-    <Screen padded={false}>
+    <Screen padded={false} scrollProps={loader.scrollProps}>
       <View style={{ marginHorizontal: spacing.base }}>
         <View
           style={{
@@ -60,7 +55,7 @@ export function HomeScreen() {
             marginBottom: spacing.xl,
           }}>
           <PressableScale accessibilityRole="button" accessibilityLabel="Open your profile" onPress={() => router.navigate('/studio')}>
-            <ProfileProgress progress={downloadProgress} label={profile.name}>
+            <ProfileProgress>
               <ProfilePhoto size={48} />
             </ProfileProgress>
           </PressableScale>
@@ -82,13 +77,7 @@ export function HomeScreen() {
             gap: spacing.sm,
             marginBottom: spacing.xl,
           }}>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={`Time spent listening: ${minutes} minutes ${seconds} seconds. Open listening stats`}
-            onPress={() => router.navigate('/stats')}
-            style={{ flex: 1 }}>
-            <StatCard minutes={minutes} seconds={seconds} />
-          </PressableScale>
+          <ListeningCard />
           <FeatureCard song={heroSong} onPress={() => (heroSong ? play(heroSong, recents) : setLinkOpen(true))} onMenu={() => setLinkOpen(true)} />
         </View>
 
@@ -107,14 +96,16 @@ export function HomeScreen() {
         <SongRow key={s.id} song={s} context={recents} />
       ))}
 
-      <HomeDiscovery />
+      <HomeDiscovery loader={loader} />
 
       <PasteYouTubeLinkDialog visible={linkOpen} onClose={() => setLinkOpen(false)} />
     </Screen>
   );
 }
 
-function ProfileProgress({ progress, label, children }: { progress: number; label: string; children: React.ReactNode }) {
+function ProfileProgress({ children }: { children: React.ReactNode }) {
+  const label = useProfile().name;
+  const progress = useDownloadStore((s) => s.overallProgress());
   const size = 56;
   const stroke = 4;
   const radius = (size - stroke) / 2;
@@ -155,7 +146,20 @@ function ProfileProgress({ progress, label, children }: { progress: number; labe
   );
 }
 
-function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
+function ListeningCard() {
+  const minutes = useListeningStore((s) => Math.floor(s.totalSeconds / 60));
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={`Time spent listening: ${minutes} minutes. Open listening stats`}
+      onPress={() => router.navigate('/stats')}
+      style={{ flex: 1 }}>
+      <StatCard minutes={minutes} />
+    </PressableScale>
+  );
+}
+
+function StatCard({ minutes }: { minutes: number }) {
   return (
     <Squircle
       style={{
@@ -179,10 +183,16 @@ function StatCard({ minutes, seconds }: { minutes: number; seconds: number }) {
       <View>
         <StatLine value={minutes} unit="M" />
         <View style={{ height: 1, backgroundColor: colors.hairlineStrong, marginVertical: 5 }} />
-        <StatLine value={seconds} unit="S" />
+        <Seconds />
       </View>
     </Squircle>
   );
+}
+
+/** On its own, because it changes every second while music plays. */
+function Seconds() {
+  const seconds = useListeningStore((s) => Math.floor(s.totalSeconds % 60));
+  return <StatLine value={seconds} unit="S" />;
 }
 
 function StatLine({ value, unit }: { value: number; unit: string }) {
@@ -214,7 +224,7 @@ function FeatureCard({ song, onPress, onMenu }: { song?: Song; onPress: () => vo
         ...shadows.card,
       }}>
       <PressableScale accessibilityRole="button" accessibilityLabel={song?.title ?? 'Play from YouTube link'} onPress={onPress} style={{ alignItems: 'center' }}>
-        <Artwork uri={song?.thumbnail ?? ''} size={90} />
+        <Artwork uri={song?.thumbnail ?? ''} size={90} exact />
       </PressableScale>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text

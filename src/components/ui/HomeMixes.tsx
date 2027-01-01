@@ -6,10 +6,11 @@
 
 import { router } from 'expo-router';
 import { memo } from 'react';
+import { View } from 'react-native';
 
-import { MediaCard } from '@/components/ui/MediaCard';
+import { coverFor, MediaCard, MediaCardPlaceholder } from '@/components/ui/MediaCard';
 import { Shelf } from '@/components/ui/Shelf';
-import { useBrowse } from '@/hooks/useBrowse';
+import { useLazyBrowse } from '@/hooks/useLazyBrowse';
 import { useSongActions } from '@/hooks/useSongActions';
 import { searchPlaylists } from '@/sources/youtubeDiscover';
 import { usePlayerStore } from '@/store/playerStore';
@@ -27,6 +28,7 @@ export const SHELVES = [
 ];
 
 const MAX_MIXES = 8;
+const CARD = 128;
 
 export const HomeMixes = memo(function HomeMixes() {
   return (
@@ -58,7 +60,7 @@ function MadeForYou() {
   if (mixes.size === 0) return null;
 
   return (
-    <Shelf title="Made for you">
+    <Shelf title="Made for you" itemWidth={CARD}>
       {[...mixes].map(([artist, song]) => (
         <MediaCard
           key={artist}
@@ -74,19 +76,22 @@ function MadeForYou() {
 
 /** A shelf that has nothing to show, or cannot load, is left out. */
 function Playlists({ title, query }: { title: string; query: string }) {
-  const { data } = useBrowse(`shelf:${query}`, (signal) => searchPlaylists(query, signal));
-  if (!data?.length) return null;
+  const { data, waiting, onLayout } = useLazyBrowse(`shelf:${query}`, (signal) => searchPlaylists(query, signal));
 
   return (
-    <Shelf title={title}>
-      {data.slice(0, 10).map((list) => (
-        <MediaCard
-          key={list.id}
-          title={list.title}
-          image={list.artwork}
-          onPress={() => router.push({ pathname: '/mix/[id]', params: { id: list.id } })}
-        />
-      ))}
-    </Shelf>
+    <View onLayout={onLayout}>
+      {waiting || data?.length ? (
+        <Shelf title={title} itemWidth={CARD} placeholder={<MediaCardPlaceholder />}>
+          {data?.slice(0, 10).map((list) => (
+            <MediaCard
+              key={list.id}
+              title={list.title}
+              image={coverFor(list.artwork, CARD)}
+              onPress={() => router.push({ pathname: '/mix/[id]', params: { id: list.id } })}
+            />
+          ))}
+        </Shelf>
+      ) : null}
+    </View>
   );
 }
