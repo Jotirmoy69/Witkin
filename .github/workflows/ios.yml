@@ -27,7 +27,7 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -115,32 +115,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Apart from the next step, so the timings show which of the two was slow.
+      - name: Start a simulator
+        if: matrix.sdk == 'iphonesimulator'
+        timeout-minutes: 25
+        run: bash scripts/ios-simulator-check.sh boot
+
       - name: Open the app in a simulator
         if: matrix.sdk == 'iphonesimulator'
-        timeout-minutes: 15
-        run: |
-          mkdir -p shots
-          ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
-          PHONE=$(xcrun simctl list devices available -j | node -e '
-            const all = Object.values(JSON.parse(require("fs").readFileSync(0)).devices).flat();
-            console.log(all.filter((d) => d.name.startsWith("iPhone")).pop().udid);
-          ')
-          xcrun simctl bootstatus "$PHONE" -b
-          xcrun simctl install "$PHONE" "$APP"
-          PID=$(xcrun simctl launch "$PHONE" "$ID" | awk '{print $NF}')
-          for i in 1 2 3; do
-            sleep 15
-            xcrun simctl io "$PHONE" screenshot "shots/$i.png"
-            # A simulator app is an ordinary process of the Mac.
-            if ! kill -0 "$PID" 2>/dev/null; then
-              echo "::error::The app closed by itself within $((i * 15)) seconds of opening."
-              xcrun simctl spawn "$PHONE" log show --last 3m --style compact \
-                --predicate 'process == "Witkins"' | grep -iE 'error|exception|fatal|terminat' | tail -40 || true
-              cat ~/Library/Logs/DiagnosticReports/Witkins*.ips 2>/dev/null | head -150 || true
-              exit 1
-            fi
-          done
-          echo "::notice::The app opened and stayed open for 45 seconds."
+        timeout-minutes: 35
+        run: bash scripts/ios-simulator-check.sh open "$APP"
 
       - uses: actions/upload-artifact@v4
         if: always() && matrix.sdk == 'iphonesimulator'
