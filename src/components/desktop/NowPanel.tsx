@@ -1,7 +1,7 @@
-/** NowPanel — the right side: the song that is playing, what comes next, or its words. */
+/** NowPanel — the right side: the song that is playing, what comes next, what played before, or its words. */
 
 import { X } from 'lucide-react-native';
-import { ScrollView, View } from 'react-native';
+import { FlatList, ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BarButton } from '@/components/desktop/BarButton';
@@ -22,6 +22,7 @@ import type { Song } from '@/types';
 const TABS = [
   { id: 'song', label: 'Playing' },
   { id: 'queue', label: 'Queue' },
+  { id: 'recent', label: 'Recent' },
   { id: 'lyrics', label: 'Lyrics' },
 ] as const;
 
@@ -39,7 +40,9 @@ export function NowPanel({ tab, width }: { tab: PanelTab; width: number }) {
         </BarButton>
       </View>
       <Animated.View key={tab} entering={FadeIn.duration(180)} style={{ flex: 1 }}>
-        {!song ? (
+        {tab === 'recent' ? (
+          <Recent />
+        ) : !song ? (
           <Text variant="bodySm" color="muted" style={{ padding: spacing.base, textAlign: 'center' }}>
             Nothing is playing yet.
           </Text>
@@ -97,6 +100,26 @@ function Heading({ children }: { children: string }) {
     <Text variant="titleSm" style={{ paddingHorizontal: spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.xxs }}>
       {children}
     </Text>
+  );
+}
+
+function Recent() {
+  const songs = usePlayerStore((s) => s.recentlyPlayed);
+
+  return (
+    <FlatList
+      style={{ marginHorizontal: spacing.xs }}
+      contentContainerStyle={{ paddingBottom: spacing.base }}
+      data={songs}
+      keyExtractor={(song) => song.id}
+      ListHeaderComponent={songs.length ? <Heading>Recently played</Heading> : null}
+      renderItem={({ item }) => <TrackRow song={item} context={songs} />}
+      ListEmptyComponent={
+        <Text variant="bodySm" color="muted" style={{ padding: spacing.base, textAlign: 'center' }}>
+          Songs you play will show up here.
+        </Text>
+      }
+    />
   );
 }
 

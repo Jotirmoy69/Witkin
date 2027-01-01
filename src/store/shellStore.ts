@@ -6,7 +6,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { SHELL } from '@/desktop/shell';
 
-export type PanelTab = 'song' | 'queue' | 'lyrics';
+export type PanelTab = 'song' | 'queue' | 'recent' | 'lyrics';
 
 interface ShellState {
   library: number;
