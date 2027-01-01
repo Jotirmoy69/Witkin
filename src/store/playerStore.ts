@@ -16,6 +16,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { useStudioStore } from '@/store/studioStore';
+import { toast } from '@/store/toastStore';
 import type { RepeatMode, Song } from '@/types';
 
 const MAX_RECENTS = 12;
@@ -551,10 +552,12 @@ export const usePlayerStore = create<PlayerState>()(
 
   toggleSmartShuffle: () => set((state) => ({ smartShuffle: !state.smartShuffle })),
 
-  cycleRepeat: () =>
-    set((state) => ({
-      repeat: state.repeat === 'off' ? 'one' : state.repeat === 'one' ? 'all' : 'off',
-    })),
+  cycleRepeat: () => {
+    const repeat = get().repeat === 'off' ? 'one' : get().repeat === 'one' ? 'all' : 'off';
+    set({ repeat });
+    // The two icons look much alike, so say which one is on.
+    toast.info(repeat === 'one' ? 'Repeating this song' : repeat === 'all' ? 'Repeating the whole queue' : 'Repeat off');
+  },
 
   setBuffering: (value) => set({ isBuffering: value }),
 
