@@ -113,7 +113,7 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
   };
 
   return (
-    <Dialog hasInput visible={kind !== null} onClose={close} title={kind ? COPY[kind].title : undefined}>
+    <Dialog visible={kind !== null} onClose={close} title={kind ? COPY[kind].title : undefined}>
       {result ? (
         <>
           <Text variant="bodySm" color="body">
@@ -160,7 +160,7 @@ export function ImportPlaylistDialog({ kind, onClose }: ImportPlaylistDialogProp
           ) : null}
           {busy ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.muted} />
               <Text variant="bodySm">{status}</Text>
             </View>
           ) : null}

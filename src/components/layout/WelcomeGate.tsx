@@ -28,7 +28,7 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { Squircle, squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
 import { TopFade } from '@/components/ui/TopFade';
-import { ToastHost } from '@/components/ui/ToastHost';
+import { IslandHost } from '@/components/ui/IslandHost';
 import { fonts } from '@/design/tokens';
 import { accountsAvailable } from '@/lib/supabase';
 import { useAccountStore } from '@/store/accountStore';
@@ -194,7 +194,7 @@ function Welcome() {
         </View>
       </Animated.View>
 
-      <ToastHost />
+      <IslandHost />
     </Animated.View>
   );
 }

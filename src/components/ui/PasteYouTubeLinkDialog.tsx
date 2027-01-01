@@ -6,10 +6,10 @@
  */
 
 import { useState } from 'react';
-import { ActivityIndicator, Pressable } from 'react-native';
 import { Play } from 'lucide-react-native';
 
 import { SquircleInput } from '@/components/ui/Squircle';
+import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Text } from '@/components/ui/Text';
 import { songFromYouTubeUrl } from '@/api/youtube';
@@ -54,7 +54,7 @@ export function PasteYouTubeLinkDialog({ visible, onClose }: PasteYouTubeLinkDia
   };
 
   return (
-    <Dialog hasInput visible={visible} onClose={close} title="Play from YouTube">
+    <Dialog visible={visible} onClose={close} title="Play from YouTube">
       <Text variant="bodySm" color="body">
         Paste a YouTube link and it plays as audio.
       </Text>
@@ -91,32 +91,14 @@ export function PasteYouTubeLinkDialog({ visible, onClose }: PasteYouTubeLinkDia
         </Text>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Play"
+      <Button
+        fullWidth
+        label="Play"
+        icon={<Play size={18} color={colors.surfaceDark} fill={colors.surfaceDark} />}
+        loading={busy}
+        disabled={url.trim().length === 0}
         onPress={submit}
-        disabled={busy || url.trim().length === 0}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: spacing.xs,
-          height: 48,
-          borderRadius: rounded.pill,
-          backgroundColor: colors.accent,
-          opacity: busy || url.trim().length === 0 ? 0.5 : 1,
-        }}>
-        {busy ? (
-          <ActivityIndicator color={colors.onPrimary} />
-        ) : (
-          <>
-            <Play size={18} color={colors.onPrimary} fill={colors.onPrimary} />
-            <Text variant="button" color="onPrimary">
-              Play
-            </Text>
-          </>
-        )}
-      </Pressable>
+      />
     </Dialog>
   );
 }

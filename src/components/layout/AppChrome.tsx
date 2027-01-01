@@ -21,13 +21,13 @@ import { BottomTabBar } from '@/components/layout/BottomTabBar';
 import { NavRail } from '@/components/layout/NavRail';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlayerHost } from '@/components/player/PlayerHost';
-import { ToastHost } from '@/components/ui/ToastHost';
+import { IslandHost } from '@/components/ui/IslandHost';
 import { RestoreDownloadsPrompt } from '@/components/ui/RestoreDownloadsPrompt';
-import { UpdatePrompt } from '@/components/ui/UpdatePrompt';
 import { sizes, spacing } from '@/design/tokens';
 import { useAutoplay } from '@/hooks/useAutoplay';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useShareDownloads } from '@/hooks/useShareDownloads';
+import { useUpdateCheck } from '@/hooks/useUpdateCheck';
 
 /** Routes presented as full-screen modals — they hide the visible chrome. */
 const MODAL_ROUTES = ['/now-playing', '/queue'];
@@ -40,6 +40,7 @@ export function AppChrome() {
   // Queue refill (Autoplay) runs for the whole session, regardless of route.
   useAutoplay();
   useShareDownloads();
+  useUpdateCheck();
 
   const onModal = MODAL_ROUTES.includes(pathname);
 
@@ -47,8 +48,7 @@ export function AppChrome() {
     <View style={styles.overlay}>
       {/* Audio player — always mounted so playback survives navigation. */}
       <PlayerHost />
-      <ToastHost />
-      <UpdatePrompt />
+      <IslandHost />
       <RestoreDownloadsPrompt />
 
       {isWide ? (
