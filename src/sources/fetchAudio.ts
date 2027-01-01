@@ -16,6 +16,8 @@ export async function fetchAudio(
   quality: Quality,
   write: (chunk: Uint8Array) => void | Promise<void>,
   signal?: AbortSignal,
+  /** How much of the file has arrived, from 0 to 1, when its size is known. */
+  onProgress?: (fraction: number) => void,
 ): Promise<AudioStream> {
   let offset = 0;
   let failures = 0;
@@ -43,6 +45,7 @@ export async function fetchAudio(
     const chunk = new Uint8Array(await res.arrayBuffer());
     await write(chunk);
     offset += chunk.byteLength;
+    if (size > 0) onProgress?.(Math.min(1, offset / size));
     if (!ranged || offset >= size) return stream;
     if (!chunk.byteLength) throw new SourceError(track.source, 'Empty response');
   }

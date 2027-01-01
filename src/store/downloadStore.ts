@@ -29,11 +29,19 @@ interface ActiveDownload {
   totalBytes: number;
 }
 
+export interface DownloadRun {
+  ids: string[];
+  /** True for a song that arrived, false for one that failed. */
+  ended: Record<string, boolean>;
+}
+
 interface DownloadState {
   records: Record<string, DownloadRecord>;
   active: Record<string, ActiveDownload>;
   /** Playlists being downloaded right now. */
   batches: Record<string, boolean>;
+  /** What the island is counting: the songs asked for, and how each one ended. */
+  run: DownloadRun | null;
   downloadSong: (song: Song, quiet?: boolean) => Promise<void>;
   /** Downloads, one after another, every song not yet on the phone. */
   downloadPlaylist: (playlistId: string, songs: Song[]) => Promise<void>;
@@ -45,6 +53,18 @@ interface DownloadState {
 }
 
 const DOWNLOAD_DIR = 'downloads';
+/** How long the island keeps showing the finished count. */
+const RUN_LINGER_MS = 2000;
+
+const isOver = (run: DownloadRun) => run.ids.every((id) => id in run.ended);
+
+/** Adds songs to the run on show, starting a fresh count once the last one is over. */
+function queued(run: DownloadRun | null, ids: string[]): DownloadRun {
+  const base = run && !isOver(run) ? run : { ids: [], ended: {} };
+  const ended: Record<string, boolean> = { ...base.ended };
+  for (const id of ids) delete ended[id];
+  return { ids: [...new Set([...base.ids, ...ids])], ended };
+}
 
 /** How many of these songs can be played without a connection. */
 export function downloadedCount(songs: Song[], records: Record<string, DownloadRecord>): number {
@@ -61,7 +81,7 @@ function safeFileName(song: Song, extension: string): string {
 }
 
 /** Copies a song's audio into the documents folder, where it is kept. */
-async function saveDownload(song: Song): Promise<File> {
+async function saveDownload(song: Song, onProgress: (fraction: number) => void): Promise<File> {
   const directory = new Directory(Paths.document, DOWNLOAD_DIR);
   directory.create({ idempotent: true, intermediates: true });
   const file = new File(directory, safeFileName(song, 'm4a'));
@@ -69,27 +89,47 @@ async function saveDownload(song: Song): Promise<File> {
   const saved = song.localUri ? savedUri(song.localUri) : null;
   const quality = useStudioStore.getState().settings.downloadQuality;
   if (song.source === 'jiosaavn') {
-    return File.downloadFileAsync(saved ?? (await streamUrl(song, quality)), file);
+    return File.downloadFileAsync(saved ?? (await streamUrl(song, quality)), file, {
+      onProgress: ({ bytesWritten, totalBytes }) => {
+        if (totalBytes > 0) onProgress(bytesWritten / totalBytes);
+      },
+    });
   }
-  await new File(saved ?? (await cacheAudio(song, quality))).copy(file);
+  await new File(saved ?? (await cacheAudio(song, quality, onProgress))).copy(file);
   return file;
 }
 
 export const useDownloadStore = create<DownloadState>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      const end = (id: string, ok: boolean) => {
+        const run = get().run;
+        if (!run?.ids.includes(id)) return;
+        const next = { ids: run.ids, ended: { ...run.ended, [id]: ok } };
+        set({ run: next });
+        if (isOver(next)) setTimeout(() => get().run === next && set({ run: null }), RUN_LINGER_MS);
+      };
+
+      return {
       records: {},
       active: {},
       batches: {},
+      run: null,
 
       downloadPlaylist: async (playlistId, songs) => {
         if (get().batches[playlistId]) return;
         const missing = songs.filter((song) => song.source !== 'local' && !get().records[song.id]);
         if (missing.length === 0) return;
-        set((state) => ({ batches: { ...state.batches, [playlistId]: true } }));
-        toast.info(`Downloading ${missing.length} ${missing.length === 1 ? 'song' : 'songs'}...`);
+        set((state) => ({
+          batches: { ...state.batches, [playlistId]: true },
+          run: queued(state.run, missing.map((song) => song.id)),
+        }));
         try {
-          for (const song of missing) await get().downloadSong(song, true);
+          for (const song of missing) {
+            // One tapped on its own in the meantime is already here.
+            if (!get().records[song.id]) await get().downloadSong(song, true);
+            if (!get().active[song.id]) end(song.id, !!get().records[song.id]);
+          }
         } finally {
           set((state) => {
             const batches = { ...state.batches };
@@ -99,7 +139,6 @@ export const useDownloadStore = create<DownloadState>()(
         }
         const failed = missing.filter((song) => !get().records[song.id]).length;
         if (failed > 0) toast.error(`${failed} of ${missing.length} songs did not download. Tap Download to retry.`);
-        else toast.info('Playlist downloaded.');
       },
 
       downloadSong: async (song, quiet = false) => {
@@ -112,13 +151,24 @@ export const useDownloadStore = create<DownloadState>()(
           return;
         }
         if (get().active[song.id]) return;
-        if (!quiet) toast.info('Downloading...');
         set((state) => ({
           active: { ...state.active, [song.id]: { songId: song.id, bytesWritten: 0, totalBytes: 0 } },
+          run: quiet ? state.run : queued(state.run, [song.id]),
         }));
+        let shown = 0;
+        const onProgress = (fraction: number) => {
+          // Enough steps to look smooth without redrawing on every packet.
+          if (fraction - shown < 0.02 && fraction < 1) return;
+          shown = fraction;
+          set((state) =>
+            state.active[song.id]
+              ? { active: { ...state.active, [song.id]: { songId: song.id, bytesWritten: fraction, totalBytes: 1 } } }
+              : state,
+          );
+        };
 
         try {
-          const output = await saveDownload(song);
+          const output = await saveDownload(song, onProgress);
           const inPhoneLibrary = await addToPhoneLibrary(song, output);
           const localSong: Song = { ...song, localUri: output.uri };
           useLibraryStore.getState().addToDownloaded(localSong);
@@ -142,18 +192,14 @@ export const useDownloadStore = create<DownloadState>()(
               },
             };
           });
-          if (quiet) return;
-          toast.info(
-            inPhoneLibrary
-              ? 'Downloaded. Your other music players can find it too.'
-              : 'Downloaded. Find it in Library, under "downloaded".',
-          );
+          end(song.id, true);
         } catch {
           set((state) => {
             const nextActive = { ...state.active };
             delete nextActive[song.id];
             return { active: nextActive };
           });
+          end(song.id, false);
           if (!quiet) toast.error('Download failed. Check the connection and try again.');
         }
       },
@@ -190,7 +236,8 @@ export const useDownloadStore = create<DownloadState>()(
         }
         return Object.keys(get().records).length > 0 ? 1 : 0;
       },
-    }),
+      };
+    },
     {
       name: 'witkin-downloads',
       storage: createJSONStorage(() => AsyncStorage),
@@ -202,6 +249,7 @@ export const useDownloadStore = create<DownloadState>()(
           records: saved?.records ?? current.records,
           active: {},
           batches: {},
+          run: null,
         };
       },
     },

@@ -12,6 +12,8 @@ import { useStudioStore } from '@/store/studioStore';
 import type { Song } from '@/types';
 
 const pending = new Map<string, Promise<string>>();
+// Who wants to hear how far a fetch has got; one may already be running when they ask.
+const watchers = new Map<string, (fraction: number) => void>();
 
 const toTrack = (song: Song): Track => ({
   // Files on the phone are never fetched.
@@ -61,11 +63,19 @@ export function prefetchAudio(song: Song) {
   resolvePlayableUri(song).catch(() => {});
 }
 
-export function cacheAudio(song: Song, quality: Quality = streamQuality()): Promise<string> {
+export function cacheAudio(
+  song: Song,
+  quality: Quality = streamQuality(),
+  onProgress?: (fraction: number) => void,
+): Promise<string> {
   const name = cacheName(song, quality);
+  if (onProgress) watchers.set(name, onProgress);
   let job = pending.get(name);
   if (!job) {
-    job = download(song, quality, name).finally(() => pending.delete(name));
+    job = download(song, quality, name).finally(() => {
+      pending.delete(name);
+      watchers.delete(name);
+    });
     pending.set(name, job);
   }
   return job;
@@ -81,7 +91,7 @@ async function download(song: Song, quality: Quality, name: string): Promise<str
   part.create({ overwrite: true });
   const handle = part.open();
   try {
-    await fetchAudio(toTrack(song), quality, (chunk) => handle.writeBytes(chunk));
+    await fetchAudio(toTrack(song), quality, (chunk) => handle.writeBytes(chunk), undefined, (fraction) => watchers.get(name)?.(fraction));
   } catch (error) {
     handle.close();
     part.delete();

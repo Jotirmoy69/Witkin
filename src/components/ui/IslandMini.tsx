@@ -1,0 +1,92 @@
+/**
+ * IslandMini - a download tucked into the Dynamic Island: a mark on the left, a
+ * count on the right, and the middle left clear as on an iPhone.
+ */
+
+import { ArrowDownCircle, CheckCircle2 } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+
+import { Text } from '@/components/ui/Text';
+import { colors } from '@/design/tokens';
+import { useDownloadStore } from '@/store/downloadStore';
+import { useUpdateStore } from '@/store/updateStore';
+
+/** The compact island of an iPhone 17 Pro Max, in points. */
+const MINI = { width: 250, height: 36.67 };
+const MARK = 22;
+const STROKE = 3;
+const RADIUS = (MARK - STROKE) / 2;
+const AROUND = 2 * Math.PI * RADIUS;
+
+function Ring({ progress }: { progress: number }) {
+  return (
+    <Svg width={MARK} height={MARK}>
+      <Circle cx={MARK / 2} cy={MARK / 2} r={RADIUS} stroke="rgba(255, 255, 255, 0.22)" strokeWidth={STROKE} fill="none" />
+      <Circle
+        cx={MARK / 2}
+        cy={MARK / 2}
+        r={RADIUS}
+        stroke={colors.onDark}
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+        strokeDasharray={`${AROUND} ${AROUND}`}
+        strokeDashoffset={AROUND * (1 - Math.min(1, progress))}
+        fill="none"
+        // Starts at twelve o'clock.
+        transform={`rotate(-90 ${MARK / 2} ${MARK / 2})`}
+      />
+    </Svg>
+  );
+}
+
+function Count({ children }: { children: string }) {
+  return (
+    <Text variant="bodySm" color="onDark" style={styles.count}>
+      {children}
+    </Text>
+  );
+}
+
+export function UpdateMini() {
+  const progress = useUpdateStore((s) => s.progress) ?? 0;
+  const percent = `${Math.round(progress * 100)}%`;
+
+  return (
+    <View style={styles.mini} accessibilityLabel={`Downloading the update, ${percent}`} accessibilityLiveRegion="polite">
+      <ArrowDownCircle size={MARK} color={colors.onDark} />
+      <Count>{percent}</Count>
+    </View>
+  );
+}
+
+export function SongsMini() {
+  const run = useDownloadStore((s) => s.run);
+  const active = useDownloadStore((s) => s.active);
+  if (!run) return <View style={styles.mini} />;
+
+  const total = run.ids.length;
+  const done = run.ids.filter((id) => run.ended[id]).length;
+  const over = run.ids.every((id) => id in run.ended);
+  // Finished songs count whole; the ones on their way count for what has arrived.
+  const arrived = run.ids.reduce((sum, id) => sum + (id in run.ended ? 1 : (active[id]?.bytesWritten ?? 0)), 0);
+
+  return (
+    <View style={styles.mini} accessibilityLabel={`${done} of ${total} songs downloaded`} accessibilityLiveRegion="polite">
+      {over && done === total ? <CheckCircle2 size={MARK} color={colors.onDark} /> : <Ring progress={arrived / total} />}
+      <Count>{`${done}/${total}`}</Count>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  mini: {
+    width: MINI.width,
+    height: MINI.height,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  count: { fontVariant: ['tabular-nums'] },
+});

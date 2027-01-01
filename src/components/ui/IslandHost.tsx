@@ -1,21 +1,26 @@
 /**
- * IslandHost - what the Dynamic Island shows: toasts, and the offer to install a
- * new release. A toast covers the offer for as long as it lasts.
+ * IslandHost - what the Dynamic Island shows: toasts, downloads, and the offer to
+ * install a new release. A toast covers the rest for as long as it lasts.
  */
 
 import { AlertCircle, CheckCircle2, X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DynamicIsland } from '@/components/ui/DynamicIsland';
+import { SongsMini, UpdateMini } from '@/components/ui/IslandMini';
 import { Text } from '@/components/ui/Text';
 import { UpdateNotice } from '@/components/ui/UpdateNotice';
 import { colors, spacing } from '@/design/tokens';
+import { useDownloadStore } from '@/store/downloadStore';
 import { useToastStore } from '@/store/toastStore';
 import { useUpdateStore } from '@/store/updateStore';
 
 const ICON = 18;
 /** Everything in a toast except its message. */
 const TOAST_CHROME = spacing.base * 2 + spacing.sm * 2 + ICON * 2;
+/** The update stays open this long after its download starts, then tucks away. */
+const SHRINK_AFTER_MS = 2000;
 
 export function IslandHost() {
   const message = useToastStore((s) => s.message);
@@ -23,12 +28,38 @@ export function IslandHost() {
   const dismiss = useToastStore((s) => s.dismiss);
   const hasUpdate = useUpdateStore((s) => s.update !== null);
 
-  const viewKey = message ? `toast:${tone}:${message}` : hasUpdate ? 'update' : null;
+  const updating = useUpdateStore((s) => s.progress !== null);
+  const hasSongs = useDownloadStore((s) => s.run !== null);
+
+  const [tucked, setTucked] = useState(false);
+  if (!updating && tucked) setTucked(false);
+  useEffect(() => {
+    if (!updating) return;
+    const timer = setTimeout(() => setTucked(true), SHRINK_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [updating]);
+
+  const view = message
+    ? 'toast'
+    : updating
+      ? tucked
+        ? 'update-mini'
+        : 'update'
+      : hasSongs
+        ? 'songs'
+        : hasUpdate
+          ? 'update'
+          : null;
+  const viewKey = view === 'toast' ? `toast:${tone}:${message}` : view;
 
   return (
-    <DynamicIsland viewKey={viewKey}>
+    <DynamicIsland viewKey={viewKey} compact={view === 'update-mini' || view === 'songs'}>
       {(maxWidth) =>
-        message ? (
+        view === 'update-mini' ? (
+          <UpdateMini />
+        ) : view === 'songs' ? (
+          <SongsMini />
+        ) : message ? (
           <View
             style={styles.toast}
             accessibilityRole="alert"
@@ -66,3 +97,4 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
 });
+

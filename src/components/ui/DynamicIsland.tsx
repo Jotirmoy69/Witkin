@@ -24,6 +24,8 @@ import { colors, rounded, shadows, spacing, themed } from '@/design/tokens';
 import { useStudioStore } from '@/store/studioStore';
 
 const PILL = { width: 126, height: 37 };
+/** The height of the compact island, which sits up in the status bar. */
+const COMPACT_HEIGHT = 36.67;
 const MAX_WIDTH = 420;
 
 /** Content unfurls downward out of the pill... */
@@ -56,11 +58,13 @@ function tuck() {
 
 export interface DynamicIslandProps {
   viewKey: string | null;
+  /** Sits in the status bar, where an iPhone keeps its island. */
+  compact?: boolean;
   /** The content; it receives the widest the island can be on this screen. */
   children: (maxWidth: number) => ReactNode;
 }
 
-export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
+export function DynamicIsland({ viewKey, compact = false, children }: DynamicIslandProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -69,6 +73,8 @@ export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
   const open = viewKey !== null;
 
   const [size, setSize] = useState(PILL);
+  const resting = compact ? Math.max(spacing.xxs, (insets.top - COMPACT_HEIGHT) / 2) : insets.top + spacing.xs;
+  const top = useSharedValue(resting);
   const width = useSharedValue(PILL.width);
   const height = useSharedValue(PILL.height);
   const opacity = useSharedValue(0);
@@ -86,6 +92,12 @@ export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
     opacity.value = open ? withTiming(1, timings.fade) : withDelay(250, withTiming(0, timings.fade));
   }, [open, size, reduced, width, height, opacity]);
 
+  useEffect(() => {
+    // Closing keeps its place, so the pill does not drop as it fades.
+    if (open) top.value = reduced ? resting : withSpring(resting, springs.island);
+  }, [open, resting, reduced, top]);
+
+  const placeStyle = useAnimatedStyle(() => ({ top: top.value }));
   const shellStyle = useAnimatedStyle(() => ({
     width: width.value,
     height: height.value,
@@ -93,7 +105,7 @@ export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
   }));
 
   return (
-    <View style={[styles.wrap, { top: insets.top + spacing.xs }]}>
+    <Animated.View style={[styles.wrap, placeStyle]}>
       <Animated.View style={[styles.shell, dark && lifted.shell, shellStyle, !open && styles.closed]}>
         {/* A fixed width, so content is measured at its own size, not the shell's. */}
         <View style={[styles.stage, { width: maxWidth }]}>
@@ -108,7 +120,7 @@ export function DynamicIsland({ viewKey, children }: DynamicIslandProps) {
           ) : null}
         </View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
