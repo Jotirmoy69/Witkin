@@ -5,7 +5,7 @@
 
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { router } from 'expo-router';
-import { ChartColumn, ChevronLeft, Gauge, Image as ImageIcon, Infinity as InfinityIcon, Info, ListMusic, Moon, RefreshCw, SquarePlay } from 'lucide-react-native';
+import { ChartColumn, ChevronLeft, Gauge, Image as ImageIcon, Infinity as InfinityIcon, Info, Lightbulb, ListMusic, Moon, RefreshCw, SquarePlay } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
@@ -23,6 +23,7 @@ import { Group, Row } from '@/components/ui/SettingsGroup';
 import { Switch } from '@/components/ui/Switch';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing } from '@/design/tokens';
+import { useDesktopLayout } from '@/hooks/useResponsive';
 import { installedVersion, updatesAvailable } from '@/lib/appUpdate';
 import { accountsAvailable } from '@/lib/supabase';
 import { goToTab } from '@/lib/goToTab';
@@ -31,6 +32,7 @@ import type { ImportKind } from '@/sources/playlistImport';
 import { useAccountStore } from '@/store/accountStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
+import { useTipStore } from '@/store/tipStore';
 import { useUpdateStore } from '@/store/updateStore';
 
 const RATES = [0.75, 1, 1.25, 1.5];
@@ -65,6 +67,8 @@ export function StudioScreen() {
 
   const [username, setUsername] = useState(profile.username);
   const shown = useProfile();
+  const roomy = useDesktopLayout();
+  const tipShowing = useTipStore((s) => s.tip !== null);
   const [importing, setImporting] = useState<ImportKind | null>(null);
 
   // Drawing it all at once drops frames on a slow phone. What shows first comes first, and the
@@ -90,7 +94,15 @@ export function StudioScreen() {
         <HeaderActionButton label="Back" onPress={() => goToTab('/')}>
           <ChevronLeft size={22} color={colors.body} />
         </HeaderActionButton>
-        <Text variant="displayLg">Studio</Text>
+        <Text variant="displayLg" style={{ flex: 1 }}>
+          Studio
+        </Text>
+        {/* The desktop layout has one in its top bar. */}
+        {roomy ? null : (
+          <HeaderActionButton label="Show a tip" onPress={() => useTipStore.getState().tell(true)}>
+            <Lightbulb size={21} color={tipShowing ? colors.ink : colors.body} />
+          </HeaderActionButton>
+        )}
       </View>
 
       <Squircle
