@@ -21,7 +21,13 @@ const VISION_CLIENT = {
 /** YouTube Music search filter for "Songs". */
 const SONGS_FILTER = 'EgWKAQIIAWoKEAkQBRAKEAMQBA==';
 
+/** YouTube refuses searches from a connection that sent too many. Then they pause, instead of asking on and on. */
+const REST_MS = 60_000;
+let restUntil = 0;
+
 export async function post(url: string, body: object, headers: Record<string, string>, signal?: AbortSignal): Promise<any> {
+  const searching = url.includes('/v1/search');
+  if (searching && Date.now() < restUntil) throw new SourceError('youtube', 'YouTube search is resting');
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -31,6 +37,7 @@ export async function post(url: string, body: object, headers: Record<string, st
     // answered with "Sign in to confirm you're not a bot".
     credentials: 'omit',
   });
+  if (searching && (res.status === 403 || res.status === 429)) restUntil = Date.now() + REST_MS;
   if (!res.ok) throw new SourceError('youtube', `YouTube returned ${res.status}`);
   return res.json();
 }
