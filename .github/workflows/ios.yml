@@ -32,10 +32,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: IPA
-            sdk: iphoneos
-            destination: generic/platform=iOS
-          - name: Simulator check
+          - name: Simulator check 1
+            sdk: iphonesimulator
+            destination: generic/platform=iOS Simulator
+          - name: Simulator check 2
+            sdk: iphonesimulator
+            destination: generic/platform=iOS Simulator
+          - name: Simulator check 3
             sdk: iphonesimulator
             destination: generic/platform=iOS Simulator
     steps:
