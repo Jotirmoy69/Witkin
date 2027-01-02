@@ -10,6 +10,7 @@ import { TextLink } from '@/components/desktop/TextLink';
 import { TrackRow } from '@/components/desktop/TrackRow';
 import { Lyrics } from '@/components/player/LyricsSheet';
 import { LikeButton } from '@/components/ui/LikeButton';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SortableList } from '@/components/ui/SortableList';
 import { Text } from '@/components/ui/Text';
@@ -67,31 +68,35 @@ function Playing({ song, size }: { song: Song; size: number }) {
   const queue = usePlayerStore((s) => s.queue);
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.base, paddingTop: spacing.xxs, gap: spacing.base }}>
-      <SongCover id={song.id} uri={song.thumbnail} size={size} radius={rounded.md} lifted />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-        <Animated.View key={song.id} entering={FadeIn.duration(260)} style={{ flex: 1, minWidth: 0 }}>
-          <Text variant="displaySm" numberOfLines={2}>
-            {song.title}
-          </Text>
-          <TextLink label={`Go to ${song.artist}`} variant="bodyMd" onPress={() => openArtist(song)}>
-            {song.artist}
-          </TextLink>
-        </Animated.View>
-        <LikeButton song={song} size={22} />
-      </View>
-      {coming ? (
-        <View style={{ borderRadius: rounded.md, backgroundColor: colors.surfaceCard, padding: spacing.xs }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.xs }}>
-            <Text variant="titleSm">Next up</Text>
-            <TextLink label="Open queue" variant="caption" onPress={() => useShellStore.setState({ panel: 'queue' })}>
-              Open queue
-            </TextLink>
+    <ScrollFade color={colors.canvas}>
+      {(fade) => (
+        <ScrollView {...fade} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.base, paddingTop: spacing.xxs, gap: spacing.base }}>
+          <SongCover id={song.id} uri={song.thumbnail} size={size} radius={rounded.md} lifted />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <Animated.View key={song.id} entering={FadeIn.duration(260)} style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="displaySm" numberOfLines={2}>
+                {song.title}
+              </Text>
+              <TextLink label={`Go to ${song.artist}`} variant="bodyMd" onPress={() => openArtist(song)}>
+                {song.artist}
+              </TextLink>
+            </Animated.View>
+            <LikeButton song={song} size={22} />
           </View>
-          <TrackRow song={coming} context={queue.some((s) => s.id === coming.id) ? queue : undefined} />
-        </View>
-      ) : null}
-    </ScrollView>
+          {coming ? (
+            <View style={{ borderRadius: rounded.md, backgroundColor: colors.surfaceCard, padding: spacing.xs }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.xs }}>
+                <Text variant="titleSm">Next up</Text>
+                <TextLink label="Open queue" variant="caption" onPress={() => useShellStore.setState({ panel: 'queue' })}>
+                  Open queue
+                </TextLink>
+              </View>
+              <TrackRow song={coming} context={queue.some((s) => s.id === coming.id) ? queue : undefined} />
+            </View>
+          ) : null}
+        </ScrollView>
+      )}
+    </ScrollFade>
   );
 }
 
@@ -107,19 +112,24 @@ function Recent() {
   const songs = usePlayerStore((s) => s.recentlyPlayed);
 
   return (
-    <FlatList
-      style={{ marginHorizontal: spacing.xs }}
-      contentContainerStyle={{ paddingBottom: spacing.base }}
-      data={songs}
-      keyExtractor={(song) => song.id}
-      ListHeaderComponent={songs.length ? <Heading>Recently played</Heading> : null}
-      renderItem={({ item }) => <TrackRow song={item} context={songs} />}
-      ListEmptyComponent={
-        <Text variant="bodySm" color="muted" style={{ padding: spacing.base, textAlign: 'center' }}>
-          Songs you play will show up here.
-        </Text>
-      }
-    />
+    <ScrollFade color={colors.canvas}>
+      {(fade) => (
+        <FlatList
+          {...fade}
+          style={{ marginHorizontal: spacing.xs }}
+          contentContainerStyle={{ paddingBottom: spacing.base }}
+          data={songs}
+          keyExtractor={(song) => song.id}
+          ListHeaderComponent={songs.length ? <Heading>Recently played</Heading> : null}
+          renderItem={({ item }) => <TrackRow song={item} context={songs} />}
+          ListEmptyComponent={
+            <Text variant="bodySm" color="muted" style={{ padding: spacing.base, textAlign: 'center' }}>
+              Songs you play will show up here.
+            </Text>
+          }
+        />
+      )}
+    </ScrollFade>
   );
 }
 
@@ -133,6 +143,7 @@ function Queue() {
   return (
     <SortableList
       songs={next}
+      fade={colors.canvas}
       style={{ marginHorizontal: spacing.xs }}
       paddingBottom={spacing.base}
       liftedStyle={{ borderRadius: rounded.sm + 2, backgroundColor: colors.surfaceCard, ...shadows.float }}

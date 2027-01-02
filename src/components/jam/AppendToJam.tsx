@@ -7,6 +7,7 @@ import { ScrollView, useWindowDimensions, View, type StyleProp, type ViewStyle }
 import { Artwork } from '@/components/ui/Artwork';
 import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Sheet } from '@/components/ui/Sheet';
 import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
@@ -66,44 +67,48 @@ export function AppendToJamSheet({ visible, onClose }: { visible: boolean; onClo
         <Text variant="bodySm" color="onDarkSoft">
           All its songs go to the end of the queue.
         </Text>
-        <ScrollView style={{ maxHeight: height * 0.5 }} showsVerticalScrollIndicator={false}>
-          {lists.length === 0 ? (
-            <Text variant="bodySm" color="onDarkSoft" style={{ paddingVertical: spacing.lg, textAlign: 'center' }}>
-              Your playlists will show up here once they have songs.
-            </Text>
-          ) : (
-            lists.map((list) => (
-              <PressableScale
-                key={list.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Append ${list.name} to the jam`}
-                scale={0.98}
-                onPress={() => {
-                  haptics.impact();
-                  onClose();
-                  void append(list.songs);
-                }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
-                {list.cover ? (
-                  <Artwork uri={list.cover} size={TILE} />
-                ) : (
-                  <Squircle style={{ width: TILE, height: TILE, borderRadius: rounded.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceDarkElevated }}>
-                    {list.id === 'liked' ? <Heart size={20} color={colors.onDark} fill={colors.onDark} /> : <Music2 size={20} color={colors.onDarkSoft} />}
-                  </Squircle>
-                )}
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="titleSm" color="onDark" numberOfLines={1}>
-                    {list.name}
-                  </Text>
-                  <Text variant="caption" color="onDarkSoft">
-                    {list.songs.length === 1 ? '1 song' : `${list.songs.length} songs`}
-                  </Text>
-                </View>
-                <Plus size={20} color={colors.onDarkSoft} />
-              </PressableScale>
-            ))
+        <ScrollFade color={colors.canvasDeep}>
+          {(fade) => (
+            <ScrollView {...fade} style={{ maxHeight: height * 0.5 }} showsVerticalScrollIndicator={false}>
+              {lists.length === 0 ? (
+                <Text variant="bodySm" color="onDarkSoft" style={{ paddingVertical: spacing.lg, textAlign: 'center' }}>
+                  Your playlists will show up here once they have songs.
+                </Text>
+              ) : (
+                lists.map((list) => (
+                  <PressableScale
+                    key={list.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Append ${list.name} to the jam`}
+                    scale={0.98}
+                    onPress={() => {
+                      haptics.impact();
+                      onClose();
+                      void append(list.songs);
+                    }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
+                    {list.cover ? (
+                      <Artwork uri={list.cover} size={TILE} />
+                    ) : (
+                      <Squircle style={{ width: TILE, height: TILE, borderRadius: rounded.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceDarkElevated }}>
+                        {list.id === 'liked' ? <Heart size={20} color={colors.onDark} fill={colors.onDark} /> : <Music2 size={20} color={colors.onDarkSoft} />}
+                      </Squircle>
+                    )}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text variant="titleSm" color="onDark" numberOfLines={1}>
+                        {list.name}
+                      </Text>
+                      <Text variant="caption" color="onDarkSoft">
+                        {list.songs.length === 1 ? '1 song' : `${list.songs.length} songs`}
+                      </Text>
+                    </View>
+                    <Plus size={20} color={colors.onDarkSoft} />
+                  </PressableScale>
+                ))
+              )}
+            </ScrollView>
           )}
-        </ScrollView>
+        </ScrollFade>
       </View>
     </Sheet>
   );

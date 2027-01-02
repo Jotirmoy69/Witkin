@@ -11,6 +11,7 @@ import { Pause, Play } from 'lucide-react-native';
 import { LyricsLine, lyricsFont, type LyricsLook } from '@/components/player/LyricsLine';
 import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
@@ -62,12 +63,16 @@ export function Lyrics({ song, fill, look }: { song: Song; fill?: boolean; look?
     body = <Synced key={song.id} lines={lyrics.lyrics.lines} from={lyrics.lyrics.from} look={look} />;
   } else if (lyrics.lyrics.plain) {
     body = (
-      <ScrollView key={song.id} contentContainerStyle={{ paddingHorizontal: look?.side ?? spacing.lg, paddingVertical: spacing.base }}>
-        <Text variant="displaySm" selectable style={[{ color: look?.tint ?? colors.onDark, fontSize: 20, lineHeight: 32, letterSpacing: -0.45 }, lyricsFont(look)]}>
-          {lyrics.lyrics.plain}
-        </Text>
-        <Credit from={lyrics.lyrics.from} note="Not time-synced" />
-      </ScrollView>
+      <ScrollFade key={song.id} color={look ? undefined : colors.canvasDeep}>
+        {(fade) => (
+          <ScrollView {...fade} contentContainerStyle={{ paddingHorizontal: look?.side ?? spacing.lg, paddingVertical: spacing.base }}>
+            <Text variant="displaySm" selectable style={[{ color: look?.tint ?? colors.onDark, fontSize: 20, lineHeight: 32, letterSpacing: -0.45 }, lyricsFont(look)]}>
+              {lyrics.lyrics.plain}
+            </Text>
+            <Credit from={lyrics.lyrics.from} note="Not time-synced" />
+          </ScrollView>
+        )}
+      </ScrollFade>
     );
   } else {
     body = <Message title="Instrumental" message="This song has no words." />;
@@ -175,39 +180,45 @@ function Synced({ lines, from, look }: { lines: LyricLine[]; from: string; look?
   );
 
   return (
-    <ScrollView
-      ref={scroll}
-      showsVerticalScrollIndicator={false}
-      onLayout={(e) => {
-        viewport.current = e.nativeEvent.layout.height;
-        setReady((n) => n + 1);
-      }}
-      onScrollBeginDrag={() => hold()}
-      onScrollEndDrag={release}
-      // A mouse wheel scrolls without a drag; React Native's types do not know it.
-      {...({ onWheel: isDesktop ? turn : undefined } as object)}
-      onMomentumScrollBegin={() => {
-        // Programmatic scrolls also report momentum; only a held finger matters.
-        if (holding.current) clearTimeout(timer.current);
-      }}
-      onMomentumScrollEnd={() => {
-        if (holding.current) release();
-      }}
-      contentContainerStyle={{ paddingHorizontal: look?.side ?? spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.section * 3 }}>
-      {lines.map((line, index) => (
-        <LyricsLine
-          key={index}
-          index={index}
-          text={line.text}
-          time={line.time}
-          state={index === active ? 'active' : index < active ? 'past' : 'next'}
-          look={look}
-          onPress={press}
-          onPlace={place}
-        />
-      ))}
-      <Credit from={from} />
-    </ScrollView>
+    <ScrollFade color={look ? undefined : colors.canvasDeep}>
+      {(fade) => (
+        <ScrollView
+          {...fade}
+          ref={scroll}
+          showsVerticalScrollIndicator={false}
+          onLayout={(e) => {
+            fade.onLayout(e);
+            viewport.current = e.nativeEvent.layout.height;
+            setReady((n) => n + 1);
+          }}
+          onScrollBeginDrag={() => hold()}
+          onScrollEndDrag={release}
+          // A mouse wheel scrolls without a drag; React Native's types do not know it.
+          {...({ onWheel: isDesktop ? turn : undefined } as object)}
+          onMomentumScrollBegin={() => {
+            // Programmatic scrolls also report momentum; only a held finger matters.
+            if (holding.current) clearTimeout(timer.current);
+          }}
+          onMomentumScrollEnd={() => {
+            if (holding.current) release();
+          }}
+          contentContainerStyle={{ paddingHorizontal: look?.side ?? spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.section * 3 }}>
+          {lines.map((line, index) => (
+            <LyricsLine
+              key={index}
+              index={index}
+              text={line.text}
+              time={line.time}
+              state={index === active ? 'active' : index < active ? 'past' : 'next'}
+              look={look}
+              onPress={press}
+              onPlace={place}
+            />
+          ))}
+          <Credit from={from} />
+        </ScrollView>
+      )}
+    </ScrollFade>
   );
 }
 

@@ -12,6 +12,7 @@ import { AppendToJamSheet, useJamQueueOpen } from '@/components/jam/AppendToJam'
 import { Artwork } from '@/components/ui/Artwork';
 import { Chip } from '@/components/ui/Chip';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -80,59 +81,63 @@ export function LibraryPanel({ collapsed, fixed }: { collapsed: boolean; fixed: 
         </Animated.View>
       )}
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.xs, paddingBottom: spacing.sm }}>
-        {filter !== 'artists' ? (
-          <>
-            <LibraryRow
-              id="liked"
-              title="Liked songs"
-              note={songs(liked.length)}
-              collapsed={collapsed}
-              here={pathname === '/liked'}
-              onOpen={open('/liked')}
-              songs={() => liked}
-              art={
-                <View style={{ width: COVER, height: COVER, borderRadius: rounded.sm, backgroundColor: colors.canvasDeep, alignItems: 'center', justifyContent: 'center' }}>
-                  <Heart size={20} color={colors.onDark} fill={colors.onDark} />
-                </View>
-              }
-            />
-            {ordered.map((list) => (
-              <LibraryRow
-                key={list.id}
-                id={`playlist:${list.id}`}
-                title={list.name}
-                note={`Playlist · ${songs(list.songs.length)}`}
-                pinned={list.pinned}
-                collapsed={collapsed}
-                here={pathname === `/playlist/${list.id}`}
-                onOpen={open({ pathname: '/playlist/[id]', params: { id: list.id } })}
-                songs={() => list.songs}
-                art={<Artwork uri={cover(list)} size={COVER} radius={rounded.sm} />}
-              />
-            ))}
-          </>
-        ) : null}
-        {filter !== 'playlists'
-          ? artists.map((artist) => (
-              <LibraryRow
-                key={artist.id}
-                id={`artist:${artist.id}`}
-                title={artist.name}
-                note="Artist"
-                collapsed={collapsed}
-                here={pathname === `/artist/${artist.id}`}
-                onOpen={open({ pathname: '/artist/[id]', params: { id: artist.id } })}
-                art={<Artwork uri={artist.image} size={COVER} radius={COVER / 2} />}
-              />
-            ))
-          : null}
-        {filter === 'artists' && artists.length === 0 ? (
-          <Text variant="bodySm" color="muted" style={{ padding: spacing.sm }}>
-            Like an artist and they show up here.
-          </Text>
-        ) : null}
-      </ScrollView>
+      <ScrollFade color={colors.canvas}>
+        {(fade) => (
+          <ScrollView {...fade} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.xs, paddingBottom: spacing.sm }}>
+            {filter !== 'artists' ? (
+              <>
+                <LibraryRow
+                  id="liked"
+                  title="Liked songs"
+                  note={songs(liked.length)}
+                  collapsed={collapsed}
+                  here={pathname === '/liked'}
+                  onOpen={open('/liked')}
+                  songs={() => liked}
+                  art={
+                    <View style={{ width: COVER, height: COVER, borderRadius: rounded.sm, backgroundColor: colors.canvasDeep, alignItems: 'center', justifyContent: 'center' }}>
+                      <Heart size={20} color={colors.onDark} fill={colors.onDark} />
+                    </View>
+                  }
+                />
+                {ordered.map((list) => (
+                  <LibraryRow
+                    key={list.id}
+                    id={`playlist:${list.id}`}
+                    title={list.name}
+                    note={`Playlist · ${songs(list.songs.length)}`}
+                    pinned={list.pinned}
+                    collapsed={collapsed}
+                    here={pathname === `/playlist/${list.id}`}
+                    onOpen={open({ pathname: '/playlist/[id]', params: { id: list.id } })}
+                    songs={() => list.songs}
+                    art={<Artwork uri={cover(list)} size={COVER} radius={rounded.sm} />}
+                  />
+                ))}
+              </>
+            ) : null}
+            {filter !== 'playlists'
+              ? artists.map((artist) => (
+                  <LibraryRow
+                    key={artist.id}
+                    id={`artist:${artist.id}`}
+                    title={artist.name}
+                    note="Artist"
+                    collapsed={collapsed}
+                    here={pathname === `/artist/${artist.id}`}
+                    onOpen={open({ pathname: '/artist/[id]', params: { id: artist.id } })}
+                    art={<Artwork uri={artist.image} size={COVER} radius={COVER / 2} />}
+                  />
+                ))
+              : null}
+            {filter === 'artists' && artists.length === 0 ? (
+              <Text variant="bodySm" color="muted" style={{ padding: spacing.sm }}>
+                Like an artist and they show up here.
+              </Text>
+            ) : null}
+          </ScrollView>
+        )}
+      </ScrollFade>
       <AppendToJamSheet visible={appending} onClose={() => setAppending(false)} />
     </View>
   );

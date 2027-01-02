@@ -12,6 +12,7 @@ import Animated, { FadeIn, FadeInDown, FadeInRight, LinearTransition, ZoomIn } f
 import { Artwork } from '@/components/ui/Artwork';
 import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Squircle, SquircleInput } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
 import { colors, fonts, rounded, spacing, themed } from '@/design/tokens';
@@ -114,52 +115,56 @@ export function AddToPlaylistPanel({ song, onBack, onDone }: AddToPlaylistPanelP
       </Animated.View>
 
       <Animated.View layout={layout}>
-        <ScrollView style={{ maxHeight: height * 0.34 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          {playlists.length === 0 ? (
-            <Text variant="bodySm" color="muted" style={{ paddingVertical: spacing.base, textAlign: 'center' }}>
-              Your playlists will show up here.
-            </Text>
-          ) : (
-            playlists.map((playlist, i) => {
-              const has = playlist.songs.some((s) => s.id === song.id);
-              const count = playlist.songs.length;
-              return (
-                <Animated.View key={playlist.id} entering={FadeInDown.duration(240).delay(Math.min(i, 6) * 40)} layout={layout}>
-                  <PressableScale
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: has }}
-                    accessibilityLabel={playlist.name}
-                    onPress={() => toggle(playlist, has)}
-                    scale={0.98}
-                    style={styles.row}>
-                    {playlist.songs[0]?.thumbnail ? (
-                      <Artwork uri={playlist.songs[0].thumbnail} size={TILE} />
-                    ) : (
-                      <Squircle style={[styles.tile, { backgroundColor: colors.surfaceDarkElevated }]}>
-                        <Music2 size={20} color={colors.onDarkSoft} />
-                      </Squircle>
-                    )}
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text variant="titleSm" color="onDark" numberOfLines={1}>
-                        {playlist.name}
-                      </Text>
-                      <Text variant="caption" color="muted">
-                        {count === 1 ? '1 song' : `${count} songs`}
-                      </Text>
-                    </View>
-                    <View style={[styles.round, styles.check, has && { backgroundColor: colors.surfaceCard, borderColor: colors.surfaceCard }]}>
-                      {has ? (
-                        <Animated.View entering={ZoomIn.springify().damping(14).stiffness(260)}>
-                          <Check size={16} color={colors.ink} strokeWidth={3} />
-                        </Animated.View>
-                      ) : null}
-                    </View>
-                  </PressableScale>
-                </Animated.View>
-              );
-            })
+        <ScrollFade color={colors.canvasDeep}>
+          {(fade) => (
+            <ScrollView {...fade} style={{ maxHeight: height * 0.34 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {playlists.length === 0 ? (
+                <Text variant="bodySm" color="muted" style={{ paddingVertical: spacing.base, textAlign: 'center' }}>
+                  Your playlists will show up here.
+                </Text>
+              ) : (
+                playlists.map((playlist, i) => {
+                  const has = playlist.songs.some((s) => s.id === song.id);
+                  const count = playlist.songs.length;
+                  return (
+                    <Animated.View key={playlist.id} entering={FadeInDown.duration(240).delay(Math.min(i, 6) * 40)} layout={layout}>
+                      <PressableScale
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: has }}
+                        accessibilityLabel={playlist.name}
+                        onPress={() => toggle(playlist, has)}
+                        scale={0.98}
+                        style={styles.row}>
+                        {playlist.songs[0]?.thumbnail ? (
+                          <Artwork uri={playlist.songs[0].thumbnail} size={TILE} />
+                        ) : (
+                          <Squircle style={[styles.tile, { backgroundColor: colors.surfaceDarkElevated }]}>
+                            <Music2 size={20} color={colors.onDarkSoft} />
+                          </Squircle>
+                        )}
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text variant="titleSm" color="onDark" numberOfLines={1}>
+                            {playlist.name}
+                          </Text>
+                          <Text variant="caption" color="muted">
+                            {count === 1 ? '1 song' : `${count} songs`}
+                          </Text>
+                        </View>
+                        <View style={[styles.round, styles.check, has && { backgroundColor: colors.surfaceCard, borderColor: colors.surfaceCard }]}>
+                          {has ? (
+                            <Animated.View entering={ZoomIn.springify().damping(14).stiffness(260)}>
+                              <Check size={16} color={colors.ink} strokeWidth={3} />
+                            </Animated.View>
+                          ) : null}
+                        </View>
+                      </PressableScale>
+                    </Animated.View>
+                  );
+                })
+              )}
+            </ScrollView>
           )}
-        </ScrollView>
+        </ScrollFade>
       </Animated.View>
 
       <Animated.View layout={layout}>

@@ -25,6 +25,7 @@ import { Squircle } from '@/components/ui/Squircle';
 import { AddToPlaylistPanel } from '@/components/ui/AddToPlaylistPanel';
 import { HeartPop } from '@/components/ui/HeartPop';
 import { Artwork } from '@/components/ui/Artwork';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { useBrowseLinks } from '@/hooks/useBrowseLinks';
@@ -215,32 +216,37 @@ export function SongMenu({ song, visible, onClose }: SongMenuProps) {
             </Squircle>
           </View>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: spacing.lg }}
-          >
-            {shown.map((r) => (
-              <Pressable
-                key={r.key}
-                accessibilityRole="button"
-                accessibilityLabel={r.label}
-                onPress={r.onPress}
-                style={({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing.sm,
-                  paddingVertical: spacing.sm,
-                  paddingHorizontal: spacing.lg,
-                  backgroundColor: pressed || hovered ? colors.surfaceDarkElevated : 'transparent',
-                })}
+          <ScrollFade color={colors.canvasDeep}>
+            {(fade) => (
+              <ScrollView
+                {...fade}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: spacing.lg }}
               >
-                {r.icon}
-                <Text variant="titleSm" color="onDark">
-                  {r.label}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+                {shown.map((r) => (
+                  <Pressable
+                    key={r.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={r.label}
+                    onPress={r.onPress}
+                    style={({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: spacing.sm,
+                      paddingVertical: spacing.sm,
+                      paddingHorizontal: spacing.lg,
+                      backgroundColor: pressed || hovered ? colors.surfaceDarkElevated : 'transparent',
+                    })}
+                  >
+                    {r.icon}
+                    <Text variant="titleSm" color="onDark">
+                      {r.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+          </ScrollFade>
         </>
       )}
     </Sheet>

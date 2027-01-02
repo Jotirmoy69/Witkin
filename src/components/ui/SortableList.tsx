@@ -22,6 +22,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import { ScrollEdges } from '@/components/ui/ScrollFade';
 import { EASE_OUT, rubberband, springs } from '@/design/motion';
 import { isDesktop } from '@/desktop/bridge';
 import { useHeldPointer } from '@/hooks/useHeldPointer';
@@ -67,9 +68,11 @@ export interface SortableListProps {
   fixed?: boolean;
   /** Behind the lifted row, for rows with no background of their own. */
   liftedStyle?: StyleProp<ViewStyle>;
+  /** The colour behind the list, into which its edges fade. */
+  fade?: string;
 }
 
-export function SortableList({ songs, renderSong, onMove, header, footer, empty, paddingTop = 0, paddingBottom = 0, style, fixed = false, liftedStyle }: SortableListProps) {
+export function SortableList({ songs, renderSong, onMove, header, footer, empty, paddingTop = 0, paddingBottom = 0, style, fixed = false, liftedStyle, fade }: SortableListProps) {
   const reduced = useReducedMotion();
   const list = useAnimatedRef<Animated.FlatList<Song>>();
   const box = useRef<View>(null);
@@ -82,6 +85,7 @@ export function SortableList({ songs, renderSong, onMove, header, footer, empty,
   const start = useSharedValue(0);
   const height = useSharedValue(0);
   const scroll = useSharedValue(0);
+  const content = useSharedValue(0);
   const held = useSharedValue(false);
   /** Let go, but still on its way to its place. */
   const landing = useSharedValue(false);
@@ -250,6 +254,7 @@ export function SortableList({ songs, renderSong, onMove, header, footer, empty,
           itemLayoutAnimation={GLIDE}
           onScroll={onScroll}
           scrollEventThrottle={16}
+          onContentSizeChange={(_, size) => content.set(size)}
           scrollEnabled={!drag}
           keyboardShouldPersistTaps="handled"
           removeClippedSubviews={false}
@@ -264,6 +269,7 @@ export function SortableList({ songs, renderSong, onMove, header, footer, empty,
             </View>
           )}
         />
+        {fade ? <ScrollEdges color={fade} scroll={scroll} height={height} content={content} /> : null}
         {drag ? (
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 }, liftedRow]}>
             <View style={liftedStyle}>{renderSong(drag.song, 0)}</View>

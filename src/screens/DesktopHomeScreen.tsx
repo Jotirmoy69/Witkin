@@ -14,6 +14,7 @@ import { Tile } from '@/components/desktop/Tile';
 import { TileShelf } from '@/components/desktop/TileShelf';
 import { useShowsPoster } from '@/components/ui/Artwork';
 import { artistMixes } from '@/components/ui/HomeMixes';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
@@ -35,23 +36,28 @@ export function DesktopHomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
-        <Glow />
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.base }}>
-          <Text variant="displayMd" accessibilityRole="header">
-            {greeting()}
-          </Text>
-          <View>
-            <TextLink label="Open listening stats" variant="navLink" onPress={() => router.navigate('/stats')}>
-              {`${minutes.toLocaleString()} min listened`}
-            </TextLink>
-          </View>
-        </View>
-        <HomeQuick />
-        <MadeForYou />
-        <Recent />
-        <DesktopDiscovery />
-      </ScrollView>
+      {/* The top has the glow, which is not one colour. */}
+      <ScrollFade color={colors.canvas} edges="bottom">
+        {(fade) => (
+          <ScrollView {...fade} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
+            <Glow />
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.base }}>
+              <Text variant="displayMd" accessibilityRole="header">
+                {greeting()}
+              </Text>
+              <View>
+                <TextLink label="Open listening stats" variant="navLink" onPress={() => router.navigate('/stats')}>
+                  {`${minutes.toLocaleString()} min listened`}
+                </TextLink>
+              </View>
+            </View>
+            <HomeQuick />
+            <MadeForYou />
+            <Recent />
+            <DesktopDiscovery />
+          </ScrollView>
+        )}
+      </ScrollFade>
     </View>
   );
 }

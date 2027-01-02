@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Sheet } from '@/components/ui/Sheet';
 import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
@@ -121,18 +122,23 @@ export function PersonStatsSheet({ person, onClose }: { person: { id: string; ti
 
   return (
     <Sheet visible={!!person} onClose={onClose}>
-      <ScrollView
-        style={{ flexShrink: 1 }}
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.base }}>
-        {shown ? (
-          <>
-            <Text variant="titleMd" numberOfLines={1}>
-              {shown.title}
-            </Text>
-            <Details key={shown.id} id={shown.id} />
-          </>
-        ) : null}
-      </ScrollView>
+      <ScrollFade color={colors.surfaceCard}>
+        {(fade) => (
+          <ScrollView
+            {...fade}
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.base }}>
+            {shown ? (
+              <>
+                <Text variant="titleMd" numberOfLines={1}>
+                  {shown.title}
+                </Text>
+                <Details key={shown.id} id={shown.id} />
+              </>
+            ) : null}
+          </ScrollView>
+        )}
+      </ScrollFade>
     </Sheet>
   );
 }

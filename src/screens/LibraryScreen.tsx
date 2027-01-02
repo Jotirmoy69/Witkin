@@ -18,10 +18,11 @@ import { IconButton } from '@/components/ui/Button';
 import { CreatePlaylistDialog } from '@/components/ui/CreatePlaylistDialog';
 import { OnPhoneRow } from '@/components/ui/OnPhoneRow';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
-import { useResponsive } from '@/hooks/useResponsive';
+import { useDesktopLayout, useResponsive } from '@/hooks/useResponsive';
 import { useSongActions } from '@/hooks/useSongActions';
 import { haptics } from '@/lib/haptics';
 import { downloadedCount, useDownloadStore } from '@/store/downloadStore';
@@ -46,6 +47,8 @@ interface CardModel {
 export function LibraryScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const { width, isWide } = useResponsive();
+  // The tab bar of a phone floats over the bottom.
+  const roomy = useDesktopLayout();
 
   const playlists = useLibraryStore((s) => s.playlists);
   const playQueue = usePlayerStore((s) => s.playQueue);
@@ -108,15 +111,19 @@ export function LibraryScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.base, paddingBottom: 160 }}>
-        <AppendToJamButton style={{ marginBottom: spacing.base }} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-          {cards.map((c) => (
-            <LibraryCard {...c} key={c.key} width={cardWidth} />
-          ))}
-        </View>
-        {Platform.OS === 'web' ? null : <OnPhoneRow />}
-      </ScrollView>
+      <ScrollFade color={colors.canvas} edges={roomy ? 'both' : 'top'}>
+        {(fade) => (
+          <ScrollView {...fade} contentContainerStyle={{ paddingHorizontal: spacing.base, paddingBottom: 160 }}>
+            <AppendToJamButton style={{ marginBottom: spacing.base }} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+              {cards.map((c) => (
+                <LibraryCard {...c} key={c.key} width={cardWidth} />
+              ))}
+            </View>
+            {Platform.OS === 'web' ? null : <OnPhoneRow />}
+          </ScrollView>
+        )}
+      </ScrollFade>
 
       <CreatePlaylistDialog visible={createOpen} onClose={() => setCreateOpen(false)} />
       <AddSharedDialog visible={linkOpen} onClose={() => setLinkOpen(false)} />

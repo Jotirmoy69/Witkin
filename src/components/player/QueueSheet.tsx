@@ -11,6 +11,7 @@ import { ChevronDown, X } from 'lucide-react-native';
 
 import { Button, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { SongRow } from '@/components/ui/SongRow';
 import { SortableList } from '@/components/ui/SortableList';
 import { Text } from '@/components/ui/Text';
@@ -85,6 +86,7 @@ export function QueueSheet() {
         ) : (
           <SortableList
             songs={coming}
+            fade={colors.canvas}
             paddingBottom={insets.bottom + 120}
             onMove={(song, to) => moveUpcoming(song.id, to, true)}
             header={
@@ -125,11 +127,15 @@ export function QueueSheet() {
       ) : recentlyPlayed.length === 0 ? (
         <EmptyState title="No history yet" message="Songs you play will show up here." />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
-          {recentlyPlayed.map((song) => (
-            <SongRow key={song.id} song={song} context={recentlyPlayed} />
-          ))}
-        </ScrollView>
+        <ScrollFade color={colors.canvas}>
+          {(fade) => (
+            <ScrollView {...fade} contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
+              {recentlyPlayed.map((song) => (
+                <SongRow key={song.id} song={song} context={recentlyPlayed} />
+              ))}
+            </ScrollView>
+          )}
+        </ScrollFade>
       )}
     </View>
   );

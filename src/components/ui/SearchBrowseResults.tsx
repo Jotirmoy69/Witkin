@@ -7,10 +7,12 @@ import { Search as SearchIcon, TriangleAlert } from 'lucide-react-native';
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MediaCard } from '@/components/ui/MediaCard';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { SkeletonRow } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
 import { useBrowse } from '@/hooks/useBrowse';
+import { useDesktopLayout } from '@/hooks/useResponsive';
 import { searchAlbums, searchArtists } from '@/sources/youtubeBrowse';
 import { useBusy } from '@/store/busyStore';
 
@@ -42,6 +44,8 @@ async function load(kind: BrowseKind, query: string, signal: AbortSignal): Promi
 export function SearchBrowseResults({ kind, query }: { kind: BrowseKind; query: string }) {
   const { data, error, retry } = useBrowse(`search-${kind}:${query}`, (signal) => load(kind, query, signal));
   const [width, setWidth] = useState(0);
+  // The tab bar of a phone floats over the bottom.
+  const roomy = useDesktopLayout();
   useBusy('browse-search', !data && !error ? 'Searching' : null);
 
   const columns = Math.max(2, Math.floor(width / 166));
@@ -72,33 +76,40 @@ export function SearchBrowseResults({ kind, query }: { kind: BrowseKind; query: 
           ))}
         </View>
       ) : width > 0 ? (
-        <FlatList
+        <ScrollFade
           // The number of columns cannot change on a mounted list.
           key={columns}
-          data={data}
-          numColumns={columns}
-          keyExtractor={(item) => item.id}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 160 }}
-          columnWrapperStyle={{ gap: spacing.md, paddingHorizontal: spacing.base, marginBottom: spacing.base }}
-          ListHeaderComponent={
-            <Text variant="displaySm" style={{ paddingHorizontal: spacing.base, marginBottom: spacing.sm }}>
-              Search Results
-            </Text>
-          }
-          renderItem={({ item }) => (
-            <MediaCard
-              title={item.title}
-              subtitle={item.subtitle}
-              image={item.image}
-              round={kind === 'artists'}
-              size={size}
-              onPress={() =>
-                router.push({ pathname: kind === 'artists' ? '/artist/[id]' : '/album/[id]', params: { id: item.id } })
+          color={colors.canvas}
+          edges={roomy ? 'both' : 'top'}>
+          {(fade) => (
+            <FlatList
+              {...fade}
+              data={data}
+              numColumns={columns}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 160 }}
+              columnWrapperStyle={{ gap: spacing.md, paddingHorizontal: spacing.base, marginBottom: spacing.base }}
+              ListHeaderComponent={
+                <Text variant="displaySm" style={{ paddingHorizontal: spacing.base, marginBottom: spacing.sm }}>
+                  Search Results
+                </Text>
               }
+              renderItem={({ item }) => (
+                <MediaCard
+                  title={item.title}
+                  subtitle={item.subtitle}
+                  image={item.image}
+                  round={kind === 'artists'}
+                  size={size}
+                  onPress={() =>
+                    router.push({ pathname: kind === 'artists' ? '/artist/[id]' : '/album/[id]', params: { id: item.id } })
+                  }
+                />
+              )}
             />
           )}
-        />
+        </ScrollFade>
       ) : null}
     </View>
   );

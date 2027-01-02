@@ -19,6 +19,7 @@ import { Screen } from '@/components/layout/Screen';
 import { SmoothInput } from '@/components/ui/SmoothInput';
 import { Button, HeaderActionButton, IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ScrollFade } from '@/components/ui/ScrollFade';
 import { SearchBrowseResults, type BrowseKind } from '@/components/ui/SearchBrowseResults';
 import { SkeletonRow } from '@/components/ui/Skeleton';
 import { SongRow } from '@/components/ui/SongRow';
@@ -56,6 +57,8 @@ export function SearchScreen() {
 
   // The desktop layout searches from its top bar.
   const roomy = useDesktopLayout();
+  // The tab bar of a phone floats over the bottom.
+  const edges = roomy ? 'both' : 'top';
   const boxText = useSearchBoxStore((s) => s.text);
   useEffect(() => {
     if (roomy) search(boxText);
@@ -127,12 +130,16 @@ export function SearchScreen() {
       {browsing ? <SearchBrowseResults key={`${browsing}:${submittedQuery}`} kind={browsing} query={submittedQuery} /> : null}
 
       {status === 'idle' ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 160 }}>
-          <Heading>Recent</Heading>
-          {recentRow.map((s) => (
-            <SongRow key={s.id} song={s} />
-          ))}
-        </ScrollView>
+        <ScrollFade color={colors.canvas} edges={edges}>
+          {(fade) => (
+            <ScrollView {...fade} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 160 }}>
+              <Heading>Recent</Heading>
+              {recentRow.map((s) => (
+                <SongRow key={s.id} song={s} />
+              ))}
+            </ScrollView>
+          )}
+        </ScrollFade>
       ) : null}
 
       {!browsing && status === 'loading' ? (
@@ -144,14 +151,19 @@ export function SearchScreen() {
       ) : null}
 
       {!browsing && status === 'success' ? (
-        <FlatList
-          data={results}
-          keyExtractor={(item) => item.id}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 160 }}
-          ListHeaderComponent={<Heading>Search Results</Heading>}
-          renderItem={({ item }) => <SongRow song={item} />}
-        />
+        <ScrollFade color={colors.canvas} edges={edges}>
+          {(fade) => (
+            <FlatList
+              {...fade}
+              data={results}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 160 }}
+              ListHeaderComponent={<Heading>Search Results</Heading>}
+              renderItem={({ item }) => <SongRow song={item} />}
+            />
+          )}
+        </ScrollFade>
       ) : null}
 
       {!browsing && status === 'empty' ? (
