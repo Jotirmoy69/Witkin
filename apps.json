@@ -1,0 +1,33 @@
+{
+  "name": "Witkins",
+  "website": "https://github.com/Jotirmoy69/Witkin",
+  "iconURL": "https://raw.githubusercontent.com/Jotirmoy69/Witkin/main/assets/images/icon.png",
+  "apps": [
+    {
+      "name": "Witkins",
+      "bundleIdentifier": "com.jotirmoy.witkin",
+      "developerName": "Jotirmoy",
+      "subtitle": "A personal music player",
+      "localizedDescription": "A music player with a vinyl record at its heart.\n\nA hobby project without regular maintenance. It may stop working at any time.",
+      "iconURL": "https://raw.githubusercontent.com/Jotirmoy69/Witkin/main/assets/images/icon.png",
+      "tintColor": "#141413",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "1.4.6",
+          "buildVersion": "146",
+          "date": "2027-01-02T10:04:39Z",
+          "downloadURL": "https://github.com/Jotirmoy69/Witkin/releases/download/v1.0.46/witkin-146.ipa",
+          "size": 25908594,
+          "minOSVersion": "16.4"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryUsageDescription": "Allow Witkins to access your photos"
+        }
+      }
+    }
+  ]
+}
