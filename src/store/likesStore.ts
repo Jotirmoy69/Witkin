@@ -17,12 +17,13 @@ export interface LikedArtist {
 }
 
 interface LikesState {
-  /** Newest first. */
+  /** Newest first, until they are dragged into another order. */
   songs: Song[];
   /** Newest first. */
   artists: LikedArtist[];
   toggleSong: (song: Song) => void;
   toggleArtist: (artist: LikedArtist) => void;
+  moveSong: (songId: string, to: number) => void;
 }
 
 export const useLikesStore = create<LikesState>()(
@@ -45,6 +46,17 @@ export const useLikesStore = create<LikesState>()(
             ? state.artists.filter((a) => a.id !== id)
             : [{ id, name, image }, ...state.artists],
         })),
+
+      moveSong: (songId, to) =>
+        set((state) => {
+          const songs = [...state.songs];
+          const from = songs.findIndex((s) => s.id === songId);
+          const place = Math.max(0, Math.min(to, songs.length - 1));
+          if (from < 0 || from === place) return state;
+          const [song] = songs.splice(from, 1);
+          songs.splice(place, 0, song);
+          return { songs };
+        }),
     }),
     {
       name: 'witkin-likes',

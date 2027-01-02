@@ -15,6 +15,7 @@ import { SongRow } from '@/components/ui/SongRow';
 import { SortableList } from '@/components/ui/SortableList';
 import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
+import { useJamStore } from '@/store/jamStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,13 +32,21 @@ export function QueueSheet() {
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const removeFromAutoplayQueue = usePlayerStore((s) => s.removeFromAutoplayQueue);
   const moveUpcoming = usePlayerStore((s) => s.moveUpcoming);
-  const clearQueue = usePlayerStore((s) => s.clearQueue);
+  const clearQueue = () => {
+    const jam = useJamStore.getState();
+    if (!jam.mayClear()) return;
+    // In a jam the song goes on for everyone.
+    if (jam.code) usePlayerStore.getState().clearUpcoming();
+    else usePlayerStore.getState().clearQueue();
+  };
   const saveQueueSnapshot = usePlayerStore((s) => s.saveQueueSnapshot);
   const restoreQueueSnapshot = usePlayerStore((s) => s.restoreQueueSnapshot);
   const savedQueue = usePlayerStore((s) => s.savedQueue);
 
   const current = currentIndex >= 0 ? queue[currentIndex] : null;
   const upNext = currentIndex >= 0 ? queue.slice(currentIndex + 1) : queue;
+  // One list, so a song can be dragged from the one into the other.
+  const coming = [...upNext, ...autoplayQueue.filter((song) => !upNext.some((s) => s.id === song.id))];
 
   const heading = (text: string) => (
     <Text variant="captionUpper" color="muted" style={{ paddingHorizontal: spacing.base + spacing.sm, paddingTop: spacing.base, paddingBottom: spacing.xs }}>
@@ -75,35 +84,35 @@ export function QueueSheet() {
           <EmptyState title="The queue is empty" message="Play a song or start a radio to fill it up." actionLabel="Browse" onAction={() => router.navigate('/')} />
         ) : (
           <SortableList
-            songs={upNext}
+            songs={coming}
             paddingBottom={insets.bottom + 120}
-            onMove={(song, to) => moveUpcoming(song.id, to)}
+            onMove={(song, to) => moveUpcoming(song.id, to, true)}
             header={
               <>
                 {current ? heading('Now playing') : null}
                 {current ? <SongRow song={current} context={queue} /> : null}
-                {heading(`Up next (${upNext.length})`)}
+                {heading(`Up next (${coming.length})`)}
               </>
             }
             renderSong={(song, index) => (
               <SongRow
                 song={song}
-                context={queue}
-                onNudge={(by) => moveUpcoming(song.id, index + by)}
-                trailing={removeButton('Remove from queue', () => removeFromQueue(song.id))}
+                context={index < upNext.length ? queue : autoplayQueue}
+                onNudge={(by) => moveUpcoming(song.id, index + by, true)}
+                trailing={
+                  upNext.some((s) => s.id === song.id)
+                    ? removeButton('Remove from queue', () => removeFromQueue(song.id))
+                    : removeButton('Remove from autoplay', () => removeFromAutoplayQueue(song.id))
+                }
               />
             )}
             footer={
               <>
-                {autoplayQueue.length > 0 ? heading(`Autoplay (${autoplayQueue.length})`) : null}
-                {autoplayQueue.map((song) => (
-                  <SongRow
-                    key={song.id}
-                    song={song}
-                    context={autoplayQueue}
-                    trailing={removeButton('Remove from autoplay', () => removeFromAutoplayQueue(song.id))}
-                  />
-                ))}
+                {autoplayQueue.length > 0 ? (
+                  <Text variant="caption" color="muted" style={{ textAlign: 'center', paddingTop: spacing.sm }}>
+                    {autoplayQueue.length === 1 ? 'The last one was' : `The last ${autoplayQueue.length} were`} picked by Autoplay.
+                  </Text>
+                ) : null}
                 <View style={{ flexDirection: 'row', gap: spacing.sm, padding: spacing.base }}>
                   <Button label="Save" variant="secondary" onPress={saveQueueSnapshot} />
                   <Button label="Restore" variant="secondary" onPress={restoreQueueSnapshot} disabled={savedQueue.length === 0} />

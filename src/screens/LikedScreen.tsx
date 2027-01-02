@@ -15,6 +15,7 @@ import { HeartPop } from '@/components/ui/HeartPop';
 import { LikeButton } from '@/components/ui/LikeButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SongRow } from '@/components/ui/SongRow';
+import { SortableList } from '@/components/ui/SortableList';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, spacing } from '@/design/tokens';
 import { useSongActions } from '@/hooks/useSongActions';
@@ -25,6 +26,7 @@ export function LikedScreen() {
   const insets = useSafeAreaInsets();
   const songs = useLikesStore((s) => s.songs);
   const artists = useLikesStore((s) => s.artists);
+  const moveSong = useLikesStore((s) => s.moveSong);
   const [tab, setTab] = useState<'songs' | 'artists'>('songs');
   const { play } = useSongActions();
 
@@ -85,14 +87,15 @@ export function LikedScreen() {
 
   return (
     <>
-      <FlatList
+      <SortableList
         key="songs"
-        style={listStyle}
-        contentContainerStyle={contentStyle}
-        data={songs}
-        keyExtractor={(song) => song.id}
-        ListHeaderComponent={header}
-        ListEmptyComponent={
+        style={{ backgroundColor: colors.canvas }}
+        paddingTop={contentStyle.paddingTop}
+        paddingBottom={contentStyle.paddingBottom}
+        songs={songs}
+        onMove={(song, to) => moveSong(song.id, to)}
+        header={header}
+        empty={
           <EmptyState
             title="No liked songs yet"
             message="Tap the heart on the player, or in any song's ⋮ menu."
@@ -100,7 +103,14 @@ export function LikedScreen() {
             onAction={() => router.navigate('/search')}
           />
         }
-        renderItem={({ item }) => <SongRow song={item} context={songs} trailing={<LikeButton song={item} size={18} onDark />} />}
+        renderSong={(song, index) => (
+          <SongRow
+            song={song}
+            context={songs}
+            onNudge={(by) => moveSong(song.id, index + by)}
+            trailing={<LikeButton song={song} size={18} onDark />}
+          />
+        )}
       />
       <TopFade />
     </>
