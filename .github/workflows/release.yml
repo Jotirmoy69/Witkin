@@ -91,8 +91,20 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk "witkin-$BUILD.apk"
           # Installed apps find updates by this tag, so it keeps counting runs.
-          gh release create "v1.0.$GITHUB_RUN_NUMBER" "witkin-$BUILD.apk" \
-            --title "Witkins $VERSION" --target "$GITHUB_SHA" --generate-notes
+          TAG="v1.0.$GITHUB_RUN_NUMBER"
+          # GitHub refuses now and then; building it all again for that takes 15 minutes.
+          for TRY in 1 2 3; do
+            if OUT=$(gh release create "$TAG" "witkin-$BUILD.apk" \
+              --title "Witkins $VERSION" --target "$GITHUB_SHA" --generate-notes 2>&1); then
+              echo "$OUT"
+              exit 0
+            fi
+            echo "::warning::Try $TRY: $(echo "$OUT" | tr '\n' ' ')"
+            # Half a release would be in the way of the next try.
+            gh release delete "$TAG" --yes || true
+            sleep $((TRY * 20))
+          done
+          exit 1
 
   # After the APK, so a broken iPhone build never holds back an Android release.
   ios:
