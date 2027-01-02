@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { Screen } from '@/components/layout/Screen';
 import { IconButton } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RollingText } from '@/components/ui/RollingText';
 import { SongRow } from '@/components/ui/SongRow';
 import { Squircle } from '@/components/ui/Squircle';
 import { Text } from '@/components/ui/Text';
@@ -66,9 +67,9 @@ export function StatsScreen() {
           <Text variant="captionUpper" color="muted">
             Total listening time
           </Text>
-          <Text variant="displayLg" style={{ fontVariant: ['tabular-nums'] }}>
+          <RollingText variant="displayLg" rising>
             {formatListened(totalSeconds)}
-          </Text>
+          </RollingText>
         </Squircle>
 
         <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
@@ -176,9 +177,9 @@ function Tile({ label, seconds }: { label: string; seconds: number }) {
       <Text variant="captionUpper" color="muted">
         {label}
       </Text>
-      <Text variant="displaySm" style={{ fontVariant: ['tabular-nums'] }}>
+      <RollingText variant="displaySm" rising>
         {formatListened(seconds)}
-      </Text>
+      </RollingText>
     </Squircle>
   );
 }

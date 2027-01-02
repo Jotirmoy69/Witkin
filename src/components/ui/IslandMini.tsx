@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { Text } from '@/components/ui/Text';
+import { RollingText } from '@/components/ui/RollingText';
 import { colors } from '@/design/tokens';
 import { isDesktop } from '@/desktop/bridge';
 import { useIslandTop } from '@/hooks/useIslandTop';
@@ -71,9 +71,9 @@ function Mini({ label, children }: { label?: string; children?: ReactNode }) {
 
 function Count({ children }: { children: string }) {
   return (
-    <Text variant="bodySm" color="onDark" style={styles.count}>
+    <RollingText variant="bodySm" color="onDark">
       {children}
-    </Text>
+    </RollingText>
   );
 }
 
@@ -129,5 +129,4 @@ const styles = StyleSheet.create({
   wide: { width: COMPACT.width },
   hung: { minWidth: 160 },
   window: { width: WINDOW_ISLAND.compact, paddingHorizontal: 13 },
-  count: { fontVariant: ['tabular-nums'] },
 });

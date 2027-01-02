@@ -13,6 +13,7 @@ import { useNudge } from '@/components/desktop/useNudge';
 import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Sheet } from '@/components/ui/Sheet';
+import { RollingText } from '@/components/ui/RollingText';
 import { Text } from '@/components/ui/Text';
 import { isDesktop } from '@/desktop/bridge';
 import { colors, rounded, spacing } from '@/design/tokens';
@@ -96,9 +97,9 @@ export function SleepTimerPanel({ onBack, onDone }: { onBack?: () => void; onDon
 
       {label ? (
         <Animated.View entering={FadeIn.duration(200)} style={{ alignItems: 'center', paddingVertical: spacing.xs }}>
-          <Text variant="displayMd" color="onDark" style={{ fontVariant: ['tabular-nums'], textAlign: 'center' }}>
+          <RollingText variant="displayMd" color="onDark" align="center">
             {label}
-          </Text>
+          </RollingText>
         </Animated.View>
       ) : null}
 
@@ -160,9 +161,12 @@ export function SleepTimerButton() {
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xxs }}>
           <Moon size={22} color={colors.ink} fill={label ? colors.ink : 'transparent'} />
           {short ? (
-            <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
-              {short}
-            </Text>
+            // The button already says it.
+            <View aria-hidden>
+              <RollingText variant="caption" color="ink">
+                {short}
+              </RollingText>
+            </View>
           ) : null}
         </PressableScale>
       </View>

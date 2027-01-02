@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Squircle } from '@/components/ui/Squircle';
 import { activeHref } from '@/components/layout/navItems';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { Text } from '@/components/ui/Text';
+import { RollingText } from '@/components/ui/RollingText';
 import { formatDuration } from '@/api/youtube';
 import { springs, timings } from '@/design/motion';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
@@ -80,14 +80,12 @@ function Timer() {
     return `${formatDuration(s.position)} - ${formatDuration(s.duration > 0 ? s.duration : (song.durationSeconds ?? 0))}`;
   });
   return (
-    <Text
-      variant="bodySm"
-      color="onDark"
-      numberOfLines={1}
-      ellipsizeMode="tail"
-      style={{ fontVariant: ['tabular-nums'], textAlign: 'center', flexShrink: 1 }}>
-      {time}
-    </Text>
+    // Times too long for the gap are cut off at the end, clear of the tabs.
+    <View style={{ maxWidth: '100%', overflow: 'hidden' }}>
+      <RollingText variant="bodySm" color="onDark">
+        {time}
+      </RollingText>
+    </View>
   );
 }
 

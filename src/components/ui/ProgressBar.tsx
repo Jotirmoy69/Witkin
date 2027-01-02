@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { Text } from '@/components/ui/Text';
+import { RollingText } from '@/components/ui/RollingText';
 import { springs } from '@/design/motion';
 import { haptics } from '@/lib/haptics';
 import { colors, rounded } from '@/design/tokens';
@@ -98,9 +98,9 @@ export function ProgressBar({ progress, onSeek, height = 4, showThumb = false, c
             alignItems: 'center',
             boxShadow: '0px 1px 3px rgba(0,0,0,0.2)',
           }]}>
-          <Text variant="caption" color="muted" style={{ fontSize: 11, lineHeight: 13, letterSpacing: 0.06 }}>
+          <RollingText variant="caption" color="muted" style={{ fontSize: 11, lineHeight: 13, letterSpacing: 0.06 }}>
             {thumbLabel}
-          </Text>
+          </RollingText>
         </Animated.View>
       ) : showThumb ? (
         <Animated.View

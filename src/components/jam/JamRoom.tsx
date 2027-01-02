@@ -19,6 +19,7 @@ import { SongRow } from '@/components/ui/SongRow';
 import { SortableList } from '@/components/ui/SortableList';
 import { Squircle } from '@/components/ui/Squircle';
 import { Switch } from '@/components/ui/Switch';
+import { RollingText } from '@/components/ui/RollingText';
 import { Text } from '@/components/ui/Text';
 import { TopFade } from '@/components/ui/TopFade';
 import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
@@ -148,12 +149,12 @@ function NowPlaying({ canControl }: { canControl: boolean }) {
           showThumb={canControl}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text variant="bodySm" color="muted" style={{ fontVariant: ['tabular-nums'] }}>
+          <RollingText variant="bodySm" color="muted">
             {clock(position)}
-          </Text>
-          <Text variant="bodySm" color="muted" style={{ fontVariant: ['tabular-nums'] }}>
+          </RollingText>
+          <RollingText variant="bodySm" color="muted">
             {clock(duration)}
-          </Text>
+          </RollingText>
         </View>
       </View>
 

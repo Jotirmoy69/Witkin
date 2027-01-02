@@ -8,7 +8,7 @@ import { BarButton } from '@/components/desktop/BarButton';
 import { Scrubber } from '@/components/desktop/Scrubber';
 import { WavePill } from '@/components/player/WavePill';
 import { IconSwap } from '@/components/ui/IconSwap';
-import { Text } from '@/components/ui/Text';
+import { RollingText } from '@/components/ui/RollingText';
 import { colors, spacing } from '@/design/tokens';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -52,9 +52,11 @@ function SongLine() {
   const duration = usePlayerStore((s) => s.duration);
   const seekTo = usePlayerStore((s) => s.seekTo);
   const time = (seconds: number) => (
-    <Text variant="caption" color="body" style={{ width: 40, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-      {formatDuration(seconds)}
-    </Text>
+    <View style={{ width: 40 }}>
+      <RollingText variant="caption" color="body" align="center">
+        {formatDuration(seconds)}
+      </RollingText>
+    </View>
   );
 
   return (

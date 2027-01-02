@@ -37,6 +37,7 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { WavePill } from '@/components/player/WavePill';
 import { SongMenu } from '@/components/ui/SongMenu';
+import { RollingText } from '@/components/ui/RollingText';
 import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
 import { useBrowseLinks } from '@/hooks/useBrowseLinks';
@@ -212,12 +213,12 @@ export function NowPlayingScreen() {
                 color={colors.ink}
               />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-                <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+                <RollingText variant="caption" color="ink">
                   {formatDuration(position)}
-                </Text>
-                <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+                </RollingText>
+                <RollingText variant="caption" color="ink">
                   {isBuffering ? 'Buffering…' : formatDuration(duration)}
-                </Text>
+                </RollingText>
               </View>
             </View>
 

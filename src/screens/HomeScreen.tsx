@@ -23,6 +23,7 @@ import { HomeDiscovery } from '@/components/ui/HomeDiscovery';
 import { PasteYouTubeLinkDialog } from '@/components/ui/PasteYouTubeLinkDialog';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ProfilePhoto, useProfile } from '@/components/ui/ProfilePhoto';
+import { RollingText } from '@/components/ui/RollingText';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SongRow } from '@/components/ui/SongRow';
 import { Text } from '@/components/ui/Text';
@@ -197,10 +198,11 @@ function Seconds() {
 
 function StatLine({ value, unit }: { value: number; unit: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-      <Text variant="displayMd" color="ink" numberOfLines={1} ellipsizeMode="tail" style={{ fontVariant: ['tabular-nums'], textAlignVertical: 'center' }}>
-        {value}
-      </Text>
+    // The card around it already says it.
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+      <RollingText variant="displayMd" color="ink" rising>
+        {String(value)}
+      </RollingText>
       <Text variant="displaySm" color="ink" numberOfLines={1} ellipsizeMode="tail" style={{ textAlignVertical: 'center' }}>
         {unit}
       </Text>
