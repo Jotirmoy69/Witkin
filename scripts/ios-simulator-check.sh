@@ -5,8 +5,8 @@
 #     bash scripts/ios-simulator-check.sh open <app>   opens the app, pictures go to shots/
 #
 # The simulator's own tools sometimes never return on GitHub's Macs. Each call has a
-# time limit here, and when one fails the simulator is restarted and tried once more.
-# An app that closes by itself fails the check at once, without a second try.
+# time limit here. When one fails the app is opened again, and if that fails too, once
+# more after restarting the simulator. An app that closes by itself fails the check at once.
 
 set -uo pipefail
 
@@ -55,12 +55,21 @@ boot() {
   run 600 "Starting the simulator" xcrun simctl bootstatus "$PHONE" -b
 }
 
+# The first app to open after a start is by far the slowest, as the simulator is still
+# busy setting itself up. Apple's Settings goes first, so that is not held against ours.
+warm_up() {
+  run 300 "Opening Settings first" xcrun simctl launch "$PHONE" com.apple.Preferences > /dev/null \
+    || annotate warning "$TROUBLE. That is Apple's own app, so the simulator is slow."
+  limit 60 xcrun simctl terminate "$PHONE" com.apple.Preferences > /dev/null 2>&1 || true
+  echo "$(date +%T) Ready: $(uptime)"
+}
+
 restart() {
   echo "$(date +%T) Restarting the simulator"
   limit 60 xcrun simctl shutdown "$PHONE" || true
   pkill -9 -f com.apple.CoreSimulator.CoreSimulatorService || true
   sleep 5
-  boot
+  boot && warm_up
 }
 
 # A simulator app is an ordinary process of the Mac.
@@ -76,7 +85,7 @@ newest_report() {
 try_app() {
   PID=
   run 180 "Installing the app" xcrun simctl install "$PHONE" "$APP" || return 2
-  run 120 "Opening the app" xcrun simctl launch "$PHONE" "$ID" > "$WORK/launch.txt" || {
+  run 300 "Opening the app" xcrun simctl launch "$PHONE" "$ID" > "$WORK/launch.txt" || {
     # The app may have crashed before the simulator could answer.
     sleep 5
     [ -z "$(newest_report)" ] || return 1
@@ -127,11 +136,15 @@ crash_report() {
 # evidence <error|warning>: why it failed, in the job log and as annotations.
 evidence() {
   echo "$(date +%T) Collecting what the simulator and the app said"
+  # Without an answer from the simulator the process number is not known yet.
+  [ -n "$PID" ] || PID=$(pgrep -f "/$NAME.app/$NAME" | head -1)
+  annotate "$1" "The Mac: $(uptime)"$'\n'"$(ps -Ao %cpu,%mem,etime,comm -r | head -6 | cut -c1-120)"
   if [ -n "$PID" ] && alive; then
     # Still open, so show what it is busy with.
     annotate "$1" "The app itself was still open:"$'\n'"$(ps -o pid,stat,%cpu,%mem,etime -p "$PID" 2>&1)"
     limit 30 sample "$PID" 3 -file "$WORK/sample.txt" > /dev/null 2>&1 || true
     head -80 "$WORK/sample.txt" 2>/dev/null | sed 's/^/| /' || true
+    annotate "$1" "$(grep -A 25 '^Call graph' "$WORK/sample.txt" 2>/dev/null)"
   elif [ -n "$PID$(newest_report)" ]; then
     local crash
     crash=$(crash_report 2>&1)
@@ -139,9 +152,6 @@ evidence() {
     annotate "$1" "$crash"
   fi
 
-  echo "How busy the Mac is:"
-  uptime
-  ps -Ao %cpu,%mem,etime,comm -r | head -8 | cut -c1-160
   df -h / | tail -1
 
   limit 90 xcrun simctl spawn "$PHONE" log show --last 5m --style compact \
@@ -165,6 +175,8 @@ case ${1:-} in
     if ! boot; then
       annotate warning "$TROUBLE. Trying once more."
       restart || { annotate error "$TROUBLE, twice. The app was not tried."; exit 1; }
+    else
+      warm_up
     fi
     ;;
 
@@ -173,7 +185,7 @@ case ${1:-} in
     : "${PHONE:?}"
     ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist") || exit 1
     NAME=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist") || exit 1
-    for attempt in 1 2; do
+    for attempt in 1 2 3; do
       result=0
       try_app "$attempt" || result=$?
       case $result in
@@ -187,14 +199,14 @@ case ${1:-} in
           exit 1
           ;;
       esac
-      if [ "$attempt" = 2 ]; then
-        annotate error "$TROUBLE, on the second try too."
+      if [ "$attempt" = 3 ]; then
+        annotate error "$TROUBLE, on the third try too."
         evidence error
         exit 1
       fi
-      annotate warning "$TROUBLE. Restarting the simulator to try once more."
+      annotate warning "$TROUBLE. Trying again."
       evidence warning
-      restart || { annotate error "$TROUBLE, after a restart."; exit 1; }
+      [ "$attempt" = 1 ] || restart || { annotate error "$TROUBLE, after a restart."; exit 1; }
     done
     ;;
 

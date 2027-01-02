@@ -27,7 +27,7 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -118,12 +118,12 @@ jobs:
       # Apart from the next step, so the timings show which of the two was slow.
       - name: Start a simulator
         if: matrix.sdk == 'iphonesimulator'
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: bash scripts/ios-simulator-check.sh boot
 
       - name: Open the app in a simulator
         if: matrix.sdk == 'iphonesimulator'
-        timeout-minutes: 35
+        timeout-minutes: 60
         run: bash scripts/ios-simulator-check.sh open "$APP"
 
       - uses: actions/upload-artifact@v4
