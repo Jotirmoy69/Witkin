@@ -192,4 +192,4 @@ phones refuse the update.
 
 ## License
 
-[MIT](LICENSE) · Made by [@wizard.sense](https://www.instagram.com/wizard.sense/)
+[MIT](LICENSE) · Made by [@wizard.sense](https://www.instagram.com/wizard.sense/) AKA Jotirmoy

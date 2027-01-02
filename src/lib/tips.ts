@@ -39,7 +39,7 @@ export const TIPS: Tip[] = [
   {
     id: 'instagram',
     icon: Heart,
-    title: 'Have you followed @wizard.sense?',
+    title: 'Have you followed @wizard.sense AKA Jotirmoy?',
     text: 'The maker of Witkins is on Instagram.',
     action: {
       label: 'Follow',

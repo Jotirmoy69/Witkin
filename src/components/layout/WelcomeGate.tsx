@@ -196,7 +196,7 @@ function Welcome() {
         <View style={styles.credit}>
           <InstagramMark color={MUTED} />
           <Text style={styles.made}>
-            Made by <Text style={styles.handle}>@wizard.sense</Text>
+            Made by <Text style={styles.handle}>@wizard.sense</Text> AKA Jotirmoy
           </Text>
         </View>
       </Animated.View>

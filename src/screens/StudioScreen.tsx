@@ -195,7 +195,7 @@ export function StudioScreen() {
       {later >= 4 ? (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel="Made by @wizard.sense on Instagram"
+          accessibilityLabel="Made by @wizard.sense AKA Jotirmoy, on Instagram"
           onPress={() => void Linking.openURL('https://www.instagram.com/wizard.sense/')}
           style={({ pressed }) => ({
             flexDirection: 'row',
@@ -207,7 +207,7 @@ export function StudioScreen() {
           })}>
           <InstagramMark color={colors.body} />
           <Text variant="bodySm" color="muted">
-            Made by <Text variant="bodySm">@wizard.sense</Text>
+            Made by <Text variant="bodySm">@wizard.sense</Text> AKA Jotirmoy
           </Text>
         </Pressable>
       ) : null}
