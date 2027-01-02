@@ -95,6 +95,8 @@ interface PlayerState {
   arrive: (songId: string, playing: boolean) => void;
   /** Append recommended songs to the tail (autoplay). De-duped; never touches currentIndex/position. */
   appendToQueue: (songs: Song[]) => void;
+  /** Put a whole list behind everything else. Gives how many songs were not waiting yet. */
+  queueAll: (songs: Song[]) => number;
   /** Replace what comes after the current song, without interrupting it. */
   setUpcoming: (songs: Song[]) => void;
   /** Append recommendations to the autoplay reserve. De-duped vs queue ∪ autoplayQueue ∪ recents. */
@@ -103,9 +105,14 @@ interface PlayerState {
   removeFromAutoplayQueue: (songId: string) => void;
   removeFromQueue: (songId: string) => void;
   clearQueue: () => void;
+  /** Drop everything that is still to come; the current song plays on. */
+  clearUpcoming: () => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
-  /** Put a coming song at place `to` among those after the current one. */
-  moveUpcoming: (songId: string, to: number) => void;
+  /**
+   * Put a coming song at place `to` among those after the current one. With `andAutoplay`
+   * the reserve counts as the end of that list; what is dragged into the queue joins it.
+   */
+  moveUpcoming: (songId: string, to: number, andAutoplay?: boolean) => void;
   saveQueueSnapshot: () => void;
   restoreQueueSnapshot: () => void;
 
@@ -405,6 +412,22 @@ export const usePlayerStore = create<PlayerState>()(
     });
   },
 
+  queueAll: (songs) => {
+    const { queue, currentIndex, playQueue } = get();
+    const seen = new Set(queue.slice(Math.max(0, currentIndex)).map((s) => s.id));
+    const added = songs.filter((s) => !seen.has(s.id) && !!seen.add(s.id));
+    if (added.length === 0) return 0;
+    if (currentIndex < 0) {
+      playQueue(added, 0);
+      return added.length;
+    }
+    // One that was played already comes round again.
+    const again = new Set(added.map((s) => s.id));
+    const past = queue.slice(0, currentIndex).filter((s) => !again.has(s.id));
+    set({ queue: [...past, ...queue.slice(currentIndex), ...added], currentIndex: past.length });
+    return added.length;
+  },
+
   setUpcoming: (songs) => {
     set((state) => {
       if (state.currentIndex < 0) return state;
@@ -478,6 +501,9 @@ export const usePlayerStore = create<PlayerState>()(
       queueEpoch: state.queueEpoch + 1,
     })),
 
+  clearUpcoming: () =>
+    set((state) => ({ queue: state.queue.slice(0, state.currentIndex + 1), autoplayQueue: [], queuedIds: [], upNextIds: [] })),
+
   reorderQueue: (fromIndex, toIndex) => {
     const { queue, currentIndex } = get();
     if (
@@ -509,20 +535,28 @@ export const usePlayerStore = create<PlayerState>()(
     });
   },
 
-  moveUpcoming: (songId, to) =>
+  moveUpcoming: (songId, to, andAutoplay = false) =>
     set((state) => {
       const head = state.queue.slice(0, state.currentIndex + 1);
-      const coming = state.queue.slice(state.currentIndex + 1);
-      const from = coming.findIndex((s) => s.id === songId);
-      const place = Math.max(0, Math.min(to, coming.length - 1));
+      const queued = state.queue.length - head.length;
+      const own = new Set(state.queue.slice(head.length).map((s) => s.id));
+      const reserve = andAutoplay ? state.autoplayQueue.filter((s) => !own.has(s.id)) : [];
+      const all = [...state.queue.slice(head.length), ...reserve];
+      const from = all.findIndex((s) => s.id === songId);
+      const place = Math.max(0, Math.min(to, all.length - 1));
       if (from < 0 || from === place) return state;
-      const [song] = coming.splice(from, 1);
-      coming.splice(place, 0, song);
+      const [song] = all.splice(from, 1);
+      all.splice(place, 0, song);
+      // Within the reserve nothing joins the queue; otherwise all up to the moved song does.
+      const ends = from >= queued && place >= queued ? queued : Math.max(queued + (from >= queued ? 1 : 0), from < queued ? place + 1 : 0);
+      const coming = all.slice(0, ends);
+      const autoplayQueue = andAutoplay ? all.slice(ends) : state.autoplayQueue;
+      if (ends === queued && from >= queued) return { autoplayQueue };
       // Queued songs play first, and shuffle picks at random. Everything up to the last
       // song put somewhere by hand counts as queued, so the order on screen is what plays.
       const lastQueued = coming.findLastIndex((s) => state.queuedIds.includes(s.id));
       const byHand = Math.max(lastQueued, state.shuffle ? place : -1);
-      return { queue: [...head, ...coming], queuedIds: coming.slice(0, byHand + 1).map((s) => s.id) };
+      return { queue: [...head, ...coming], autoplayQueue, queuedIds: coming.slice(0, byHand + 1).map((s) => s.id) };
     }),
 
   saveQueueSnapshot: () => {

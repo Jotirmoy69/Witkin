@@ -8,7 +8,7 @@ import TrackPlayer from '@rntp/player';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { create } from 'zustand';
 
-import { JamSync, type JamDid, type JamMessage, type JamPlayer } from '@/lib/jam';
+import { JamSync, shareable, type JamDid, type JamMessage, type JamPlayer } from '@/lib/jam';
 import { guestHotspot, hostHotspot, findHost, neighbours, type Peer } from '@/lib/hotspot';
 import { hotspotNet, incomingSongs, ownAddress, readSong } from '@/lib/hotspotFiles';
 import { accountsAvailable, supabase } from '@/lib/supabase';
@@ -17,9 +17,14 @@ import { useAccountStore } from '@/store/accountStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useStudioStore } from '@/store/studioStore';
 import { toast } from '@/store/toastStore';
+import type { Song } from '@/types';
 
 /** A connection that drops for a moment comes back. */
 const BLIP_MS = 15_000;
+/** A message holds only so much, so a long playlist goes to the host in parts. */
+const SONGS_A_MESSAGE = 150;
+/** As many as a playlist can have. */
+const MOST_SONGS = 3000;
 const SIGN_IN_FIRST = 'Sign in with Google in Studio to use Jam.';
 
 export interface JamMember {
@@ -46,7 +51,22 @@ interface Presence {
   host: boolean;
   /** Host only: guests listen but don't control. */
   locked: boolean;
+  /** Host only: takes whole playlists (`SongsMessage`). Versions up to 1.4.3 don't. */
+  takesSongs?: boolean;
 }
+
+/** A guest's playlist for the host to add. It has its own event, which older versions never see. */
+interface SongsMessage {
+  from: string;
+  by: string;
+  batch: number;
+  songs: Song[];
+  /** Which part this is, from 0, and how many there are: they may not arrive in order. */
+  part: number;
+  parts: number;
+}
+
+const songCount = (n: number) => (n === 1 ? '1 song' : `${n} songs`);
 
 const DID: Record<JamDid, string> = {
   song: 'played',
@@ -70,6 +90,12 @@ interface JamState {
   /** Milliseconds to play ahead of the others, for slow earbuds. */
   nudgeMs: number;
   guestsControl: boolean;
+  /** Guest: songs waiting at the host that are not in the queue here yet. */
+  more: number;
+  /** Puts a whole playlist at the end of the jam's queue. */
+  appendSongs: (songs: Song[]) => Promise<void>;
+  /** Host only. Gives false, and says so, to a guest. */
+  mayClear: () => boolean;
   /** Newest first. */
   news: JamNews[];
   reactions: JamReaction[];
@@ -134,6 +160,7 @@ const player: JamPlayer = {
     if (playing !== (state.isPlaying || state.pendingPlay)) state.togglePlay();
   },
   seek: (seconds) => usePlayerStore.getState().seekTo(seconds),
+  append: (songs) => usePlayerStore.getState().queueAll(songs.map((song) => useDownloadStore.getState().getLocalSong(song))),
 };
 
 let channel: RealtimeChannel | null = null;
@@ -141,11 +168,13 @@ let sync: JamSync | null = null;
 let stoppers: (() => void)[] = [];
 /** What this phone tells the room about itself. */
 let presence: Presence = { name: 'Listener', photo: null, host: false, locked: false };
+/** Guest: hands songs to the host. Null when the host's version does not take them. */
+let handOver: ((songs: Song[]) => Promise<boolean>) | null = null;
 let counter = 0;
 let lastReaction = 0;
 let lastWarning = 0;
 
-const empty = { code: null, isHost: false, joining: false, offline: false, fetching: false, members: [], news: [], reactions: [], guestsControl: true };
+const empty = { code: null, isHost: false, joining: false, offline: false, fetching: false, members: [], news: [], reactions: [], guestsControl: true, more: 0 };
 
 function close() {
   stoppers.forEach((stop) => stop());
@@ -154,6 +183,7 @@ function close() {
   channel = null;
   sync = null;
   received = null;
+  handOver = null;
 }
 
 export const useJamStore = create<JamState>((set, get) => {
@@ -167,7 +197,11 @@ export const useJamStore = create<JamState>((set, get) => {
     sync = new JamSync(me, isHost, player, send);
     sync.nudge = get().nudgeMs / 1000;
     sync.name = presence.name;
-    sync.onNews = (by, did, title) => tell(`${by} ${DID[did]}${did === 'song' && title ? ` ${title}` : ''}`);
+    sync.onNews = (by, did, title, added) =>
+      tell(added ? `${by} added ${songCount(added)}` : `${by} ${DID[did]}${did === 'song' && title ? ` ${title}` : ''}`);
+    sync.onMore = (more) => {
+      if (more !== get().more) set({ more });
+    };
     sync.onReact = float;
     sync.onBlocked = () => {
       if (Date.now() - lastWarning < 5000) return;
@@ -175,9 +209,9 @@ export const useJamStore = create<JamState>((set, get) => {
       toast.info('The host has the controls.');
     };
 
-    // Shuffle would send each phone to a different next song.
+    // Shuffle would send each phone to a different next song, and the host past the order on screen.
     const { shuffle, repeat } = usePlayerStore.getState();
-    if (!isHost) usePlayerStore.setState({ shuffle: false, repeat: 'off' });
+    usePlayerStore.setState(isHost ? { shuffle: false } : { shuffle: false, repeat: 'off' });
 
     let pings = 0;
     const clock = setInterval(() => {
@@ -187,7 +221,7 @@ export const useJamStore = create<JamState>((set, get) => {
     }, 2000);
     const unsubscribe = usePlayerStore.subscribe(() => sync?.localChange());
     stoppers.push(() => clearInterval(clock), unsubscribe, () => {
-      if (!isHost) usePlayerStore.setState({ shuffle, repeat });
+      usePlayerStore.setState(isHost ? { shuffle } : { shuffle, repeat });
     });
     return sync;
   }
@@ -307,11 +341,41 @@ export const useJamStore = create<JamState>((set, get) => {
       photo: account.photo,
       host: isHost,
       locked: false,
+      takesSongs: isHost,
     };
-    set({ news: [], reactions: [], guestsControl: true, offline: false, members: [] });
+    set({ news: [], reactions: [], guestsControl: true, offline: false, members: [], more: 0 });
     listen(me, isHost, (message) => {
       void room.send({ type: 'broadcast', event: 'jam', payload: message });
     });
+
+    const sendSongs = async (songs: Song[]) => {
+      const batch = Date.now();
+      for (let at = 0; at < songs.length; at += SONGS_A_MESSAGE) {
+        const payload: SongsMessage = {
+          from: me,
+          by: presence.name,
+          batch,
+          songs: songs.slice(at, at + SONGS_A_MESSAGE),
+          part: at / SONGS_A_MESSAGE,
+          parts: Math.ceil(songs.length / SONGS_A_MESSAGE),
+        };
+        if ((await room.send({ type: 'broadcast', event: 'songs', payload })) !== 'ok') return false;
+      }
+      return true;
+    };
+    /** Host: the parts that have come in of each guest's newest playlist. */
+    const arriving = new Map<string, { batch: number; songs: Song[][] }>();
+    const takeSongs = ({ from, by, batch, songs, part, parts }: SongsMessage) => {
+      if (!isHost || !sync || sync.locked || !Array.isArray(songs) || !(parts <= MOST_SONGS / SONGS_A_MESSAGE)) return;
+      let list = arriving.get(from);
+      if (list?.batch !== batch) arriving.set(from, (list = { batch, songs: [] }));
+      list.songs[part] = songs;
+      if (Object.keys(list.songs).length < parts) return;
+      arriving.delete(from);
+      const all = list.songs.flat();
+      const added = sync.append(all.filter((s) => s?.id && s.source !== 'local').map(shareable), by);
+      if (added) tell(`${by} added ${songCount(added)}`);
+    };
 
     let sawHost = isHost;
     let hostGone: ReturnType<typeof setTimeout> | null = null;
@@ -327,6 +391,7 @@ export const useJamStore = create<JamState>((set, get) => {
 
     room
       .on('broadcast', { event: 'jam' }, ({ payload }) => sync?.receive(payload as JamMessage))
+      .on('broadcast', { event: 'songs' }, ({ payload }) => takeSongs(payload as SongsMessage))
       .on('presence', { event: 'sync' }, () => {
         const entries = Object.entries(room.presenceState<Presence>()).map(([id, list]) => ({ id, ...list[list.length - 1] }));
         const members: JamMember[] = entries.map((e) => ({ id: e.id, name: e.name ?? 'Listener', photo: e.photo ?? null, host: !!e.host }));
@@ -338,6 +403,7 @@ export const useJamStore = create<JamState>((set, get) => {
         const host = entries.find((e) => e.host);
         if (!isHost && host && sync) {
           sync.locked = !!host.locked;
+          handOver = host.takesSongs ? sendSongs : null;
           set({ guestsControl: !host.locked });
         }
         const hasHost = members.some((m) => m.host);
@@ -387,9 +453,36 @@ export const useJamStore = create<JamState>((set, get) => {
     members: [],
     nudgeMs: 0,
     guestsControl: true,
+    more: 0,
     news: [],
     reactions: [],
 
+    mayClear: () => {
+      if (!get().code || get().isHost) return true;
+      toast.info('Only the host can clear the queue.');
+      return false;
+    },
+    appendSongs: async (songs) => {
+      const { code, isHost, offline, guestsControl } = get();
+      if (!sync || !code) return;
+      if (!isHost && !guestsControl) return void toast.info('The host has the controls.');
+      // Over the internet a file of this phone is no use to the others; over a hotspot only files are.
+      const { getLocalSong } = useDownloadStore.getState();
+      const usable = songs.filter((s) => (offline ? s.source === 'local' || !!getLocalSong(s).localUri : s.source !== 'local')).slice(0, MOST_SONGS);
+      if (usable.length === 0) {
+        return void toast.error(offline ? 'Only downloaded songs play in a hotspot jam.' : 'These songs are only on this device, so friends can\u2019t hear them.');
+      }
+      if (!isHost && handOver) {
+        const sent = await handOver(usable.map(shareable)).catch(() => false);
+        if (sent) toast.info(`Added ${songCount(usable.length)} to the jam.`);
+        else toast.error('Could not reach the jam. Try again.');
+        return;
+      }
+      const added = sync.append(usable);
+      if (added === 0) return void toast.info('These songs are already in the queue.');
+      const left = songs.length - usable.length;
+      toast.info(`Added ${songCount(added)} to the jam.${left ? ` ${songCount(left)} can\u2019t be shared.` : ''}`);
+    },
     react: (emoji) => {
       // The free plan limits messages, so a held finger can't flood the room.
       if (!sync || Date.now() - lastReaction < 350) return;

@@ -29,6 +29,8 @@ export interface JamPlayer {
   setQueue: (queue: Song[], songId: string) => void;
   setPlaying: (playing: boolean) => void;
   seek: (seconds: number) => void;
+  /** Put songs at the end of the queue; gives how many were not in it yet. */
+  append: (songs: Song[]) => number;
 }
 
 /** What someone did, for the room's activity feed. */
@@ -47,6 +49,12 @@ export type JamMessage =
       fromHost: boolean;
       by?: string;
       did?: JamDid;
+      /** How many songs were added at once. */
+      added?: number;
+      /** How many songs wait behind the part of the queue that is sent. */
+      more?: number;
+      /** From a guest: the songs it knew of before the change, by id. What is missing now was removed. */
+      had?: string[];
     }
   | { type: 'react'; emoji: string; by: string }
   | { type: 'hello' }
@@ -60,11 +68,33 @@ const SETTLE_MS = 3000;
 /** Enough of a long queue to carry on with, small enough to send. */
 const QUEUE_LIMIT = 60;
 
-function sharedQueue(queue: Song[], songId: string, files: boolean): Song[] {
-  const all = queue.filter((s) => files || s.source !== 'local').map(({ localUri: _file, ...song }) => song);
+/** A song as others can use it: without where its file is on this phone. */
+export const shareable = ({ localUri: _file, ...song }: Song): Song => song;
+
+/** The part of the queue around `songId` that is sent, and how many songs come after it. */
+function sharedPart(queue: Song[], songId: string | null, files: boolean): { part: Song[]; more: number } {
+  const all = queue.filter((s) => files || s.source !== 'local');
   const at = Math.max(0, all.findIndex((s) => s.id === songId));
   const from = Math.max(0, at - 10);
-  return all.slice(from, from + QUEUE_LIMIT);
+  return { part: all.slice(from, from + QUEUE_LIMIT).map(shareable), more: Math.max(0, all.length - from - QUEUE_LIMIT) };
+}
+
+const sharedQueue = (queue: Song[], songId: string | null, files: boolean) => sharedPart(queue, songId, files).part;
+
+/**
+ * A guest only knows part of a long queue, so what it sends back must not shorten it:
+ * the songs it could not see stay before and after its part.
+ */
+export function mergeQueue(whole: Song[], part: Song[], had: string[]): Song[] {
+  const inPart = new Set(part.map((s) => s.id));
+  const known = new Set(had);
+  const kept = had.filter((id) => inPart.has(id)).length;
+  // Little in common: another queue was started.
+  if (kept === 0 || kept * 2 < Math.min(had.length, part.length)) return part;
+  const first = whole.findIndex((s) => inPart.has(s.id));
+  if (first < 0) return part;
+  const after = whole.slice(first).filter((s) => !inPart.has(s.id) && !known.has(s.id));
+  return [...whole.slice(0, first), ...part, ...after];
 }
 
 const ids = (queue: Song[]) => queue.map((s) => s.id).join();
@@ -86,7 +116,9 @@ export class JamSync {
   locked = false;
   /** The host sends its song files along, so those can be shared too. */
   files = false;
-  onNews?: (by: string, did: JamDid, title: string) => void;
+  onNews?: (by: string, did: JamDid, title: string, added?: number) => void;
+  /** Guest: how many songs of the host's queue are not shown here. */
+  onMore?: (more: number) => void;
   onReact?: (by: string, emoji: string) => void;
   /** A guest tried something while the host has the controls. */
   onBlocked?: () => void;
@@ -119,13 +151,32 @@ export class JamSync {
     if (this.isHost) this.publish(this.player.view(), true);
   }
 
-  private publish(view: PlayerView, beat: boolean, did?: JamDid) {
+  /** Put songs at the end of the queue for everyone. `by` is who asked for it. */
+  append(songs: Song[], by = this.name): number {
+    const before = this.player.view().songId;
+    this.applying = true;
+    let added = 0;
+    try {
+      added = this.player.append(songs);
+    } finally {
+      this.last = this.player.view();
+      this.applying = false;
+    }
+    if (added === 0) return 0;
+    this.changedAt = this.hostNow();
+    this.publish(this.last, false, before === this.last.songId ? 'queue' : 'song', { by, added });
+    return added;
+  }
+
+  private publish(view: PlayerView, beat: boolean, did?: JamDid, extra?: { by?: string; added?: number; had?: string[] }) {
     const song = view.queue.find((s) => s.id === view.songId);
     // A file on this phone cannot be played on anyone else's.
     if (!view.songId || !song || (song.source === 'local' && !this.files)) return;
+    const { part, more } = sharedPart(view.queue, view.songId, this.files);
     this.send({
       type: 'state',
-      queue: sharedQueue(view.queue, view.songId, this.files),
+      queue: part,
+      more: this.isHost ? more : undefined,
       songId: view.songId,
       playing: view.playing,
       position: view.position,
@@ -135,6 +186,7 @@ export class JamSync {
       fromHost: this.isHost,
       by: beat ? undefined : this.name,
       did,
+      ...extra,
     });
   }
 
@@ -170,7 +222,8 @@ export class JamSync {
       return;
     }
     this.changedAt = this.hostNow();
-    this.publish(view, false, did);
+    const had = this.isHost ? undefined : sharedQueue(before.queue, before.songId, this.files).map((s) => s.id);
+    this.publish(view, false, did, had && { had });
   }
 
   receive(message: JamMessage) {
@@ -200,9 +253,10 @@ export class JamSync {
     // A correction sent before our own change reached the host must not undo it.
     if (message.beat && message.at < this.changedAt + 1000 && this.changedAt > 0) return;
     if (!message.beat) this.changedAt = message.at;
+    if (message.fromHost && !this.isHost) this.onMore?.(message.more ?? 0);
     this.apply(message);
     if (!message.beat && message.by && message.did) {
-      this.onNews?.(message.by, message.did, message.queue.find((s) => s.id === message.songId)?.title ?? '');
+      this.onNews?.(message.by, message.did, message.queue.find((s) => s.id === message.songId)?.title ?? '', message.added);
     }
   }
 
@@ -210,14 +264,16 @@ export class JamSync {
     this.applying = true;
     try {
       let view = this.player.view();
+      // Versions up to 1.4.3 do not say what they knew of; it was much the same as what is sent from here.
+      const had = state.had ?? sharedQueue(view.queue, view.songId, this.files).map((s) => s.id);
+      const queue = state.fromHost ? state.queue : mergeQueue(view.queue, state.queue, had);
       if (view.songId !== state.songId) {
-        this.player.load(state.queue, state.songId, state.playing);
+        this.player.load(queue, state.songId, state.playing);
         this.settledAt = -Infinity;
         return;
       }
-      if (ids(sharedQueue(view.queue, state.songId, this.files)) !== ids(state.queue)) {
-        this.player.setQueue(state.queue, state.songId);
-      }
+      const mine = state.fromHost ? sharedQueue(view.queue, state.songId, this.files) : view.queue;
+      if (ids(mine) !== ids(queue)) this.player.setQueue(queue, state.songId);
       if (view.playing !== state.playing) this.player.setPlaying(state.playing);
 
       view = this.player.view();

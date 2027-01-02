@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { Check, ChevronLeft, Download, Pencil, Pin, Play, Share2, Sparkles, Trash2, X } from 'lucide-react-native';
 
+import { AppendToJamButton } from '@/components/jam/AppendToJam';
 import { Artwork } from '@/components/ui/Artwork';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SquircleInput } from '@/components/ui/Squircle';
@@ -229,6 +230,7 @@ export function PlaylistScreen() {
           </PressableScale>
         ) : null}
       </View>
+      <AppendToJamButton songs={playlist.songs} style={{ marginBottom: spacing.base }} />
     </View>
   );
 

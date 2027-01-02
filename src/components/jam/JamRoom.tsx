@@ -1,24 +1,34 @@
-/** JamRoom — the page while in a jam: who is here, what plays, and what comes next. */
+/**
+ * JamRoom — the page while in a jam: who is here, what plays, and what comes next.
+ * It is one list, so that the coming songs can be held and dragged, and a long queue stays quick.
+ */
 
 import { router, type Href } from 'expo-router';
-import { Minus, Pause, Play, Plus, SkipBack, SkipForward } from 'lucide-react-native';
+import { Minus, Pause, Play, Plus, SkipBack, SkipForward, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Image, Pressable, Share, View } from 'react-native';
+import { Image, Share, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppendToJamButton } from '@/components/jam/AppendToJam';
 import { ReactionBar } from '@/components/jam/Reactions';
 import { Artwork } from '@/components/ui/Artwork';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { SongRow } from '@/components/ui/SongRow';
+import { SortableList } from '@/components/ui/SortableList';
 import { Squircle } from '@/components/ui/Squircle';
 import { Switch } from '@/components/ui/Switch';
 import { Text } from '@/components/ui/Text';
-import { colors, rounded, shadows, spacing } from '@/design/tokens';
+import { TopFade } from '@/components/ui/TopFade';
+import { colors, rounded, shadows, sizes, spacing } from '@/design/tokens';
+import { useDesktopLayout, useResponsive } from '@/hooks/useResponsive';
+import { useStatusBarRoom } from '@/hooks/useStatusBarRoom';
 import { haptics } from '@/lib/haptics';
 import { useJamStore, type JamMember } from '@/store/jamStore';
 import { usePlayerStore } from '@/store/playerStore';
-
-const UP_NEXT = 6;
+import { toast } from '@/store/toastStore';
+import type { Song } from '@/types';
 
 export function Card({ children, title }: { children: React.ReactNode; title?: string }) {
   return (
@@ -164,54 +174,35 @@ function NowPlaying({ canControl }: { canControl: boolean }) {
   );
 }
 
-function UpNext({ canControl }: { canControl: boolean }) {
-  const offline = useJamStore((s) => s.offline);
+export function JamRoom({ code, title }: { code: string; title: React.ReactNode }) {
+  const { isHost, offline, members, news, more, nudgeMs, guestsControl, leave, nudge, setGuestsControl, mayClear } = useJamStore();
   const queue = usePlayerStore((s) => s.queue);
   const index = usePlayerStore((s) => s.currentIndex);
-  const coming = queue.slice(index + 1, index + 1 + UP_NEXT);
-
-  return (
-    <Card title="Up next">
-      {coming.length === 0 ? (
-        <Text variant="bodySm" color="body">
-          Nothing queued.
-        </Text>
-      ) : (
-        coming.map((song, i) => (
-          <Pressable
-            key={`${song.id}-${i}`}
-            accessibilityRole="button"
-            accessibilityLabel={`Play ${song.title} for everyone`}
-            disabled={!canControl}
-            onPress={() => usePlayerStore.getState().playQueue(queue, index + 1 + i)}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, opacity: pressed ? 0.5 : 1 })}>
-            <Artwork uri={song.thumbnail} size={40} />
-            <View style={{ flex: 1 }}>
-              <Text variant="titleSm" numberOfLines={1}>
-                {song.title}
-              </Text>
-              <Text variant="bodySm" color="muted" numberOfLines={1}>
-                {song.artist}
-              </Text>
-            </View>
-          </Pressable>
-        ))
-      )}
-      {canControl ? (
-        <Button label="Add songs" variant="secondary" fullWidth onPress={() => router.navigate((offline ? '/library' : '/search') as Href)} />
-      ) : null}
-    </Card>
-  );
-}
-
-export function JamRoom({ code }: { code: string }) {
-  const { isHost, offline, members, news, nudgeMs, guestsControl, leave, nudge, setGuestsControl } = useJamStore();
+  const { moveUpcoming, removeFromQueue, playQueue, clearUpcoming } = usePlayerStore.getState();
+  const top = useStatusBarRoom() + spacing.sm;
+  const { bottom } = useSafeAreaInsets();
+  const { isWide } = useResponsive();
+  const roomy = useDesktopLayout();
   const [leaving, setLeaving] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const canControl = isHost || guestsControl;
   const share = () => void Share.share({ message: `Join my Witkins jam with code ${code}` });
 
-  return (
-    <>
+  const coming = queue.slice(index + 1);
+  const waiting = coming.length + (isHost ? 0 : more);
+  const play = (song: Song) => {
+    if (!canControl) return toast.info('The host has the controls.');
+    playQueue(queue, queue.findIndex((s) => s.id === song.id));
+  };
+
+  const header = (
+    <View style={{ paddingHorizontal: spacing.base }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg }}>
+        {title}
+        {/* Up here, as the songs below can be many. */}
+        <Button label={isHost ? 'End jam' : 'Leave'} variant="outline" onPress={() => setLeaving(true)} style={{ marginLeft: 'auto', alignSelf: 'center' }} />
+      </View>
+
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           {offline ? (
@@ -254,8 +245,6 @@ export function JamRoom({ code }: { code: string }) {
         </Card>
       ) : null}
 
-      <UpNext canControl={canControl} />
-
       {isHost ? (
         offline ? null : <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base }}>
@@ -289,7 +278,76 @@ export function JamRoom({ code }: { code: string }) {
         </Card>
       )}
 
-      <Button label={isHost ? 'End jam' : 'Leave jam'} variant="secondary" fullWidth onPress={() => setLeaving(true)} />
+      <View style={{ gap: spacing.sm, marginTop: spacing.xs, marginBottom: spacing.md }}>
+        <Text variant="titleMd" accessibilityRole="header">
+          {waiting ? `Up next (${waiting})` : 'Up next'}
+        </Text>
+        <Text variant="bodySm" color="muted">
+          {!waiting ? 'Nothing queued.' : canControl ? 'Hold a song, then drag it to change the order for everyone.' : 'The host chooses the order.'}
+        </Text>
+        {canControl ? (
+          <>
+            <AppendToJamButton />
+            <Button label="Add songs" variant="secondary" fullWidth onPress={() => router.navigate((offline ? '/library' : '/search') as Href)} />
+          </>
+        ) : null}
+        {/* Guests see it too, and are told that it is the host's. */}
+        {waiting ? <Button label="Clear Queue" variant="outline" fullWidth onPress={() => mayClear() && setClearing(true)} /> : null}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: isWide ? sizes.webMaxContent : undefined, alignSelf: 'center' }}>
+        <SortableList
+          songs={coming}
+          fixed={!canControl}
+          paddingTop={top}
+          paddingBottom={(roomy ? spacing.xl : isWide ? 96 : 150) + (isWide ? 0 : bottom)}
+          header={header}
+          onMove={(song, to) => moveUpcoming(song.id, to)}
+          renderSong={(song, place) => (
+            <SongRow
+              song={song}
+              context={queue}
+              onPress={() => play(song)}
+              onNudge={canControl ? (by) => moveUpcoming(song.id, place + by) : undefined}
+              trailing={
+                canControl ? (
+                  <IconButton label="Remove from the jam" size={28} onPress={() => removeFromQueue(song.id)}>
+                    <X size={18} color={colors.muted} />
+                  </IconButton>
+                ) : null
+              }
+            />
+          )}
+          footer={
+            !isHost && more > 0 ? (
+              <Text variant="bodySm" color="muted" style={{ textAlign: 'center', padding: spacing.base }}>
+                {more === 1 ? 'And 1 more song after these.' : `And ${more} more songs after these.`}
+              </Text>
+            ) : null
+          }
+        />
+      </View>
+      <TopFade />
+
+      <Dialog visible={clearing} onClose={() => setClearing(false)} title="Clear the queue?">
+        <Text variant="bodySm" color="body">
+          Every coming song goes, for everyone. The current one plays on.
+        </Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm }}>
+          <Button label="Cancel" variant="secondary" onPress={() => setClearing(false)} />
+          <Button
+            label="Clear"
+            onPress={() => {
+              setClearing(false);
+              clearUpcoming();
+            }}
+          />
+        </View>
+      </Dialog>
 
       <Dialog visible={leaving} onClose={() => setLeaving(false)} title={isHost ? 'End the jam?' : 'Leave the jam?'}>
         <Text variant="bodySm" color="body">
@@ -306,6 +364,6 @@ export function JamRoom({ code }: { code: string }) {
           />
         </View>
       </Dialog>
-    </>
+    </View>
   );
 }

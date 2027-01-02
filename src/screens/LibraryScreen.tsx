@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { ArrowDownCircle, Heart, Link, Pin, Play, Plus } from 'lucide-react-native';
 
+import { AppendToJamButton } from '@/components/jam/AppendToJam';
 import { Screen } from '@/components/layout/Screen';
 import { AddSharedDialog } from '@/components/ui/AddSharedDialog';
 import { Artwork, useShowsPoster } from '@/components/ui/Artwork';
@@ -108,6 +109,7 @@ export function LibraryScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.base, paddingBottom: 160 }}>
+        <AppendToJamButton style={{ marginBottom: spacing.base }} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
           {cards.map((c) => (
             <LibraryCard {...c} key={c.key} width={cardWidth} />

@@ -1,13 +1,14 @@
 /** LibraryPanel — your playlists, liked songs and artists, always at hand on the left. */
 
 import { router, usePathname, type Href } from 'expo-router';
-import { Heart, Library, Maximize2, PanelLeftClose, Plus } from 'lucide-react-native';
+import { Heart, Library, ListPlus, Maximize2, PanelLeftClose, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BarButton } from '@/components/desktop/BarButton';
 import { LibraryRow } from '@/components/desktop/LibraryRow';
+import { AppendToJamSheet, useJamQueueOpen } from '@/components/jam/AppendToJam';
 import { Artwork } from '@/components/ui/Artwork';
 import { Chip } from '@/components/ui/Chip';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -31,6 +32,8 @@ export function LibraryPanel({ collapsed, fixed }: { collapsed: boolean; fixed: 
   const artists = useLikesStore((s) => s.artists);
   const setCollapsed = useShellStore((s) => s.setCollapsed);
   const [filter, setFilter] = useState<Filter | null>(null);
+  const inJam = useJamQueueOpen();
+  const [appending, setAppending] = useState(false);
 
   const ordered = [...playlists].sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false));
   const open = (href: Href) => () => router.navigate(href);
@@ -57,6 +60,11 @@ export function LibraryPanel({ collapsed, fixed }: { collapsed: boolean; fixed: 
                 Your Library
               </Text>
             </PressableScale>
+            {inJam ? (
+              <BarButton label="Append Playlist in Jam" tip="below" onPress={() => setAppending(true)}>
+                <ListPlus size={19} color={colors.body} />
+              </BarButton>
+            ) : null}
             <BarButton label="New playlist" tip="below" onPress={create}>
               <Plus size={19} color={colors.body} />
             </BarButton>
@@ -125,6 +133,7 @@ export function LibraryPanel({ collapsed, fixed }: { collapsed: boolean; fixed: 
           </Text>
         ) : null}
       </ScrollView>
+      <AppendToJamSheet visible={appending} onClose={() => setAppending(false)} />
     </View>
   );
 }

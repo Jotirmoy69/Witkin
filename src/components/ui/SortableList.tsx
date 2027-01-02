@@ -63,11 +63,13 @@ export interface SortableListProps {
   /** Also how much of the bottom lies under the floating bars. */
   paddingBottom?: number;
   style?: StyleProp<ViewStyle>;
+  /** The songs stay in their order. */
+  fixed?: boolean;
   /** Behind the lifted row, for rows with no background of their own. */
   liftedStyle?: StyleProp<ViewStyle>;
 }
 
-export function SortableList({ songs, renderSong, onMove, header, footer, empty, paddingTop = 0, paddingBottom = 0, style, liftedStyle }: SortableListProps) {
+export function SortableList({ songs, renderSong, onMove, header, footer, empty, paddingTop = 0, paddingBottom = 0, style, fixed = false, liftedStyle }: SortableListProps) {
   const reduced = useReducedMotion();
   const list = useAnimatedRef<Animated.FlatList<Song>>();
   const box = useRef<View>(null);
@@ -215,8 +217,9 @@ export function SortableList({ songs, renderSong, onMove, header, footer, empty,
         }));
         lift.set(withSpring(0, LAND));
       });
+    gesture.enabled(!fixed);
     return isDesktop ? gesture.activeOffsetY([-MOUSE_SLOP, MOUSE_SLOP]) : gesture.activateAfterLongPress(HOLD_MS);
-  }, [begin, count, finger, finish, follow, from, grab, held, landing, lift, rowAt, scroll, scrollByEdge, start, step, to, top]);
+  }, [fixed, begin, count, finger, finish, follow, from, grab, held, landing, lift, rowAt, scroll, scrollByEdge, start, step, to, top]);
 
   const liftedRow = useAnimatedStyle(() => ({
     transform: [{ translateY: top.get() }, { scale: reduced ? 1 : 1 + LIFT * lift.get() }],

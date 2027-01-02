@@ -78,6 +78,17 @@ function Hero({ disc, paused }: { disc: React.RefObject<View | null>; paused: bo
   );
 }
 
+function Title() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <HeaderActionButton label="Back" onPress={() => goToTab('/')}>
+        <ChevronLeft size={22} color={colors.body} />
+      </HeaderActionButton>
+      <Text variant="displayLg">Jam</Text>
+    </View>
+  );
+}
+
 export function JamScreen() {
   const { code, joining, offline, start, join, leave } = useJamStore();
   const [guide, setGuide] = useState(false);
@@ -93,15 +104,21 @@ export function JamScreen() {
     void join(value);
   };
 
+  if (code) {
+    return (
+      <View style={{ flex: 1 }}>
+        <JamRoom code={code} title={<Title />} />
+        <FloatingReactions />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <View style={styles.header}>
-          <HeaderActionButton label="Back" onPress={() => goToTab('/')}>
-            <ChevronLeft size={22} color={colors.body} />
-          </HeaderActionButton>
-          <Text variant="displayLg">Jam</Text>
-          {Platform.OS === 'android' && !code ? (
+          <Title />
+          {Platform.OS === 'android' ? (
             <Button
               label="No internet?"
               variant="outline"
@@ -116,7 +133,7 @@ export function JamScreen() {
         <View pointerEvents={entering ? 'none' : 'auto'} style={styles.room}>
           {/* Android blurs only what is inside this target, on any version. */}
           <BlurTargetView ref={behind} style={styles.inset}>
-            {accountsAvailable && !code ? (
+            {accountsAvailable ? (
               <>
                 <Hero disc={disc} paused={entering} />
                 <Button
@@ -143,8 +160,6 @@ export function JamScreen() {
               Jam works in the Android app.
             </Text>
           </Card>
-        ) : code ? (
-          <JamRoom code={code} />
         ) : (
           <KeyboardLift over={disc} onChange={setEntering}>
             <Card title="Join a friend">
