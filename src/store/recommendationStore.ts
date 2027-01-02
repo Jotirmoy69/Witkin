@@ -15,8 +15,10 @@
 import { create } from 'zustand';
 
 import { searchVideos, toSong } from '@/api/youtube';
+import { similarArtists } from '@/data/artistGraph';
 import { sources } from '@/sources';
 import { getRadio } from '@/sources/youtubeDiscover';
+import { mixRadios, plainTitle } from '@/lib/mixRadios';
 import {
   buildTasteProfile,
   generateSeedQueries,
@@ -31,7 +33,13 @@ import type { Shelf, Song, TasteProfile } from '@/types';
 const CACHE_TTL = 30 * 60 * 1000; // 30 min
 const AUTOPLAY_DEBOUNCE = 1500; // ms
 const RADIO_COUNT = 25;
-const AUTOPLAY_COUNT = 10;
+const AUTOPLAY_COUNT = 20;
+/** A lookup that came back empty is tried again after this, a few times. */
+const RETRY_MS = 8000;
+const MOST_TRIES = 4;
+/** The queue follows the last few songs picked one by one, as from the search page, while they are recent. */
+const MOST_PICKS = 5;
+const PICK_LASTS_MS = 3 * 60 * 60 * 1000;
 
 interface CacheEntry {
   songs: Song[];
@@ -41,12 +49,14 @@ interface CacheEntry {
 interface RecommendationState {
   shelves: Shelf[];
   shelvesLoading: boolean;
-  /** seeds currently being fetched — prevents parallel duplicate searches. */
-  inFlight: Set<string>;
+  /** Seeds being fetched now; asking again waits for the same answer. */
+  inFlight: Map<string, Promise<Song[]>>;
   cache: Map<string, CacheEntry>;
 
   /** Build a "radio" queue of recommendations around a seed song. */
   songRadio: (seed: Song, count?: number) => Promise<Song[]>;
+  /** A song was played on its own, not out of a list. Called once it plays. */
+  picked: (song: Song) => void;
   /** If the queue tail is running low and autoplay is on, append recs to autoplayQueue. */
   ensureAutoplay: (seed: Song) => void;
   /** Build the Home "Made For You" shelves (cached). */
@@ -72,9 +82,6 @@ function gatherSignals(): TasteSignals {
 function currentProfile(): TasteProfile {
   return buildTasteProfile(gatherSignals());
 }
-
-/** The same song has a different id on each upload, so titles are compared too. */
-const plainTitle = (song: Song) => song.title.split(/ \(| \[| - | \|/)[0].trim().toLowerCase();
 
 /**
  * YouTube Music's radio for the seed, in its order, without what was just heard.
@@ -105,6 +112,26 @@ async function radioOf(seed: Song, count: number): Promise<Song[]> {
   }
 }
 
+/**
+ * Without a radio: songs by the seed's artist and by artists like them. JioSaavn only
+ * finds names and titles, so a search for a "mix" or "radio" gets unrelated songs there.
+ */
+async function artistSongs(seed: Song, count: number): Promise<Song[]> {
+  const own = seed.artist.split(/,|&| feat| ft/i)[0].trim();
+  const names = [own, ...similarArtists(own).slice(0, 3)].filter(Boolean);
+  const found = await Promise.all(
+    names.map(async (name) => {
+      const songs = (await sources.jiosaavn.search(name).catch(() => [])).map(toSong);
+      // A name also finds other people's songs.
+      return songs.filter((song) => {
+        const length = song.durationSeconds;
+        return song.artist.toLowerCase().includes(name.toLowerCase()) && (length === null || (length >= 60 && length <= 600));
+      });
+    }),
+  );
+  return mixRadios(found, [seed], count);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Debounce (module-scoped, store-agnostic)                                    */
 /* -------------------------------------------------------------------------- */
@@ -112,24 +139,31 @@ async function radioOf(seed: Song, count: number): Promise<Song[]> {
 let autoplayTimer: ReturnType<typeof setTimeout> | null = null;
 let lastAutoplaySeed = '';
 
+let picks: { song: Song; at: number }[] = [];
+/** The queue the last pick started. Another list played since has nothing to do with the picks. */
+let pickedEpoch = -1;
+
 export const useRecommendationStore = create<RecommendationState>((set, get) => ({
   shelves: [],
   shelvesLoading: false,
-  inFlight: new Set(),
+  inFlight: new Map(),
   cache: new Map(),
 
   songRadio: async (seed, count = RADIO_COUNT) => {
     const cacheKey = `radio:${seed.id}`;
     const cached = get().cache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.songs;
-    if (get().inFlight.has(cacheKey)) return [];
+    if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.songs.slice(0, count);
 
-    get().inFlight.add(cacheKey);
-    try {
-      const radio = await radioOf(seed, count);
+    const find = async () => {
+      const radio = await radioOf(seed, RADIO_COUNT);
       if (radio.length > 0) {
         get().cache.set(cacheKey, { songs: radio, ts: Date.now() });
         return radio;
+      }
+      const byArtist = await artistSongs(seed, RADIO_COUNT);
+      if (byArtist.length >= 5) {
+        get().cache.set(cacheKey, { songs: byArtist, ts: Date.now() });
+        return byArtist;
       }
 
       const profile = currentProfile();
@@ -157,16 +191,24 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
       const candidates = ([] as Song[]).concat(...batches);
 
       const ranked = rankAndDiversify(candidates, profile, {
-        count,
+        count: RADIO_COUNT,
         seedArtist: seed.artist,
         popularityById,
       }).map((r) => r.song);
 
-      get().cache.set(cacheKey, { songs: ranked, ts: Date.now() });
+      // Nothing found is mostly a lost connection, so it is not remembered.
+      if (ranked.length > 0) get().cache.set(cacheKey, { songs: ranked, ts: Date.now() });
       return ranked;
-    } finally {
-      get().inFlight.delete(cacheKey);
-    }
+    };
+    const { inFlight } = get();
+    const asked = inFlight.get(cacheKey) ?? find().finally(() => inFlight.delete(cacheKey));
+    inFlight.set(cacheKey, asked);
+    return (await asked).slice(0, count);
+  },
+
+  picked: (song) => {
+    picks = [{ song, at: Date.now() }, ...picks.filter((p) => p.song.id !== song.id)].slice(0, MOST_PICKS);
+    pickedEpoch = usePlayerStore.getState().queueEpoch;
   },
 
   ensureAutoplay: (seed) => {
@@ -175,20 +217,31 @@ export const useRecommendationStore = create<RecommendationState>((set, get) => 
     if (!settings.autoplay) return;
     // Playing the phone's own files stays offline and on those files.
     if (seed.source === 'local') return;
-    if (player.repeat === 'all') return; // looping queue never starves
+    const ofPicks = pickedEpoch === player.queueEpoch;
+    // Shuffle and repeat-all only play what is in the queue itself. A list has enough of its
+    // own; a song picked by itself is given company there.
+    const alone = ofPicks && player.queue.length < 3;
+    if (player.repeat === 'all' && !alone) return;
     // Once per song of a queue: playing the same song afresh needs its radio again.
     const key = `${player.queueEpoch}:${seed.id}`;
     if (key === lastAutoplaySeed) return;
 
     if (autoplayTimer) clearTimeout(autoplayTimer);
-    autoplayTimer = setTimeout(async () => {
+    const fill = async (tries: number) => {
       lastAutoplaySeed = key;
-      const epoch = usePlayerStore.getState().queueEpoch;
-      const recs = await get().songRadio(seed, AUTOPLAY_COUNT);
+      const epoch = player.queueEpoch;
+      const others = ofPicks ? picks.filter((p) => p.song.id !== seed.id && p.song.source !== 'local' && Date.now() - p.at < PICK_LASTS_MS) : [];
+      const radios = await Promise.all([seed, ...others.map((p) => p.song)].map((song) => get().songRadio(song).catch(() => [] as Song[])));
+      const now = usePlayerStore.getState();
       // Drop the result if the queue was replaced while we were fetching.
-      if (usePlayerStore.getState().queueEpoch !== epoch) return;
-      if (recs.length > 0) usePlayerStore.getState().appendToAutoplayQueue(recs);
-    }, AUTOPLAY_DEBOUNCE);
+      if (now.queueEpoch !== epoch) return;
+      const recs = mixRadios(radios, [...now.recentlyPlayed, ...now.queue, ...now.autoplayQueue, ...others.map((p) => p.song)], AUTOPLAY_COUNT);
+      if (recs.length === 0) {
+        if (tries < MOST_TRIES) autoplayTimer = setTimeout(() => void fill(tries + 1), RETRY_MS);
+      } else if (alone && now.queue.length < 3 && (now.shuffle || now.repeat === 'all')) now.appendToQueue(recs);
+      else now.appendToAutoplayQueue(recs);
+    };
+    autoplayTimer = setTimeout(() => void fill(1), AUTOPLAY_DEBOUNCE);
   },
 
   smartShuffleRecs: async (base, count = Math.min(15, Math.max(3, Math.floor(base.length / 3)))) => {

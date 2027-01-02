@@ -18,6 +18,7 @@ import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { useRecommendationStore } from '@/store/recommendationStore';
 import { appSettled } from '@/store/settled';
+import { useStudioStore } from '@/store/studioStore';
 
 /** Refill when fewer than this many tracks remain to play (req 2: "less than 3"). */
 const MIN_REMAINING = 3;
@@ -25,13 +26,17 @@ const MIN_REMAINING = 3;
 export function useAutoplay(): void {
   const currentIndex = usePlayerStore((s) => s.currentIndex);
   const queueLength = usePlayerStore((s) => s.queue.length);
+  // A song played from search leaves every length as it was, but it is a new queue.
+  const queueEpoch = usePlayerStore((s) => s.queueEpoch);
+  const repeat = usePlayerStore((s) => s.repeat);
+  const on = useStudioStore((s) => s.settings.autoplay);
   const autoplayQueueLength = usePlayerStore((s) => s.autoplayQueue.length);
   // The device that plays looks after its own queue.
   const elsewhere = useOutputStore((s) => s.elsewhere !== null);
   const ensureAutoplay = useRecommendationStore((s) => s.ensureAutoplay);
 
   useEffect(() => {
-    if (elsewhere || currentIndex < 0 || queueLength === 0) return;
+    if (!on || elsewhere || currentIndex < 0 || queueLength === 0) return;
     // Remaining = upcoming userQueue tracks + everything in the autoplay reserve.
     const remaining = queueLength - 1 - currentIndex + autoplayQueueLength;
     if (remaining >= MIN_REMAINING) return;
@@ -46,5 +51,5 @@ export function useAutoplay(): void {
     return () => {
       current = false;
     };
-  }, [currentIndex, queueLength, autoplayQueueLength, elsewhere, ensureAutoplay]);
+  }, [currentIndex, queueLength, autoplayQueueLength, queueEpoch, repeat, on, elsewhere, ensureAutoplay]);
 }

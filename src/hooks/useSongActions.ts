@@ -34,6 +34,7 @@ export function useSongActions() {
         item.id === playableSong.id ? playableSong : item,
       );
       playSong(playableSong, queue);
+      if (!queue || queue.length < 2) useRecommendationStore.getState().picked(playableSong);
     },
     [localize, localizeContext, playSong],
   );
