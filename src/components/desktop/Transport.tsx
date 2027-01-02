@@ -1,11 +1,12 @@
 /** Shuffle, previous, play, next and repeat, over the line of the song. */
 
-import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react-native';
-import { ActivityIndicator, View } from 'react-native';
+import { Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react-native';
+import { View } from 'react-native';
 
 import { formatDuration } from '@/api/youtube';
 import { BarButton } from '@/components/desktop/BarButton';
 import { Scrubber } from '@/components/desktop/Scrubber';
+import { WavePill } from '@/components/player/WavePill';
 import { IconSwap } from '@/components/ui/IconSwap';
 import { Text } from '@/components/ui/Text';
 import { colors, spacing } from '@/design/tokens';
@@ -30,16 +31,8 @@ export function Transport() {
         <BarButton label="Previous" disabled={idle} onPress={previous}>
           <SkipBack size={19} color={colors.body} fill={colors.body} />
         </BarButton>
-        <BarButton label={isPlaying ? 'Pause' : 'Play'} size={36} solid disabled={idle} onPress={togglePlay}>
-          <IconSwap id={pending && !isPlaying ? 'wait' : isPlaying ? 'pause' : 'play'}>
-            {pending && !isPlaying ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : isPlaying ? (
-              <Pause size={17} color={colors.onPrimary} fill={colors.onPrimary} />
-            ) : (
-              <Play size={17} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 2 }} />
-            )}
-          </IconSwap>
+        <BarButton label={isPlaying ? 'Pause' : 'Play'} size={36} disabled={idle} onPress={togglePlay}>
+          {(lively) => <WavePill size={36} playing={isPlaying} waiting={pending && !isPlaying} lively={lively} />}
         </BarButton>
         <BarButton label="Next" disabled={idle} onPress={next}>
           <SkipForward size={19} color={colors.body} fill={colors.body} />

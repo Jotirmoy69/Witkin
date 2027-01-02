@@ -190,6 +190,11 @@ phones refuse the update.
 - The iPhone build is only checked in a simulator, not on a real iPhone.
 - Witkins is not affiliated with YouTube, JioSaavn, Spotify, Apple or Google.
 
+## Credits
+
+The dancing play button, rolling numbers and scroll fade follow components from
+[Skiper UI](https://skiper-ui.com) by [Gxuri](https://x.com/gxuri__).
+
 ## License
 
 [MIT](LICENSE) · Made by [@wizard.sense](https://www.instagram.com/wizard.sense/) AKA Jotirmoy

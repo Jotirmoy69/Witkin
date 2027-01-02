@@ -8,7 +8,7 @@
 import { haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -23,7 +23,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, EllipsisVertical, MicVocal, Pause, Play, Repeat, Repeat1, Share2, SkipForward } from 'lucide-react-native';
+import { ChevronLeft, EllipsisVertical, MicVocal, Repeat, Repeat1, Share2, SkipForward } from 'lucide-react-native';
 
 import { LyricsSheet } from '@/components/player/LyricsSheet';
 import { DevicesButton } from '@/components/player/DevicesButton';
@@ -35,6 +35,7 @@ import { IconSwap } from '@/components/ui/IconSwap';
 import { LikeButton } from '@/components/ui/LikeButton';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { WavePill } from '@/components/player/WavePill';
 import { SongMenu } from '@/components/ui/SongMenu';
 import { Text } from '@/components/ui/Text';
 import { formatDuration } from '@/api/youtube';
@@ -44,7 +45,7 @@ import { useDesktopLayout } from '@/hooks/useResponsive';
 import { isDesktop } from '@/desktop/bridge';
 import { useBluetoothName } from '@/hooks/useBluetoothName';
 import { shareSong } from '@/lib/shareSong';
-import { colors, rounded, spacing } from '@/design/tokens';
+import { colors, spacing } from '@/design/tokens';
 import { useOutputStore } from '@/store/outputStore';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -71,6 +72,7 @@ export function NowPlayingScreen() {
 
   const { openArtist } = useBrowseLinks();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [held, setHeld] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const device = useBluetoothName();
   const elsewhere = useOutputStore((s) => s.elsewhere !== null);
@@ -238,32 +240,18 @@ export function NowPlayingScreen() {
                 </IconSwap>
               </PressableScale>
 
-              <PressableScale scale={0.86} dim={0.7}
+              <PressableScale
+                scale={1}
+                dim={1}
                 accessibilityRole="button"
                 accessibilityLabel={isPlaying ? 'Pause' : pendingPlay ? 'Loading' : 'Play'}
+                onPressIn={() => setHeld(true)}
+                onPressOut={() => setHeld(false)}
                 onPress={() => {
                   haptics.impact();
                   togglePlay();
-                }}
-                style={{
-                  width: 72,
-                  height: 72,
-                  borderRadius: rounded.full,
-                  backgroundColor: colors.ink,
-                  alignItems: 'center',
-                  justifyContent: 'center',
                 }}>
-                {pendingPlay ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <IconSwap id={isPlaying ? 'pause' : 'play'}>
-                    {isPlaying ? (
-                      <Pause size={30} color={colors.onPrimary} fill={colors.onPrimary} />
-                    ) : (
-                      <Play size={30} color={colors.onPrimary} fill={colors.onPrimary} style={{ marginLeft: 3 }} />
-                    )}
-                  </IconSwap>
-                )}
+                <WavePill size={72} playing={isPlaying} waiting={pendingPlay} lively={held} />
               </PressableScale>
 
               <PressableScale scale={0.86} dim={0.7} accessibilityRole="button" accessibilityLabel="Next" hitSlop={10} onPress={() => {

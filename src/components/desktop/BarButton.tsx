@@ -18,7 +18,8 @@ const TIP_ROOM = 120;
 export interface BarButtonProps {
   label: string;
   onPress: () => void;
-  children: React.ReactNode;
+  /** A function draws the whole button itself, and hears when it is touched or pointed at. */
+  children: React.ReactNode | ((lively: boolean) => React.ReactNode);
   size?: number;
   /** On, for a button that switches something: a dot sits under it. */
   active?: boolean;
@@ -35,6 +36,8 @@ export interface BarButtonProps {
 export function BarButton({ label, onPress, children, size = 34, active, disabled, solid, tip = 'above', tipEnd, nudge }: BarButtonProps) {
   const { hover, over, handlers } = useHover();
   const [named, setNamed] = useState(false);
+  const [held, setHeld] = useState(false);
+  const own = typeof children === 'function';
   const { ref, press } = useNudge(disabled ? undefined : nudge?.id, nudge?.icon, onPress);
   if (!over && named) setNamed(false);
 
@@ -44,15 +47,17 @@ export function BarButton({ label, onPress, children, size = 34, active, disable
     return () => clearTimeout(timer);
   }, [over]);
 
-  const grow = useAnimatedStyle(() => ({ transform: [{ scale: 1 + hover.get() * 0.05 }] }));
-  const light = useAnimatedStyle(() => ({ opacity: solid ? 0 : hover.get() }));
+  const grow = useAnimatedStyle(() => ({ transform: [{ scale: own ? 1 : 1 + hover.get() * 0.05 }] }));
+  const light = useAnimatedStyle(() => ({ opacity: solid || own ? 0 : hover.get() }));
 
   return (
     <View ref={ref} collapsable={false} {...handlers} style={{ width: size, height: size }}>
       <Animated.View style={[{ flex: 1, opacity: disabled ? 0.35 : 1 }, grow]}>
         <PressableScale
-          scale={0.88}
-          dim={0.8}
+          scale={own ? 1 : 0.88}
+          dim={own ? 1 : 0.8}
+          onPressIn={() => setHeld(true)}
+          onPressOut={() => setHeld(false)}
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={{ disabled, selected: active }}
@@ -65,7 +70,7 @@ export function BarButton({ label, onPress, children, size = 34, active, disable
           }}
           style={{ flex: 1, borderRadius: rounded.full, alignItems: 'center', justifyContent: 'center', backgroundColor: solid ? colors.ink : 'transparent' }}>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: rounded.full, backgroundColor: colors.accentFaint }, light]} />
-          {children}
+          {own ? children((over || held) && !disabled) : children}
           {active ? <View style={{ position: 'absolute', bottom: 1, width: 4, height: 4, borderRadius: rounded.full, backgroundColor: colors.ink }} /> : null}
         </PressableScale>
       </Animated.View>
