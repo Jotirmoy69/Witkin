@@ -124,6 +124,7 @@ function Sides() {
       <BarButton
         label="Lyrics"
         active={bigLyrics}
+        nudge={{ id: 'lyrics', icon: MicVocal }}
         disabled={!hasSong}
         onPress={() => {
           if (bigLyrics) setFullScreen(false);

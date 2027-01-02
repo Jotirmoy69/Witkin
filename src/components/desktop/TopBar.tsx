@@ -41,7 +41,7 @@ export function TopBar() {
       </View>
       <View onLayout={(e) => setRight(e.nativeEvent.layout.width)} style={[row, { right: SHELL.gap }]}>
         <AccountButton />
-        <BarButton label="Jam: listen together" size={SIZE} onPress={() => router.navigate('/jam' as Href)}>
+        <BarButton label="Jam: listen together" size={SIZE} nudge={{ id: 'jam', icon: Users }} onPress={() => router.navigate('/jam' as Href)}>
           <Users size={20} color={colors.body} />
         </BarButton>
         <TipButton size={SIZE} />

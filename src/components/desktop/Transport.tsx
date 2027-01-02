@@ -24,7 +24,7 @@ export function Transport() {
   return (
     <View style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs }}>
-        <BarButton label={shuffle ? 'Turn shuffle off' : 'Shuffle'} active={shuffle} onPress={toggleShuffle}>
+        <BarButton label={shuffle ? 'Turn shuffle off' : 'Shuffle'} active={shuffle} nudge={{ id: 'shuffle', icon: Shuffle }} onPress={toggleShuffle}>
           <Shuffle size={17} color={shuffle ? colors.ink : colors.body} />
         </BarButton>
         <BarButton label="Previous" disabled={idle} onPress={previous}>
@@ -44,7 +44,7 @@ export function Transport() {
         <BarButton label="Next" disabled={idle} onPress={next}>
           <SkipForward size={19} color={colors.body} fill={colors.body} />
         </BarButton>
-        <BarButton label={REPEAT_LABEL[repeat]} active={repeat !== 'off'} onPress={cycleRepeat}>
+        <BarButton label={REPEAT_LABEL[repeat]} active={repeat !== 'off'} nudge={{ id: 'repeat', icon: Repeat }} onPress={cycleRepeat}>
           <IconSwap id={repeat}>{repeat === 'one' ? <Repeat1 size={17} color={colors.ink} /> : <Repeat size={17} color={repeat === 'all' ? colors.ink : colors.body} />}</IconSwap>
         </BarButton>
       </View>

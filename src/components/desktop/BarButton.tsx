@@ -1,13 +1,16 @@
 /** An icon button for the bars: lights up under the pointer and, after a moment, says its name. */
 
+import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle } from 'react-native-reanimated';
 
 import { touch, useHover } from '@/components/desktop/useHover';
+import { useNudge } from '@/components/desktop/useNudge';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Text } from '@/components/ui/Text';
 import { colors, rounded, shadows, spacing } from '@/design/tokens';
+import type { NudgeId } from '@/store/nudgeStore';
 
 const TIP_AFTER_MS = 450;
 const TIP_ROOM = 120;
@@ -25,11 +28,14 @@ export interface BarButtonProps {
   tip?: 'above' | 'below';
   /** Keeps the name inside the window for a button near its right edge. */
   tipEnd?: boolean;
+  /** Speaks up with this icon when it is never used. */
+  nudge?: { id: NudgeId; icon: LucideIcon };
 }
 
-export function BarButton({ label, onPress, children, size = 34, active, disabled, solid, tip = 'above', tipEnd }: BarButtonProps) {
+export function BarButton({ label, onPress, children, size = 34, active, disabled, solid, tip = 'above', tipEnd, nudge }: BarButtonProps) {
   const { hover, over, handlers } = useHover();
   const [named, setNamed] = useState(false);
+  const { ref, press } = useNudge(disabled ? undefined : nudge?.id, nudge?.icon, onPress);
   if (!over && named) setNamed(false);
 
   useEffect(() => {
@@ -42,7 +48,7 @@ export function BarButton({ label, onPress, children, size = 34, active, disable
   const light = useAnimatedStyle(() => ({ opacity: solid ? 0 : hover.get() }));
 
   return (
-    <View {...handlers} style={{ width: size, height: size }}>
+    <View ref={ref} collapsable={false} {...handlers} style={{ width: size, height: size }}>
       <Animated.View style={[{ flex: 1, opacity: disabled ? 0.35 : 1 }, grow]}>
         <PressableScale
           scale={0.88}
@@ -55,7 +61,7 @@ export function BarButton({ label, onPress, children, size = 34, active, disable
           hitSlop={touch ? 5 : undefined}
           onPress={() => {
             setNamed(false);
-            onPress();
+            press();
           }}
           style={{ flex: 1, borderRadius: rounded.full, alignItems: 'center', justifyContent: 'center', backgroundColor: solid ? colors.ink : 'transparent' }}>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: rounded.full, backgroundColor: colors.accentFaint }, light]} />

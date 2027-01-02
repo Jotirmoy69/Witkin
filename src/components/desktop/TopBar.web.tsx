@@ -89,7 +89,7 @@ export function TopBar() {
       <View onLayout={(e) => setButtons(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginRight: SHELL.windowButtons }, HELD]}>
           <AccountButton />
-          <BarButton label="Jam: listen together" tip="below" onPress={() => router.navigate('/jam' as Href)}>
+          <BarButton label="Jam: listen together" tip="below" nudge={{ id: 'jam', icon: Users }} onPress={() => router.navigate('/jam' as Href)}>
             <Users size={19} color={colors.body} />
           </BarButton>
           <TipButton />

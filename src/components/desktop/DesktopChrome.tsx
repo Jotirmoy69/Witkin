@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BigLyrics } from '@/components/desktop/BigLyrics';
 import { LibraryPanel } from '@/components/desktop/LibraryPanel';
 import { NowPanel } from '@/components/desktop/NowPanel';
+import { NudgeHost } from '@/components/desktop/NudgeHost';
 import { PlayerBar } from '@/components/desktop/PlayerBar';
 import { ResizeHandle } from '@/components/desktop/ResizeHandle';
 import { TopBar } from '@/components/desktop/TopBar';
@@ -121,6 +122,7 @@ export function DesktopChrome() {
       <TopBar />
       {song && bigLyrics ? <BigLyrics song={song} /> : null}
       <PlayerBar />
+      <NudgeHost />
     </>
   );
 }

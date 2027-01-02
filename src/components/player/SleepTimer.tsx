@@ -9,6 +9,7 @@ import { ChevronLeft, Moon } from 'lucide-react-native';
 import Animated, { FadeIn, FadeInRight } from 'react-native-reanimated';
 
 import { formatDuration } from '@/api/youtube';
+import { useNudge } from '@/components/desktop/useNudge';
 import { Button } from '@/components/ui/Button';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Sheet } from '@/components/ui/Sheet';
@@ -141,27 +142,30 @@ export function SleepTimerButton() {
   const [open, setOpen] = useState(false);
   const label = useSleepLabel();
   const songs = useSleepStore((s) => s.songs);
+  const { ref, press } = useNudge(sleepTimerAvailable ? 'sleep' : undefined, Moon, () => setOpen(true));
 
   if (!sleepTimerAvailable) return null;
   const short = label && songs !== null ? `${songs} ${songs === 1 ? 'song' : 'songs'}` : label;
 
   return (
     <>
-      <PressableScale
-        scale={0.86}
-        dim={0.7}
-        accessibilityRole="button"
-        accessibilityLabel={label ? `Sleep timer, ${label}` : 'Sleep timer'}
-        hitSlop={10}
-        onPress={() => setOpen(true)}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xxs }}>
-        <Moon size={22} color={colors.ink} fill={label ? colors.ink : 'transparent'} />
-        {short ? (
-          <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
-            {short}
-          </Text>
-        ) : null}
-      </PressableScale>
+      <View ref={ref} collapsable={false}>
+        <PressableScale
+          scale={0.86}
+          dim={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={label ? `Sleep timer, ${label}` : 'Sleep timer'}
+          hitSlop={10}
+          onPress={press}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xxs }}>
+          <Moon size={22} color={colors.ink} fill={label ? colors.ink : 'transparent'} />
+          {short ? (
+            <Text variant="caption" color="ink" style={{ fontVariant: ['tabular-nums'] }}>
+              {short}
+            </Text>
+          ) : null}
+        </PressableScale>
+      </View>
       <Sheet visible={open} onClose={() => setOpen(false)} tone="dark">
         <SleepTimerPanel onDone={() => setOpen(false)} />
       </Sheet>
